@@ -65,7 +65,9 @@ fun HorizonEngineScreen(
         Triple(NormalNavKey.Settings.HorizonEngine, settingsScreenKey, false)
     ) { isVisible ->
         val context = LocalContext.current
-        val supported = Build.SUPPORTED_ABIS.contains("arm64-v8a")
+        // 上游引擎要求 Android 9（API 28）及以上，arm64 才有 .hmod 运行时
+        val supported = Build.SUPPORTED_ABIS.contains("arm64-v8a") &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 
         AnimatedLazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -80,7 +82,11 @@ fun HorizonEngineScreen(
                         summary = if (supported) {
                             stringResource(R.string.horizon_open_summary)
                         } else {
-                            stringResource(R.string.horizon_unsupported_abi)
+                            if (Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+                                stringResource(R.string.horizon_unsupported_android)
+                            } else {
+                                stringResource(R.string.horizon_unsupported_abi)
+                            }
                         },
                         enabled = supported,
                         onClick = {

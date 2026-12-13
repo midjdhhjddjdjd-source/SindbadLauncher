@@ -1659,4 +1659,5 @@
     <string name="app_name">سندباد لانشر</string>
     <string name="unofficial_notice_title">نسخة معدّلة غير رسمية</string>
     <string name="unofficial_notice_body">%1$s نسخة معدّلة غير رسمية من Zalith Launcher 2، ومش تابعة للمشروع الأصلي ولا مدعومة منه.</string>
+    <string name="horizon_unsupported_android">المحرك ده محتاج أندرويد 9 أو أحدث، فمش متاح على الجهاز ده.</string>
 </resources>

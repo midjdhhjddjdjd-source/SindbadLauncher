@@ -3272,4 +3272,5 @@
     <string name="app_name">Sindbad Launcher</string>
     <string name="unofficial_notice_title">Unofficial modified version</string>
     <string name="unofficial_notice_body">%1$s is an unofficial modified version of Zalith Launcher 2. It is not affiliated with, endorsed by, or supported by the upstream project.</string>
+    <string name="horizon_unsupported_android">This engine needs Android 9 or newer, so it is not available on this device.</string>
 </resources>
