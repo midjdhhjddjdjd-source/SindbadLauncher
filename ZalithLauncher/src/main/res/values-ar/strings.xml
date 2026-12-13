@@ -1660,4 +1660,14 @@
     <string name="unofficial_notice_title">نسخة معدّلة غير رسمية</string>
     <string name="unofficial_notice_body">%1$s نسخة معدّلة غير رسمية من Zalith Launcher 2، ومش تابعة للمشروع الأصلي ولا مدعومة منه.</string>
     <string name="horizon_unsupported_android">المحرك ده محتاج أندرويد 9 أو أحدث، فمش متاح على الجهاز ده.</string>
+    <string name="settings_tab_import">استيراد</string>
+    <string name="import_title">استيراد من مشغّل تاني</string>
+    <string name="import_pick_title">اختار مجلد المشغّل</string>
+    <string name="import_pick_summary">اختار مجلد المشغّل اللي فيه النسخ والـsaves. بيتقرا المجلد اللي تختاره بس.</string>
+    <string name="import_what_title">اللي بيتستورد</string>
+    <string name="import_what_body">الحسابات ومجلدات النسخ والعوالم وملفات التحكم اللي بصيغة المشغّل ده. أي ملف موجود بيتخطى ومش بيتكتب عليه.</string>
+    <string name="import_done">تم استيراد %1$d حساب و%2$d نسخة و%3$d عالم.</string>
+    <string name="import_skipped">%1$d عنصر اتخطى:</string>
+    <string name="import_failed">الاستيراد فشل: %1$s</string>
+    <string name="import_in_progress">جاري النسخ…</string>
 </resources>

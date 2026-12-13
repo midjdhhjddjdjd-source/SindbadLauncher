@@ -62,6 +62,7 @@ import com.movtery.zalithlauncher.ui.screens.content.settings.ControlSettingsScr
 import com.movtery.zalithlauncher.ui.screens.content.settings.GameSettingsScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.GamepadSettingsScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.HorizonEngineScreen
+import com.movtery.zalithlauncher.ui.screens.content.settings.ImportScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.JavaManageScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.LauncherSettingsScreen
 import com.movtery.zalithlauncher.ui.screens.content.settings.RendererSettingsScreen
@@ -120,6 +121,7 @@ private val settingItems = listOf(
     CategoryItem(NormalNavKey.Settings.ControlManager, { CategoryIcon(R.drawable.ic_videogame_asset_outlined, R.string.settings_tab_control_manage) }, R.string.settings_tab_control_manage),
     CategoryItem(NormalNavKey.Settings.Backup, { CategoryIcon(R.drawable.ic_save_filled, R.string.settings_tab_backup) }, R.string.settings_tab_backup),
     CategoryItem(NormalNavKey.Settings.HorizonEngine, { CategoryIcon(R.drawable.ic_sports_esports_outlined, R.string.settings_tab_horizon) }, R.string.settings_tab_horizon),
+    CategoryItem(NormalNavKey.Settings.Import, { CategoryIcon(R.drawable.ic_upload, R.string.settings_tab_import) }, R.string.settings_tab_import),
     CategoryItem(NormalNavKey.Settings.AboutInfo, { CategoryIcon(R.drawable.ic_info_outlined, R.string.settings_tab_info_about) }, R.string.settings_tab_info_about, division = true)
 )
 
@@ -228,6 +230,13 @@ private fun NavigationUI(
                 }
                 entry<NormalNavKey.Settings.ControlManager> {
                     ControlManageScreen(key, settingsScreenKey, mainScreenKey, eventViewModel, submitError)
+                }
+                entry<NormalNavKey.Settings.Import> {
+                    ImportScreen(
+                        key = key,
+                        settingsScreenKey = settingsScreenKey,
+                        mainScreenKey = mainScreenKey
+                    )
                 }
                 entry<NormalNavKey.Settings.HorizonEngine> {
                     HorizonEngineScreen(
