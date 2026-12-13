@@ -470,8 +470,9 @@ private fun checkAndUsedJSPH(envMap: MutableMap<String, String>, runtime: Runtim
     if (runtime.javaVersion < 11) return //onUseJSPH
     val dir = File(PathManager.DIR_NATIVE_LIB).takeIf { it.isDirectory } ?: return
     val jsphHome = if (runtime.javaVersion == 17) "libjsph17" else "libjsph21"
-    dir.listFiles { _, name -> name.startsWith(jsphHome) }?.takeIf { it.isNotEmpty() }?.let {
-        val libName = "${PathManager.DIR_NATIVE_LIB}/$jsphHome.so"
+    val libName = "${PathManager.DIR_NATIVE_LIB}/$jsphHome.so"
+    //只有库文件本身存在时才设置 JSP，否则等于把一个不存在的路径交给运行时
+    if (File(libName).isFile) {
         envMap["JSP"] = libName
     }
 }
