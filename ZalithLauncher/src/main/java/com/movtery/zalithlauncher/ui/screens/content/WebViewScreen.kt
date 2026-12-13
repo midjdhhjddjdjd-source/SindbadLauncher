@@ -21,6 +21,7 @@ package com.movtery.zalithlauncher.ui.screens.content
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -142,6 +143,18 @@ fun WebViewScreen(
                                     super.onPageStarted(view, url, favicon)
                                     webUrl = url ?: ""
                                     isWebLoading = true
+                                }
+
+                                /**
+                                 * 渲染进程被系统回收（内存紧张时常见）。
+                                 * 返回 true 表示由应用自行接管，否则系统会连同本进程一起终止。
+                                 * 此时必须销毁该 WebView，且不能继续使用它。
+                                 */
+                                override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                                    isWebLoading = false
+                                    webViewHolder.value = null
+                                    view?.destroy()
+                                    return true
                                 }
                             }
 
