@@ -68,7 +68,7 @@ object RendererRecommendationTable {
         }
         val ramMb = runCatching { getTotalMemory(context).bytesToMB() }.getOrNull()
 
-        val (renderer, reason): Pair<RendererInterface, Int> = when {
+        val pick: Pair<RendererInterface, Int> = when {
             //内存少的时候，轻的那条路比什么都要紧
             ramMb != null && ramMb <= LOW_RAM_MAX_MB ->
                 NGGL4ESRenderer to R.string.settings_renderer_recommend_low_ram
@@ -79,6 +79,7 @@ object RendererRecommendationTable {
                 NGGL4ESRenderer to R.string.settings_renderer_recommend_default
         }
 
+        val (renderer, reason) = pick
         val available = Renderers.getRenderers()
             .find { it.getUniqueIdentifier() == renderer.getUniqueIdentifier() }
             ?: return null
