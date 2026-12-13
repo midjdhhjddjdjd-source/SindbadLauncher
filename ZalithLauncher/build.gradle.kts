@@ -4,9 +4,11 @@ import com.android.build.gradle.tasks.MergeSourceSetFolders
 import groovy.json.JsonOutput
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
 import java.util.*
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -55,7 +57,7 @@ fun File.sha1Hex(): String {
             digest.update(buffer, 0, count)
         }
     }
-    return digest.digest().joinToString("") { "%02x".format(it) }
+    return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
 
 fun File.sha256Hex(): String {
@@ -68,7 +70,7 @@ fun File.sha256Hex(): String {
             digest.update(buffer, 0, count)
         }
     }
-    return digest.digest().joinToString("") { "%02x".format(it) }
+    return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
 
 fun writeAssetManifest(assetsDir: File, componentPath: String) {
@@ -497,6 +499,58 @@ android {
 
 tasks.named("preBuild") {
     dependsOn(cargoBuildFmHash)
+}
+
+// ---- Horizon-Android 引擎（MIT，实验性第二引擎）----
+// 从上游固定版本的 APK 里取出 arm64 原生库和引擎资源，产物目录注册成 jniLibs / assets 源。
+// 只在实验分支上启用：Java 启动路径完全不受影响。
+val horizonEngineDir = layout.buildDirectory.dir("horizon-engine")
+val horizonEngineApkUrl =
+    "https://github.com/GoyDevv/Horizon-Android/releases/download/v1.0.1/Horizon-Android-v1.0.1-arm64-v8a.apk"
+val horizonEngineApkSha256 = "712f83a8f74651e66a813e8680289e2918b932de998d28e312ece961910fb3ed"
+
+val fetchHorizonEngine = tasks.register("fetchHorizonEngine") {
+    group = "build"
+    description = "Downloads the pinned Horizon-Android (MIT) arm64 APK and extracts its engine library and data."
+    outputs.dir(horizonEngineDir)
+    doLast {
+        val dir = horizonEngineDir.get().asFile.apply { mkdirs() }
+        val jniDir = File(dir, "jniLibs/arm64-v8a").apply { mkdirs() }
+        val assetDir = File(dir, "assets/horizon").apply { mkdirs() }
+        val apk = File(dir, "horizon-arm64-v1.0.1.apk")
+        if (!apk.isFile || apk.length() == 0L) {
+            val part = File(dir, "horizon-arm64-v1.0.1.apk.part")
+            println("Downloading $horizonEngineApkUrl")
+            URI(horizonEngineApkUrl).toURL().openStream().use { input ->
+                part.outputStream().use { output -> input.copyTo(output) }
+            }
+            if (!part.renameTo(apk)) throw GradleException("Could not move the downloaded Horizon APK")
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(apk.readBytes()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        if (digest != horizonEngineApkSha256) {
+            apk.delete()
+            throw GradleException("Horizon APK checksum mismatch: expected $horizonEngineApkSha256, got $digest")
+        }
+        ZipFile(apk).use { zip ->
+            fun extract(name: String, target: File) {
+                val entry = zip.getEntry(name)
+                    ?: throw GradleException("$name is missing from the Horizon APK")
+                zip.getInputStream(entry).use { input -> target.outputStream().use { input.copyTo(it) } }
+            }
+            extract("lib/arm64-v8a/libhorizon_android.so", File(jniDir, "libhorizon_android.so"))
+            extract("assets/engine-data.zip", File(assetDir, "engine-data.zip"))
+        }
+    }
+}
+
+android {
+    sourceSets["main"].jniLibs.srcDir(horizonEngineDir.get().dir("jniLibs").asFile.apply { mkdirs() })
+    sourceSets["main"].assets.srcDir(horizonEngineDir.get().dir("assets").asFile.apply { mkdirs() })
+}
+
+tasks.named("preBuild") {
+    dependsOn(fetchHorizonEngine)
 }
 
 // 单元测试结果直接打到 CI 日志里，方便确认对拍测试真的跑了
