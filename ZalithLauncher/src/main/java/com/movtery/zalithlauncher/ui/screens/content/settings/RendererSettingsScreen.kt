@@ -53,6 +53,8 @@ import com.movtery.zalithlauncher.game.plugin.driver.Driver
 import com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager
 import com.movtery.zalithlauncher.game.renderer.ConfigurableRenderer
 import com.movtery.zalithlauncher.game.renderer.LoadedRenderer
+import com.movtery.zalithlauncher.game.renderer.RendererRecommendation
+import com.movtery.zalithlauncher.game.renderer.RendererRecommendationTable
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.renderer.config.RendererConfigChanges
 import com.movtery.zalithlauncher.game.renderer.loadRenderer
@@ -109,6 +111,14 @@ fun RendererSettingsScreen(
                 .padding(all = 12.dp),
             isVisible = isVisible
         ) {
+            AnimatedItem { ctx ->
+                RecommendedRendererCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animated(ctx)
+                )
+            }
+
             AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
@@ -502,6 +512,71 @@ private fun CustomResolutionSettingsCard(
                     permitted = customResolutionRange(screenSize.height),
                     label = stringResource(R.string.settings_renderer_resolution_custom_height),
                     onValueChange = { RendererSettings.customResolutionHeight.save(it) }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 按设备推荐的渲染器。
+ *
+ * 只在和当前选择不一样时出现，点一下就用它，用户随时能改回去。
+ */
+@Composable
+private fun RecommendedRendererCard(
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val currentRendererId = RendererSettings.renderer.state
+    val recommendation by produceState<RendererRecommendation?>(
+        initialValue = null,
+        key1 = currentRendererId
+    ) {
+        value = withContext(Dispatchers.IO) {
+            RendererRecommendationTable.recommend(context)
+        }
+    }
+
+    val recommendationValue = recommendation ?: return
+    if (recommendationValue.renderer.getUniqueIdentifier() == currentRendererId) return
+
+    val gpuLine = recommendationValue.gpuName
+        ?.let { stringResource(R.string.settings_renderer_recommend_gpu, it) }
+    val summary = listOfNotNull(
+        stringResource(recommendationValue.reason),
+        gpuLine
+    ).joinToString("\n")
+
+    SettingsCard(
+        modifier = modifier,
+        position = CardPosition.Single
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(all = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TitleAndSummary(
+                modifier = Modifier.weight(1f),
+                title = stringResource(
+                    R.string.settings_renderer_recommend_title,
+                    recommendationValue.renderer.getRendererName()
+                ),
+                summary = summary
+            )
+            IconButton(
+                modifier = Modifier.align(Alignment.CenterVertically),
+                onClick = {
+                    RendererSettings.renderer.save(
+                        recommendationValue.renderer.getUniqueIdentifier()
+                    )
+                }
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_check),
+                    contentDescription = stringResource(R.string.settings_renderer_recommend_apply)
                 )
             }
         }

@@ -19,6 +19,7 @@
 package com.movtery.zalithlauncher.setting
 
 import android.content.Context
+import com.movtery.zalithlauncher.game.renderer.RendererRecommendationTable
 import com.movtery.zalithlauncher.utils.device.Architecture
 import com.movtery.zalithlauncher.utils.platform.bytesToMB
 import com.movtery.zalithlauncher.utils.platform.getTotalMemory
@@ -68,6 +69,7 @@ fun loadAllSettings(context: Context, reloadAll: Boolean = false) {
         GameSettings.ramAllocation.save(ram)
     }
     applyLowEndProfileIfNeeded(context)
+    RendererRecommendationTable.applyIfNeeded(context)
     val jvmArgs = GameSettings.jvmArgs.getValue()
     jvmArgs.splitPreservingQuotes().find { it.startsWith(LWJGL_LIB_NAME_ARG) }?.let { arg ->
         GameSettings.jvmArgs.save(jvmArgs.replace(arg, ""))

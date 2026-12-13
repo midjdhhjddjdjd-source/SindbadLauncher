@@ -925,6 +925,12 @@
     <string name="settings_tab_java_manage">جافا</string>
     <string name="settings_tab_control_manage">التحكم</string>
     <string name="settings_tab_info_about">حول</string>
+    <string name="settings_renderer_recommend_title">الأنسب لهاتفك: %1$s</string>
+    <string name="settings_renderer_recommend_apply">استخدمه</string>
+    <string name="settings_renderer_recommend_low_ram">ذاكرة الهاتف قليلة، و«Krypton» الأخف يترك مساحة أكبر للعبة.</string>
+    <string name="settings_renderer_recommend_mali">كرت Mali: «MobileGlues» يشغّل OpenGL ماينكرافت أفضل من الـwrapper على هذا الهاتف.</string>
+    <string name="settings_renderer_recommend_default">«Krypton» هو الخيار الأكثر أماناً مع كرت الرسومات هذا.</string>
+    <string name="settings_renderer_recommend_gpu">كرت الرسومات: %1$s</string>
     <string name="settings_renderer_global_renderer_title">الريندرر العام</string>
     <string name="settings_renderer_global_renderer_summary">الريندرر الافتراضي العام يستخدم طبقة ترجمة مكتبات ديناميكية لضمان تشغيل اللعبة بسلاسة على الأجهزة المحمولة</string>
     <string name="settings_renderer_global_vulkan_driver_title">تعريف Vulkan</string>
