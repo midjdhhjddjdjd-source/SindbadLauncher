@@ -27,6 +27,21 @@ import com.movtery.zalithlauncher.utils.string.splitPreservingQuotes
 private const val LWJGL_LIB_NAME_ARG = "-Dorg.lwjgl.opengl.libname="
 
 /**
+ * 低内存设备默认配置是否已经执行过的标记键
+ */
+private const val LOW_END_PROFILE_APPLIED_KEY = "lowEndProfileApplied"
+
+/**
+ * 判定为低内存设备的物理内存上限（MB），约 3 GB 及以下
+ */
+private const val LOW_END_DEVICE_MAX_RAM_MB = 3584.0
+
+/**
+ * 低内存设备默认渲染分辨率百分比
+ */
+private const val LOW_END_RESOLUTION_RATIO = 80
+
+/**
  * 初始化处理所有设置项
  * @param reloadAll 是否仅刷新已物化设置项，而不执行一次性初始化
  */
@@ -45,6 +60,7 @@ fun loadAllSettings(context: Context, reloadAll: Boolean = false) {
         val ram = findBestRAMAllocation(context)
         GameSettings.ramAllocation.save(ram)
     }
+    applyLowEndProfileIfNeeded(context)
     val jvmArgs = GameSettings.jvmArgs.getValue()
     jvmArgs.splitPreservingQuotes().find { it.startsWith(LWJGL_LIB_NAME_ARG) }?.let { arg ->
         GameSettings.jvmArgs.save(jvmArgs.replace(arg, ""))
@@ -74,4 +90,27 @@ fun findBestRAMAllocation(context: Context): Int {
         deviceRam < 6144 -> 1536
         else -> 2048 //Default RAM allocation for 64 bits
     }
+}
+
+/**
+ * 首次启动时为低内存设备应用更轻量的默认渲染配置。
+ *
+ * 仅在用户从未写入过对应设置项时生效，且整个流程只执行一次，
+ * 因此不会覆盖用户自己的选择，也不会影响之后任何一次启动。
+ * @param context Context needed to get the total memory of the device.
+ */
+fun applyLowEndProfileIfNeeded(context: Context) {
+    val mmkv = launcherMMKV()
+    if (mmkv.containsKey(LOW_END_PROFILE_APPLIED_KEY)) return
+
+    if (getTotalMemory(context).bytesToMB() <= LOW_END_DEVICE_MAX_RAM_MB) {
+        if (!mmkv.containsKey(RendererSettings.resolutionRatio.key)) {
+            RendererSettings.resolutionRatio.save(LOW_END_RESOLUTION_RATIO)
+        }
+        if (!mmkv.containsKey(RendererSettings.sustainedPerformance.key)) {
+            RendererSettings.sustainedPerformance.save(true)
+        }
+    }
+
+    mmkv.putBoolean(LOW_END_PROFILE_APPLIED_KEY, true)
 }

@@ -1,0 +1,62 @@
+name: Fork Release
+
+# Fork-only workflow: builds the Release variant and attaches the per-architecture
+# APKs to a GitHub release, so they can be downloaded without signing in.
+# Upstream's own release pipeline (release_ci.yml) is left untouched.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish the APKs under"
+        required: true
+        default: "ar-light"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      variant: Release
+    secrets:
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+      LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download APKs
+        uses: actions/download-artifact@v8
+        with:
+          path: ./artifacts
+
+      - name: Collect APKs
+        run: |
+          mkdir -p ./apks
+          find ./artifacts -name '*.apk' -type f -exec cp {} ./apks/ \;
+          ls -l ./apks
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: Zalith Launcher 2 - Arabic and light build
+          body: |
+            Fork build of ZalithLauncher2.
+
+            - Arabic translation completed for the launcher's own strings.
+            - Lower default resolution scale and sustained performance mode on first launch,
+              applied only on devices with about 3 GB of RAM or less, and only for settings
+              that were never changed.
+
+            The APKs are split per CPU architecture. Most modern phones need the
+            arm64-v8a one.
+          files: ./apks/*.apk
+          fail_on_unmatched_files: true

@@ -219,10 +219,22 @@ android {
 
     signingConfigs {
         create("releaseBuild") {
-            storeFile = file("zalith_launcher.jks")
-            storePassword = getKeyFromLocal("STORE_PASSWORD", ".store_password.txt")
-            keyAlias = "movtery_zalith"
-            keyPassword = getKeyFromLocal("KEY_PASSWORD", ".key_password.txt")
+            // 上游发布使用仓库内的正式签名密钥；fork 构建拿不到这些密钥时，
+            // 回退到仓库内的调试密钥，保证 release APK 依然可以安装。
+            val storePasswordValue = getKeyFromLocal("STORE_PASSWORD", ".store_password.txt")
+            val keyPasswordValue = getKeyFromLocal("KEY_PASSWORD", ".key_password.txt")
+            if (storePasswordValue.isEmpty() || keyPasswordValue.isEmpty()) {
+                logger.warn("BUILD: release signing secrets are not set; signing the release variant with the bundled debug keystore.")
+                storeFile = file("zalith_launcher_debug.jks")
+                storePassword = defaultStorePassword
+                keyAlias = "movtery_zalith_debug"
+                keyPassword = defaultKeyPassword
+            } else {
+                storeFile = file("zalith_launcher.jks")
+                storePassword = storePasswordValue
+                keyAlias = "movtery_zalith"
+                keyPassword = keyPasswordValue
+            }
         }
         create("debugBuild") {
             storeFile = file("zalith_launcher_debug.jks")
