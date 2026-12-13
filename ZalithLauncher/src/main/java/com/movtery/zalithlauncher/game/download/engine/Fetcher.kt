@@ -496,6 +496,8 @@ object Fetcher {
             throw e
         }
         state.commitSink()
+        //成功路径同样释放连接：64 个并发文件时不能等 GC 来回收 socket
+        disconnectQuietly(connection)
         return AttemptResult.DONE
     }
 
