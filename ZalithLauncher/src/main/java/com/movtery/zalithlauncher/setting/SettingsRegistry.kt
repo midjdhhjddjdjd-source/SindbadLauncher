@@ -42,6 +42,12 @@ abstract class SettingsRegistry {
         if (unit.isMaterialized) unit.init()
     }
 
+    /**
+     * 注册表中的全部设置项，供设置导出/导入遍历
+     */
+    val units: List<AbstractSettingUnit<*>>
+        get() = refreshableList.toList()
+
     protected fun boolSetting(key: String, def: Boolean) =
         BooleanSettingUnit(key, def).also { refreshableList.add(it) }
 

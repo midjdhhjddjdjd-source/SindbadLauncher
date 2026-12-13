@@ -37,6 +37,11 @@ class EnumSettingUnit<E : Enum<E>>(
         launcherMMKV().putString(key, v.name).apply()
         return v
     }
+
+    /**
+     * 按名称解析枚举值，名称不属于这个枚举时返回 null
+     */
+    fun resolve(raw: String): E? = getEnum(raw)
 }
 
 inline fun <reified E : Enum<E>> enumSettingUnit(

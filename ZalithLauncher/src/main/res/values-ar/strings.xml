@@ -1633,4 +1633,18 @@
     <string name="note_weaver_wet">نسبة المؤثر</string>
     <string name="note_weaver_room_size">حجم الغرفة</string>
     <string name="note_weaver_damping">التخميد</string>
+    <string name="settings_tab_backup">النسخ الاحتياطي</string>
+    <string name="backup_title">النسخ الاحتياطي والاستعادة</string>
+    <string name="backup_export_title">تصدير نسخة احتياطية</string>
+    <string name="backup_export_summary">احفظ الإعدادات والحسابات والسكنات والكابات في ملف واحد</string>
+    <string name="backup_import_title">استيراد نسخة احتياطية</string>
+    <string name="backup_import_summary">استرجع الإعدادات والحسابات من ملف نسخة احتياطية</string>
+    <string name="backup_warning">ملف النسخة الاحتياطية فيه توكنات حساباتك، خليه في مكان آمن.</string>
+    <string name="backup_export_done">تم حفظ النسخة: %1$d إعداد و%2$d حساب</string>
+    <string name="backup_import_done">تم استرجاع %1$d إعداد و%2$d حساب</string>
+    <string name="backup_import_result_details">تم تجاهل %1$d إعداد و%2$d مفتاح غير معروف. وتم كتابة %3$d سكن و%4$d كاب.</string>
+    <string name="backup_failed">فشل النسخ الاحتياطي: %1$s</string>
+    <string name="backup_unsupported">النسخة دي معمولة بإصدار أحدث من المشغّل</string>
+    <string name="backup_not_a_backup">الملف ده مش نسخة احتياطية للمشغّل</string>
+    <string name="backup_in_progress">جاري العمل…</string>
 </resources>

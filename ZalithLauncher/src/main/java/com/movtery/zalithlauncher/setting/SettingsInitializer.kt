@@ -37,6 +37,18 @@ private const val LOW_END_PROFILE_APPLIED_KEY = "lowEndProfileApplied"
 private const val LOW_END_DEVICE_MAX_RAM_MB = 3584.0
 
 /**
+ * 全部设置注册表，设置导出/导入按这个顺序遍历
+ */
+val ALL_SETTINGS_REGISTRIES: List<SettingsRegistry> = listOf(
+    RendererSettings,
+    GameSettings,
+    ControlSettings,
+    LauncherSettings,
+    GameUiSettings,
+    MiscSettings
+)
+
+/**
  * 低内存设备默认渲染分辨率百分比
  */
 private const val LOW_END_RESOLUTION_RATIO = 80
@@ -47,12 +59,7 @@ private const val LOW_END_RESOLUTION_RATIO = 80
  */
 fun loadAllSettings(context: Context, reloadAll: Boolean = false) {
     if (reloadAll) {
-        RendererSettings.reloadAll()
-        GameSettings.reloadAll()
-        ControlSettings.reloadAll()
-        LauncherSettings.reloadAll()
-        GameUiSettings.reloadAll()
-        MiscSettings.reloadAll()
+        ALL_SETTINGS_REGISTRIES.forEach { it.reloadAll() }
         return
     }
 
