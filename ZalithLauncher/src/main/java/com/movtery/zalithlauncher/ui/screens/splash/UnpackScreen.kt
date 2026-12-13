@@ -220,7 +220,7 @@ private fun TaskItem(
                         Text(
                             text = taskMessage,
                             style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1
+                            maxLines = if (state == InstallableItem.State.FAILED) 3 else 1
                         )
                     }
                 }

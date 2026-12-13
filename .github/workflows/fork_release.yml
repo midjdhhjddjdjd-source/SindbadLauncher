@@ -2,7 +2,9 @@ name: Fork Release
 
 # Fork-only workflow: builds the Release variant and attaches the per-architecture
 # APKs to a GitHub release, so they can be downloaded without signing in.
-# Upstream's own release pipeline (release_ci.yml) is left untouched.
+# Two builds go out on every release, as the user asked: the offline build with the
+# Java runtimes inside the APK, and the light build that downloads them on first
+# launch. Upstream's own release pipeline (release_ci.yml) is left untouched.
 
 on:
   workflow_dispatch:
@@ -16,10 +18,23 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  build_offline:
     uses: ./.github/workflows/build.yml
     with:
       variant: Release
+      runtime_mode: bundled
+    secrets:
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+      LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
+
+  build_light:
+    uses: ./.github/workflows/build.yml
+    with:
+      variant: Release
+      runtime_mode: download
     secrets:
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -28,7 +43,7 @@ jobs:
       LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
 
   publish:
-    needs: build
+    needs: [build_offline, build_light]
     runs-on: ubuntu-latest
 
     steps:
@@ -40,8 +55,25 @@ jobs:
       - name: Collect APKs
         run: |
           mkdir -p ./apks
-          find ./artifacts -name '*.apk' -type f -exec cp {} ./apks/ \;
+          find ./artifacts -name '*.apk' -type f | while read -r apk; do
+            base=$(basename "$apk" .apk)
+            case "$apk" in
+              *light*) suffix="-light" ;;
+              *) suffix="-offline" ;;
+            esac
+            case "$base" in
+              *-light|*-offline) cp "$apk" "./apks/${base}.apk" ;;
+              *) cp "$apk" "./apks/${base}${suffix}.apk" ;;
+            esac
+          done
           ls -l ./apks
+          light=$(ls ./apks/*-light.apk 2>/dev/null | wc -l)
+          offline=$(ls ./apks/*-offline.apk 2>/dev/null | wc -l)
+          echo "light APKs: $light, offline APKs: $offline"
+          if [ "$light" -lt 1 ] || [ "$offline" -lt 1 ]; then
+            echo "Both the light and the offline build must be attached." >&2
+            exit 1
+          fi
 
       - name: Publish Release
         uses: softprops/action-gh-release@v3
@@ -53,6 +85,15 @@ jobs:
             (https://github.com/ZalithLauncher/ZalithLauncher2), built from this fork.
             It is not affiliated with or endorsed by the upstream project. See NOTICE.md
             in the repository for what this fork changes.
+
+            Which file do I need?
+            - Pick your CPU architecture first; most modern phones are arm64-v8a.
+            - `...-offline.apk` has the four Java runtimes inside the APK. It is the
+              bigger file and works with no internet at all, including the first launch.
+            - `...-light.apk` is about 90 MB smaller and downloads the Java runtime it
+              needs the first time it launches a game. That first launch needs internet.
+              If the download fails the launcher names the runtime and offers Retry.
+            - Everything else is the same in both files.
 
             In this build:
             - Full Arabic UI, and Arabic-first labels for the launcher's own screens.
@@ -67,8 +108,7 @@ jobs:
             - Experimental second engine on arm64: Horizon-Android (MIT), from
               Settings > Rust engine. Its own worlds and mods; the Java path is unchanged.
 
-            The APKs are split per CPU architecture; most modern phones need arm64-v8a.
-            The build is debug-key signed, so uninstall any previous build with the same
-            package id before installing.
+            The APKs are split per CPU architecture. The build is debug-key signed, so
+            uninstall any previous build with the same package id before installing.
           files: ./apks/*.apk
           fail_on_unmatched_files: true

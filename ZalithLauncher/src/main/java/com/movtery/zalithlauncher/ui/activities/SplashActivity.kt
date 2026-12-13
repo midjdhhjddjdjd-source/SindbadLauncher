@@ -38,6 +38,7 @@ import com.movtery.zalithlauncher.components.InstallableItem
 import com.movtery.zalithlauncher.components.UnpackComponentsTask
 import com.movtery.zalithlauncher.components.jre.Jre
 import com.movtery.zalithlauncher.components.jre.UnpackJnaTask
+import com.movtery.zalithlauncher.components.jre.RuntimeDownloadException
 import com.movtery.zalithlauncher.components.jre.UnpackJreTask
 import com.movtery.zalithlauncher.context.readAssetFile
 import com.movtery.zalithlauncher.legal.AvailableAgreement
@@ -301,7 +302,7 @@ class SplashActivity : BaseAppCompatActivity() {
                             throw e
                         } catch (e: Exception) {
                             Logger.error(TAG, "Failed to install component: ${item.name}", e)
-                            item.task.updateMessage(e.message ?: e.javaClass.simpleName)
+                            item.task.updateMessage(failureMessage(e))
                             item.updateState(InstallableItem.State.FAILED)
                         }
                     }
@@ -315,6 +316,16 @@ class SplashActivity : BaseAppCompatActivity() {
                 finishSplash()
             }
         }
+    }
+
+    /**
+     * 失败时给用户一句能看懂的说明：下载失败要点名是哪个运行时，
+     * 并且提示可以直接重试；其他失败保留原来的异常信息。
+     */
+    private fun failureMessage(e: Exception): String = when (e) {
+        is RuntimeDownloadException ->
+            getString(R.string.unpack_screen_runtime_download_failed, e.runtimeName)
+        else -> e.message ?: e.javaClass.simpleName
     }
 
     private fun finishSplash() {

@@ -146,6 +146,17 @@ class UnpackJreTask(
         val universal = File(cacheDir, "${jre.jreName}-universal.tar.xz")
         val platform = File(cacheDir, "${jre.jreName}-$archPack")
 
+        try {
+            downloadAndInstall(archPack, universal, platform)
+        } catch (e: Throwable) {
+            //下载失败别把半截文件留给下一次重试
+            universal.delete()
+            platform.delete()
+            throw e
+        }
+    }
+
+    private suspend fun downloadAndInstall(archPack: String, universal: File, platform: File) {
         updateMessage(context.getString(R.string.unpack_screen_downloading_runtime, jre.jreName))
         download("$URL_JRE_BUNDLES/${jre.jreName}-universal.tar.xz", universal)
         updateMessage(context.getString(R.string.unpack_screen_downloading_runtime, jre.jreName))
@@ -172,18 +183,23 @@ class UnpackJreTask(
     }
 
     private fun download(url: String, target: File) {
-        val connection = URI(url).toURL().openConnection()
-        connection.connectTimeout = 30_000
-        connection.readTimeout = 60_000
-        val expected = connection.contentLengthLong
-        connection.getInputStream().use { input ->
-            target.outputStream().use { output ->
-                val copied = input.copyTo(output, bufferSize = 64 * 1024)
-                if (expected > 0 && copied != expected) {
-                    throw IOException("Short download: $copied of $expected bytes from $url")
+        try {
+            val connection = URI(url).toURL().openConnection()
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 60_000
+            val expected = connection.contentLengthLong
+            connection.getInputStream().use { input ->
+                target.outputStream().use { output ->
+                    val copied = input.copyTo(output, bufferSize = 64 * 1024)
+                    if (expected > 0 && copied != expected) {
+                        throw IOException("Short download: $copied of $expected bytes from $url")
+                    }
                 }
             }
+            Logger.info(TAG, "Downloaded ${target.name} (${target.length()} bytes)")
+        } catch (e: Exception) {
+            Logger.error(TAG, "Runtime download failed: ${jre.jreName} $url", e)
+            throw RuntimeDownloadException(jre.jreName, url, e)
         }
-        Logger.info(TAG, "Downloaded ${target.name} (${target.length()} bytes)")
     }
 }

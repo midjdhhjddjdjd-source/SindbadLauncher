@@ -342,7 +342,7 @@ class GameLauncher(
         val renderer = Renderers.getCurrentRenderer()
 
         appendTitle("Launch Minecraft")
-        appendInfo("Launcher version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        appendInfo("Launcher version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), runtimes: ${if (BuildConfig.BUNDLED_RUNTIMES) "bundled" else "downloaded on demand"}")
         appendInfo("Architecture: ${Architecture.archAsString(ZLApplication.DEVICE_ARCHITECTURE)}")
         appendInfo("Device model: ${Build.MANUFACTURER}, ${Build.MODEL}")
         appendInfo("API version: ${Build.VERSION.SDK_INT}")
