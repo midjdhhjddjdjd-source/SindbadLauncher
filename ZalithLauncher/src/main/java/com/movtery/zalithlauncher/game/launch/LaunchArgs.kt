@@ -206,7 +206,10 @@ class LaunchArgs(
                 }
             }
         } else if (account.isAuthServerAccount()) {
-            val baseUrl = account.otherBaseUrl!!
+            val baseUrl = account.otherBaseUrl
+                ?: throw IllegalStateException(
+                    "The auth server account has no base URL: ${account.username}"
+                )
             if (baseUrl.contains("auth.mc-user.com")) {
                 val serverId = getPassportServerId(baseUrl)
                 argsList.add("-javaagent:${LibPath.NIDE_8_AUTH.absolutePath}=$serverId")
