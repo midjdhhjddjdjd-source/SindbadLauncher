@@ -75,6 +75,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -906,6 +907,7 @@ private fun RefreshDialogItem(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val inFlight by ServerCardManager.inFlightCards.collectAsStateWithLifecycle()
 
     MenuTextButton(
@@ -916,7 +918,7 @@ private fun RefreshDialogItem(
                 if (!success) {
                     Toast.makeText(
                         context,
-                        context.getString(R.string.home_server_card_refresh_failed),
+                        resources.getString(R.string.home_server_card_refresh_failed),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
