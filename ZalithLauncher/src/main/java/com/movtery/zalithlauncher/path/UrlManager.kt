@@ -51,6 +51,11 @@ const val URL_MINECRAFT_VERSION_REPOS: String = "https://piston-meta.mojang.com/
 const val URL_MINECRAFT_ASSETS_INDEX: String = "https://launchermeta.mojang.com/v1/packages"
 const val URL_MINECRAFT_PURCHASE = "https://www.xbox.com/games/store/minecraft-java-bedrock-edition-for-pc/9nxp44l49shj"
 const val URL_PROJECT: String = "https://github.com/ZalithLauncher/ZalithLauncher2"
+
+/**
+ * 按需下载的 Java 运行时包（由 jre_bundles 工作流发布）
+ */
+const val URL_JRE_BUNDLES: String = "https://github.com/midjdhhjddjdjd-source/ZalithLauncher2/releases/download/jre-runtimes"
 const val URL_PROJECT_INFO: String = "https://api.github.com/repos/ZalithLauncher/Zalith-Info/contents"
 const val URL_PROJECT_INFO_GITEE: String = "https://gitee.com/movtery/Zalith-Info/raw/main"
 const val URL_PROJECT_INFO_MIAWA: String = "https://repo.miawa.cn/zalith-info"

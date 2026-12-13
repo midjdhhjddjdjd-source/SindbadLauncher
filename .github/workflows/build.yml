@@ -20,6 +20,29 @@ on:
         required: false
 
 jobs:
+  # 运行时下载变体：验证 -Pruntime_mode=download 也能构建，并记录 APK 体积
+  download-runtime-variant:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build with runtimes downloaded on demand (arm64)
+        run: |
+          chmod +x gradlew
+          ./gradlew ZalithLauncher:assembleDebug -Darch=arm64 -Pruntime_mode=download
+
+      - name: Report the size difference
+        run: |
+          ls -l ZalithLauncher/build/outputs/apk/debug/*.apk
+          echo "download-variant arm64 bytes: $(stat -c %s ZalithLauncher/build/outputs/apk/debug/*.apk | head -1)"
+
   build:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
