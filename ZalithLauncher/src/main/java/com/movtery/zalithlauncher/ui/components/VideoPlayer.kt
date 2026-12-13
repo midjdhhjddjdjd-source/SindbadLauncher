@@ -20,6 +20,7 @@ package com.movtery.zalithlauncher.ui.components
 
 import android.net.Uri
 import android.view.LayoutInflater
+import android.widget.FrameLayout
 import androidx.annotation.FloatRange
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,8 +82,10 @@ fun VideoPlayer(
     }
 
     val playerView = remember {
+        //传入父容器但不挂载，保证解析出的布局参数来自 XML 根节点而不是空父级
+        val parent = FrameLayout(context)
         val playerView = LayoutInflater.from(context)
-            .inflate(R.layout.player_texture_view, null) as PlayerView
+            .inflate(R.layout.player_texture_view, parent, false) as PlayerView
 
         playerView.apply {
             this.player = player
