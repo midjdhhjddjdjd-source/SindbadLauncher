@@ -39,6 +39,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 
 public class FolderProvider extends DocumentsProvider {
     public static final String COLUMN_MT_EXTRAS = "mt_extras";
@@ -326,7 +327,7 @@ public class FolderProvider extends DocumentsProvider {
             final String name = file.getName();
             final int lastDot = name.lastIndexOf('.');
             if (lastDot >= 0) {
-                final String extension = name.substring(lastDot + 1).toLowerCase();
+                final String extension = name.substring(lastDot + 1).toLowerCase(Locale.ROOT);
                 final String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
                 if (mime != null) return mime;
             }
