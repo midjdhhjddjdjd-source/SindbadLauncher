@@ -51,19 +51,35 @@ object AccountTransfer {
      * 读出账号的皮肤和披风原图
      * @return 账号 UUID -> PNG 字节
      */
-    suspend fun readImages(context: Context, skin: Boolean): Map<String, ByteArray> = withContext(Dispatchers.IO) {
-        val accounts = AppDatabase.getInstance(context).accountDao().getAllAccounts()
-        buildMap {
+    /**
+     * 把账号的皮肤和披风直接写进备份包，一次只读一张图。
+     *
+     * 以前是把所有图片读进一个 Map 再写包，账号多的时候峰值内存就是所有图片之和；
+     * 现在读完一张写一张，峰值只有一张图。
+     *
+     * @return 皮肤张数和披风张数
+     */
+    suspend fun addImagesTo(context: Context, archive: ArchiveBuilder): Pair<Int, Int> =
+        withContext(Dispatchers.IO) {
+            val accounts = AppDatabase.getInstance(context).accountDao().getAllAccounts()
+            var skins = 0
+            var capes = 0
             accounts.forEach { account ->
-                val file = if (skin) account.getSkinFile() else account.getCapeFile()
-                if (file.isFile) {
-                    runCatching { file.readBytes() }
-                        .onSuccess { put(account.uniqueUUID, it) }
+                fun add(skin: Boolean): Boolean {
+                    val file = if (skin) account.getSkinFile() else account.getCapeFile()
+                    if (!file.isFile) return false
+                    val bytes = runCatching { file.readBytes() }
                         .onFailure { Logger.error(TAG, "Could not read ${file.name}", it) }
+                        .getOrNull() ?: return false
+                    val dir = if (skin) BackupFormat.SKIN_DIR else BackupFormat.CAPE_DIR
+                    archive.addBytes("$dir${account.uniqueUUID}.png", bytes)
+                    return true
                 }
+                if (add(skin = true)) skins++
+                if (add(skin = false)) capes++
             }
+            skins to capes
         }
-    }
 
     /**
      * 写回账号、认证服务器和图片。

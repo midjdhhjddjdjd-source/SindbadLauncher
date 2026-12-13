@@ -21,6 +21,8 @@ plugins {
 }
 
 val zalithPackageName = "com.movtery.zalithlauncher"
+// 重新发布用的应用 ID，和上游官方包名不同，可以和官方版共存
+val sindbadApplicationId = "com.sindbad.launcher"
 val launcherAPPName = project.findProperty("launcher_app_name") as? String ?: error("The \"launcher_app_name\" property is not set in gradle.properties.")
 val launcherName = project.findProperty("launcher_name") as? String ?: error("The \"launcher_name\" property is not set in gradle.properties.")
 val launcherShortName = project.findProperty("launcher_short_name") as? String ?: error("The \"launcher_short_name\" property is not set in gradle.properties.")
@@ -247,8 +249,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = zalithPackageName
-        applicationIdSuffix = ".v2"
+        applicationId = sindbadApplicationId
         minSdk = 26
         targetSdk = 34
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -512,6 +513,8 @@ val horizonEngineApkSha256 = "712f83a8f74651e66a813e8680289e2918b932de998d28e312
 val fetchHorizonEngine = tasks.register("fetchHorizonEngine") {
     group = "build"
     description = "Downloads the pinned Horizon-Android (MIT) arm64 APK and extracts its engine library and data."
+    //引擎只有 arm64 库，其它架构的构建不需要下载这 39 MB
+    onlyIf { projectArch == "all" || projectArch == "arm64" }
     outputs.dir(horizonEngineDir)
     doLast {
         val dir = horizonEngineDir.get().asFile.apply { mkdirs() }

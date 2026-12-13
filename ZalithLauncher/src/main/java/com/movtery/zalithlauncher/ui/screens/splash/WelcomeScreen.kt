@@ -626,6 +626,13 @@ private fun ProductBanner(
             },
             fontWeight = FontWeight.Bold
         )
+
+        Text(
+            modifier = Modifier.padding(top = 2.dp),
+            text = stringResource(R.string.unofficial_notice_title),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

@@ -3269,4 +3269,8 @@
     <string name="horizon_limits">What to expect: the engine runs Minecraft 26.3 on its own, with its own worlds and its own mods (.hmod). Java mods, Fabric, Forge and your existing Java instances do not carry over. It unpacks its own data on first launch.</string>
     <string name="horizon_credit_title">Credits and licence</string>
     <string name="horizon_credit_body">The engine is Horizon-Android by GoyDevv and the Horizon contributors, used under the MIT licence. Its licence and third-party notices ship inside the app under assets/horizon.</string>
+    <string name="app_name">Sindbad Launcher</string>
+    <string name="unofficial_notice_title">Unofficial modified version</string>
+    <string name="unofficial_notice_body">%1$s is an unofficial modified version of Zalith Launcher 2. It is not affiliated with, endorsed by, or supported by the upstream project.</string>
+    <string name="horizon_unsupported_android">This engine needs Android 9 or newer, so it is not available on this device.</string>
 </resources>

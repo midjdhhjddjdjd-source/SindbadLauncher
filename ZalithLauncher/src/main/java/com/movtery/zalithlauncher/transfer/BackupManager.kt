@@ -39,28 +39,12 @@ object BackupManager {
     suspend fun exportTo(context: Context, uri: Uri): BackupManifest = withContext(Dispatchers.IO) {
         val settings = SettingsTransfer.snapshot()
         val accounts = AccountTransfer.snapshot(context)
-        val skins = AccountTransfer.readImages(context, skin = true)
-        val capes = AccountTransfer.readImages(context, skin = false)
-
-        val manifest = BackupManifest(
-            appVersion = BuildConfig.VERSION_NAME,
-            createdAt = System.currentTimeMillis(),
-            settings = settings.values.size,
-            accounts = accounts.accounts.size,
-            authServers = accounts.authServers.size,
-            skins = skins.size,
-            capes = capes.size
-        )
 
         //先写到缓存文件，写完再整体复制到目标，避免目标只写了一半
         val cache = File(context.cacheDir, "zalith-backup-${System.currentTimeMillis()}.zip")
-        try {
+        val manifest = try {
             cache.outputStream().use { out ->
                 ArchiveBuilder(out).use { archive ->
-                    archive.addText(
-                        BackupFormat.MANIFEST_ENTRY,
-                        BackupFormat.json.encodeToString(BackupManifest.serializer(), manifest)
-                    )
                     archive.addText(
                         BackupFormat.SETTINGS_ENTRY,
                         BackupFormat.json.encodeToString(SettingsSnapshot.serializer(), settings)
@@ -69,15 +53,31 @@ object BackupManager {
                         BackupFormat.ACCOUNTS_ENTRY,
                         BackupFormat.json.encodeToString(AccountsSnapshot.serializer(), accounts)
                     )
-                    skins.forEach { (uuid, bytes) -> archive.addBytes("${BackupFormat.SKIN_DIR}$uuid.png", bytes) }
-                    capes.forEach { (uuid, bytes) -> archive.addBytes("${BackupFormat.CAPE_DIR}$uuid.png", bytes) }
+                    //图片一张一张写进去，峰值内存只有一张图
+                    val (skins, capes) = AccountTransfer.addImagesTo(context, archive)
+                    //清单最后写，因为这时才知道写了几张图
+                    val manifest = BackupManifest(
+                        appVersion = BuildConfig.VERSION_NAME,
+                        createdAt = System.currentTimeMillis(),
+                        settings = settings.values.size,
+                        accounts = accounts.accounts.size,
+                        authServers = accounts.authServers.size,
+                        skins = skins,
+                        capes = capes
+                    )
+                    archive.addText(
+                        BackupFormat.MANIFEST_ENTRY,
+                        BackupFormat.json.encodeToString(BackupManifest.serializer(), manifest)
+                    )
+                    manifest
                 }
-            }
-
-            val output = context.contentResolver.openOutputStream(uri)
-                ?: throw IOException("Could not open the selected file")
-            output.use { out ->
-                cache.inputStream().use { input -> input.copyTo(out) }
+            }.let { manifest ->
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: throw IOException("Could not open the selected file")
+                output.use { out ->
+                    cache.inputStream().use { input -> input.copyTo(out) }
+                }
+                manifest
             }
         } finally {
             cache.delete()
