@@ -163,8 +163,11 @@ class TrashManager(
         onProgress(item.meta.name)
         val entryDir = item.contentDir.parent ?: return@withContext
         // 先删 content 再删 UUID 目录
-        fileOps.deleteRecursive(item.contentDir, checkCancel)
-        fileOps.deleteRecursive(entryDir, checkCancel)
+        val contentOutcome = fileOps.deleteRecursive(item.contentDir, checkCancel)
+        val entryOutcome = fileOps.deleteRecursive(entryDir, checkCancel)
+        // 没删干净就让任务失败，不能告诉用户已经彻底删除
+        if (!contentOutcome.isComplete) throw contentOutcome.toException()
+        if (!entryOutcome.isComplete) throw entryOutcome.toException()
     }
 
     /**
@@ -178,7 +181,8 @@ class TrashManager(
         items.forEachIndexed { i, entry ->
             checkCancel()
             onProgress(i, items.size, entry.fileName?.toString())
-            fileOps.deleteRecursive(entry, checkCancel)
+            val outcome = fileOps.deleteRecursive(entry, checkCancel)
+            if (!outcome.isComplete) throw outcome.toException()
         }
     }
 
