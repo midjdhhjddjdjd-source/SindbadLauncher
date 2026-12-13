@@ -59,3 +59,6 @@
 
 # SoraEditor language-textmate
 -keep class org.jcodings.** { *; }
+
+# JNI: 本地方法名与 Java_... 符号一一对应，混淆会让 libfmhash 找不到入口
+-keep class com.movtery.zalithlauncher.utils.file.NativeFmHash { *; }

@@ -64,7 +64,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             PetLib/rust/target
-          key: petlib-rust-${{ runner.os }}-${{ hashFiles('PetLib/rust/Cargo.lock') }}
+            rust/fmhash/target
+          key: petlib-rust-${{ runner.os }}-${{ hashFiles('PetLib/rust/Cargo.lock', 'rust/fmhash/Cargo.lock') }}
           restore-keys: petlib-rust-${{ runner.os }}-
 
       - name: Install cargo-ndk
@@ -85,6 +86,14 @@ jobs:
           echo "Using NDK at $ndk"
           test -f "$ndk/source.properties"
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+
+      - name: Native fingerprint parity test (host)
+        if: matrix.arch == 'all'
+        run: |
+          cargo build --release --manifest-path rust/fmhash/Cargo.toml
+          chmod +x gradlew
+          FMHASH_LIB="$PWD/rust/fmhash/target/release/libfmhash.so" \
+            ./gradlew ZalithLauncher:testDebugUnitTest --tests '*FmHashParityTest*'
 
       - name: Build APK for ${{ matrix.arch }}
         run: |
