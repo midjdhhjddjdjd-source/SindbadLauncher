@@ -101,7 +101,9 @@ object RendererRecommendationTable {
         if (mmkv.containsKey(RENDERER_RECOMMENDATION_APPLIED_KEY)) return
         if (!mmkv.containsKey(RendererSettings.renderer.key)) {
             runCatching { recommend(context) }.getOrNull()?.let { recommendation ->
-                RendererSettings.renderer.save(recommendation.renderer.getUniqueIdentifier())
+                val id = recommendation.renderer.getUniqueIdentifier()
+                RendererSettings.renderer.save(id)
+                RendererAutoFallback.rememberAutoPick(id)
                 Logger.info(TAG, "Applied the recommended renderer: ${recommendation.renderer.getRendererName()}")
             }
         }

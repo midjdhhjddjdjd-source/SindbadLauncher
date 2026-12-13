@@ -114,6 +114,8 @@ import com.movtery.zalithlauncher.game.launch.handler.HandlerType
 import com.movtery.zalithlauncher.game.launch.handler.JVMHandler
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.plugin.PluginLoader
+import com.movtery.zalithlauncher.game.renderer.RendererAutoFallback
+import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.sdl.SdlBridge
 import com.movtery.zalithlauncher.game.version.installed.Version
@@ -261,6 +263,8 @@ class VMViewModel : ViewModel() {
                 val config: LaunchConfig = bundle.getParcelableSafely(INTENT_GAME_CONFIG, LaunchConfig::class.java)
                     ?: throw IllegalStateException("No launch config has been set.")
 
+                //记录启动时刻，用来判断是不是"还没起画面就退了"
+                val launchStartedAt = SystemClock.elapsedRealtime()
                 val launcher = GameLauncher(
                     activity = activity,
                     config = config,
@@ -269,6 +273,17 @@ class VMViewModel : ViewModel() {
                             val finishedCount = MiscSettings.finishedGame.getValue()
                             if (finishedCount < Int.MAX_VALUE)  {
                                 MiscSettings.finishedGame.save(finishedCount + 1)
+                            }
+                        } else {
+                            //非正常退出：如果用的是启动器自动挑的渲染器，退回 Krypton
+                            runCatching {
+                                val rendererId = Renderers.getCurrentRenderer().getUniqueIdentifier()
+                                RendererAutoFallback.onLaunchFailed(
+                                    uniqueIdentifier = rendererId,
+                                    elapsedMs = SystemClock.elapsedRealtime() - launchStartedAt
+                                )
+                            }.onFailure {
+                                Logger.warning("VMActivity", "Failed to check the renderer fallback", it)
                             }
                         }
                         exitListener(code, isSignal)

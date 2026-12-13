@@ -50,6 +50,7 @@ import com.movtery.zalithlauncher.filemanager.events.FileManagerEventRegistrar
 import com.movtery.zalithlauncher.game.control.ControlManager
 import com.movtery.zalithlauncher.game.path.getVersionsHome
 import com.movtery.zalithlauncher.game.plugin.PluginLoader
+import com.movtery.zalithlauncher.game.renderer.RendererAutoFallback
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
@@ -218,6 +219,10 @@ class MainActivity : BaseAppCompatActivity() {
 
         //加载渲染器
         Renderers.init()
+        //上次启动因为渲染器没起画面而回退过，这里说一句
+        RendererAutoFallback.consumeNotice(this)?.let { notice ->
+            Toast.makeText(this, notice, Toast.LENGTH_LONG).show()
+        }
         //加载插件
         PluginLoader.loadAllPlugins(this, false)
         refreshData()

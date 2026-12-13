@@ -1810,6 +1810,7 @@
     <!-- Name of the About category on the settings screen and the title of its page -->
     <string name="settings_tab_info_about">About</string>
     <!-- Settings item title in the Renderer tab to choose the global renderer -->
+    <string name="renderer_fallback_notice">%1$s did not start the game, so Krypton Wrapper is back on. You can pick another renderer in Settings.</string>
     <string name="settings_renderer_recommend_title">Recommended for this phone: %1$s</string>
     <string name="settings_renderer_recommend_apply">Use it</string>
     <string name="settings_renderer_recommend_low_ram">This phone has little RAM, so the lighter Krypton wrapper leaves more memory for the game.</string>
