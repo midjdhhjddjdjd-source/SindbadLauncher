@@ -308,7 +308,8 @@ abstract class Launcher(
                 ?.let { addAll(it) }
 
             // 按地区获取公共 DNS
-            if (LocaleList.getDefault().get(0).displayName != Locale.CHINA.displayName) {
+            //按语言代码比较：displayName 取决于当前显示语言，用它判断系统语言会误判
+            if (LocaleList.getDefault().get(0).language != Locale.CHINA.language) {
                 add("1.1.1.1")
                 add("1.0.0.1")
             } else {
