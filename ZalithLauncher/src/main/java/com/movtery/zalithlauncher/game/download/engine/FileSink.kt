@@ -78,6 +78,8 @@ class FileSink(
     fun finish() {
         var moved = false
         try {
+            //先刷盘再改名：掉电后不能留下名字正确、内容不完整的文件
+            channel.force(true)
             channel.close()
 
             if (expectedChecksum != null) {
