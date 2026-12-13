@@ -47,16 +47,28 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.tag }}
-          name: Zalith Launcher 2 - Arabic and light build
+          name: Sindbad Launcher ${{ inputs.tag }}
           body: |
-            Fork build of ZalithLauncher2.
+            Sindbad Launcher is an unofficial modified version of Zalith Launcher 2
+            (https://github.com/ZalithLauncher/ZalithLauncher2), built from this fork.
+            It is not affiliated with or endorsed by the upstream project. See NOTICE.md
+            in the repository for what this fork changes.
 
-            - Arabic translation completed for the launcher's own strings.
-            - Lower default resolution scale and sustained performance mode on first launch,
-              applied only on devices with about 3 GB of RAM or less, and only for settings
-              that were never changed.
+            In this build:
+            - Full Arabic UI, and Arabic-first labels for the launcher's own screens.
+            - Lighter defaults on phones with about 3 GB of RAM (render resolution and
+              sustained performance, applied once and never over a value you set).
+            - Native Rust mod fingerprints with the original Kotlin path as a fallback,
+              and a parity test in CI.
+            - Backup and restore of settings, accounts, skins and capes
+              (Settings > Backup).
+            - Mod scanning opens each archive once instead of several times, and no
+              longer reads mod icons during launch.
+            - Experimental second engine on arm64: Horizon-Android (MIT), from
+              Settings > Rust engine. Its own worlds and mods; the Java path is unchanged.
 
-            The APKs are split per CPU architecture. Most modern phones need the
-            arm64-v8a one.
+            The APKs are split per CPU architecture; most modern phones need arm64-v8a.
+            The build is debug-key signed, so uninstall any previous build with the same
+            package id before installing.
           files: ./apks/*.apk
           fail_on_unmatched_files: true
