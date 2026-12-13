@@ -515,11 +515,12 @@ abstract class Launcher(
 
     private fun dlopenJavaRuntime() {
         var javaLibDir = "$runtimeHome${getJavaLibDir()}"
-        val jliLibDir = if (File("$javaLibDir/jli/libjli.so").exists()) "$javaLibDir/jli" else javaLibDir
 
+        //JDK 8 的运行时在 jre/ 子目录下，必须先把路径换过来，否则 jli 会去错的地方找
         if (runtime.isJDK8) {
             javaLibDir = "$runtimeHome/jre${getJavaLibDir()}"
         }
+        val jliLibDir = if (File("$javaLibDir/jli/libjli.so").exists()) "$javaLibDir/jli" else javaLibDir
         val jvmLibDir = "$javaLibDir${getJvmLibDir()}"
         ZLBridge.dlopen("$jliLibDir/libjli.so")
         ZLBridge.dlopen("$jvmLibDir/libjvm.so")
