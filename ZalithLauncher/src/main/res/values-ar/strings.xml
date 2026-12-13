@@ -270,10 +270,8 @@
     <string name="download_addon_install_progress_downloading">جاري تنزيل وتثبيت الإضافات\n%1$s\n (%2$s / %3$s)</string>
     <string name="download_addon_install_progress_installing">جاري تثبيت الإضافات\n%s</string>
     <string name="download_addon_quick_download">تنزيل سريع</string>
-    <string name="download_addon_quick_planning">تحضير التنزيل السريع
-%s</string>
-    <string name="download_addon_quick_downloading">تنزيل الإضافات
-%1$d / %2$d ملف (%3$s)</string>
+    <string name="download_addon_quick_planning">تحضير التنزيل السريع\n%s</string>
+    <string name="download_addon_quick_downloading">تنزيل الإضافات\n%1$d / %2$d ملف (%3$s)</string>
     <string name="download_addon_quick_installing">تثبيت الإضافات المنزّلة…</string>
     <string name="download_addon_quick_skipped">تم تخطي %d من أهداف التثبيت الجارية</string>
     <string name="download_addon_quick_all_skipped">كل الملفات المطلوبة يجري تنزيلها بالفعل</string>
@@ -911,10 +909,8 @@
     <string name="home_server_card_refresh_failed">تعذّر تحديث معلومات السيرفر</string>
     <string name="minecraft_download_stat_download_task">تحضير التنزيلات</string>
     <string name="minecraft_download_stat_verify_task">تحضير عمليات التحقق</string>
-    <string name="minecraft_download_downloading_game_files">تنزيل الملفات 
-(%1$d/%2$d، %3$s/%4$s)</string>
-    <string name="minecraft_download_verifying_and_repairing_files">التحقق من الملفات وإصلاحها 
-(%1$d/%2$d، %3$s/%4$s)</string>
+    <string name="minecraft_download_downloading_game_files">تنزيل الملفات \n(%1$d/%2$d، %3$s/%4$s)</string>
+    <string name="minecraft_download_verifying_and_repairing_files">التحقق من الملفات وإصلاحها \n(%1$d/%2$d، %3$s/%4$s)</string>
     <string name="minecraft_download_failed">حدث خطأ أثناء تنزيل ماينكرافت</string>
     <string name="minecraft_download_failed_notfound">تعذّر تنزيل بعض ملفات الاعتماد. إذا استمرت المشكلة بعد عدة محاولات فقد تكون مكتبات اللعبة المطلوبة ناقصة. ننصح بإعادة تثبيت اللعبة.</string>
     <string name="settings_title_blur">تأثير التمويه</string>
