@@ -499,6 +499,13 @@ tasks.named("preBuild") {
     dependsOn(cargoBuildFmHash)
 }
 
+// 单元测试结果直接打到 CI 日志里，方便确认对拍测试真的跑了
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("passed", "failed", "skipped")
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

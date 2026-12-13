@@ -20,7 +20,12 @@ class FmHashParityTest {
     @Test
     fun nativeAndKotlinAgreeOnCorpus(): Unit = runBlocking {
         val libPath = System.getenv("FMHASH_LIB")
-        assumeTrue("FMHASH_LIB is not set, skipping the native parity check", !libPath.isNullOrBlank())
+        if (System.getenv("CI") == "true") {
+            // CI 里绝不允许静默跳过：没给库路径就是构建配置错了
+            assertTrue("FMHASH_LIB must be set in CI", !libPath.isNullOrBlank())
+        } else {
+            assumeTrue("FMHASH_LIB is not set, skipping the native parity check", !libPath.isNullOrBlank())
+        }
         assertTrue("libfmhash could not be loaded from $libPath", NativeFmHash.loadFrom(libPath!!))
 
         val dir = File(System.getProperty("java.io.tmpdir"), "fmhash-parity-${System.nanoTime()}")
