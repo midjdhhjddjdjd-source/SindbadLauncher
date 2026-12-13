@@ -513,6 +513,8 @@ val horizonEngineApkSha256 = "712f83a8f74651e66a813e8680289e2918b932de998d28e312
 val fetchHorizonEngine = tasks.register("fetchHorizonEngine") {
     group = "build"
     description = "Downloads the pinned Horizon-Android (MIT) arm64 APK and extracts its engine library and data."
+    //引擎只有 arm64 库，其它架构的构建不需要下载这 39 MB
+    onlyIf { projectArch == "all" || projectArch == "arm64" }
     outputs.dir(horizonEngineDir)
     doLast {
         val dir = horizonEngineDir.get().asFile.apply { mkdirs() }
