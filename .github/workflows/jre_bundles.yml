@@ -54,24 +54,3 @@ jobs:
             inside the bundled build, unchanged.
           files: bundles/*.tar.xz
           fail_on_unmatched_files: true
-
-  check-download-variant:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up JDK
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-
-      - name: Build the download variant (arm64)
-        run: |
-          chmod +x gradlew
-          ./gradlew ZalithLauncher:assembleDebug -Darch=arm64 -Pruntime_mode=download
-
-      - name: Report APK size
-        run: |
-          ls -l ZalithLauncher/build/outputs/apk/debug/*.apk
-          echo "download-variant arm64 APK bytes: $(stat -c %s ZalithLauncher/build/outputs/apk/debug/*.apk | head -1)"
