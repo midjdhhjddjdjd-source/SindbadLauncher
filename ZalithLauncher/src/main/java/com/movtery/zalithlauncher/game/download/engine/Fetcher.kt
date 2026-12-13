@@ -192,6 +192,9 @@ object Fetcher {
     private const val TIMEOUT_MILLIS = 10_000
     private const val MAX_REDIRECTS = 20
     private const val RETRY_BACKOFF_MILLIS = 200L
+
+    /** 单源内允许的“从头重来”次数上限，防止服务器持续拒绝续传时无限循环 */
+    private const val MAX_RESTARTS = 3
     private const val BUFFER_SIZE = 32 * 1024
 
     /** 源不可达的标记有效期 */
@@ -330,6 +333,8 @@ object Fetcher {
         val exceptions = mutableListOf<Exception>()
         var retryLimit = retry
         var retryTime = 0
+        var restarts = 0
+        var restartLimitReached = false
         try {
             while (retryTime < retryLimit) {
                 currentCoroutineContext().ensureActive()
@@ -342,8 +347,15 @@ object Fetcher {
                         attempt(url, targetFile, sha1, state)
                     }
                     if (result == AttemptResult.DONE) return
-                    //续传失效或 416：从头重来且不消耗重试次数
+                    //续传失效或 416：从头重来且不消耗重试次数。
+                    //重启次数必须有上限，否则服务器持续拒绝续传时这里会无限循环
+                    if (restarts >= MAX_RESTARTS) {
+                        restartLimitReached = true
+                        break
+                    }
+                    restarts++
                     retryLimit++
+                    delay(RETRY_BACKOFF_MILLIS.milliseconds)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: HttpResultException) {
@@ -361,6 +373,13 @@ object Fetcher {
             }
         } finally {
             state.discardSink()
+        }
+
+        if (restartLimitReached) {
+            throw DownloadException(
+                url.toString(),
+                IOException("Too many restarts after the server rejected resume")
+            )
         }
 
         val last = exceptions.lastOrNull() ?: IOException("No exceptions")
