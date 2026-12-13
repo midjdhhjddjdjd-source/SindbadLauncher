@@ -1269,6 +1269,8 @@
     <string name="multirt_runtime_deleting">Deleting Java runtime: %s</string>
     <!-- Error dialog title when deleting a Java runtime fails -->
     <string name="multirt_runtime_delete_failed">Failed to delete Java runtime</string>
+    <string name="multirt_runtime_delete_provided_by_launcher">This Java runtime is built into the launcher and cannot be removed</string>
+    <string name="multirt_runtime_delete_not_found">Java runtime not found, nothing was deleted</string>
     <!-- Error dialog title when importing a Java runtime fails -->
     <string name="multirt_runtime_import_failed">Failed to import Java runtime</string>
     <!-- Error message when the file name of an imported runtime cannot be determined -->
