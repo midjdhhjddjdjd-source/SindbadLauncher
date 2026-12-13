@@ -79,7 +79,9 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
         //初始化任务保活控制器，需在任何任务开始前完成初始化
         TaskKeepAlive.initialize(this)
 
-        Thread.setDefaultUncaughtExceptionHandler { _, th ->
+        //保留此前注册的处理器，处理完自己的崩溃流程后再交给它完成系统级上报与进程退出
+        val previousExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, th ->
             //停止所有任务
             TaskSystem.stopAll()
 
@@ -96,7 +98,12 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
             }
 
             showLauncherCrash(this@ZLApplication, throwable, th !is SplashException)
-            Process.killProcess(Process.myPid())
+
+            if (previousExceptionHandler != null) {
+                previousExceptionHandler.uncaughtException(thread, th)
+            } else {
+                Process.killProcess(Process.myPid())
+            }
         }
 
         super.onCreate()
