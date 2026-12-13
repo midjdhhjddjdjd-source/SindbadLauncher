@@ -654,6 +654,8 @@
     <string name="multirt_runtime_delete_message">هل تريد حذف بيئة تشغيل Java %s؟ لا يمكن التراجع عن هذا الإجراء!</string>
     <string name="multirt_runtime_deleting">جارٍ حذف بيئة تشغيل Java: %s</string>
     <string name="multirt_runtime_delete_failed">فشل حذف بيئة تشغيل Java</string>
+    <string name="multirt_runtime_delete_provided_by_launcher">بيئة Java دي مدمجة مع المشغّل ولا يمكن حذفها</string>
+    <string name="multirt_runtime_delete_not_found">بيئة Java غير موجودة، ولم يتم حذف أي شيء</string>
     <string name="multirt_runtime_import_failed">فشل استيراد بيئة تشغيل Java</string>
     <string name="multirt_runtime_import_failed_file_name">تعذّر الحصول على اسم الملف الهدف</string>
     <string name="multirt_runtime_import_failed_input_stream">تعذّرت قراءة الملف</string>

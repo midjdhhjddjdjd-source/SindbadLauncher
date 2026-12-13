@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -83,6 +84,7 @@ import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
+import com.movtery.zalithlauncher.ui.screens.content.elements.DisabledAlpha
 import com.movtery.zalithlauncher.ui.screens.content.elements.ImportMultipleFileButton
 import com.movtery.zalithlauncher.ui.screens.content.elements.ImportSingleFileButton
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.CardPosition
@@ -240,6 +242,12 @@ fun JavaManageScreen(
                             .padding(vertical = 6.dp),
                         onDeleteClick = {
                             runtimeOperation = RuntimeOperation.PreDelete(runtime)
+                        },
+                        onDeleteBlockedClick = {
+                            eventViewModel.sendToast(
+                                androidText(R.string.multirt_runtime_delete_provided_by_launcher),
+                                Toast.LENGTH_LONG
+                            )
                         }
                     )
                 }
@@ -271,6 +279,7 @@ private fun RuntimeOperation(
         }
         is RuntimeOperation.Delete -> {
             val failedMessage = stringResource(R.string.multirt_runtime_delete_failed)
+            val notFoundMessage = stringResource(R.string.multirt_runtime_delete_not_found)
             val runtime = runtimeOperation.runtime
             TaskSystem.submitTask(
                 Task.runTask(
@@ -280,7 +289,10 @@ private fun RuntimeOperation(
                         task.updateMessage(androidText(
                             R.string.multirt_runtime_deleting, runtime.name
                         ))
-                        RuntimesManager.removeRuntime(runtime.name)
+                        if (!RuntimesManager.removeRuntime(runtime.name)) {
+                            //目录已经不在了：不能当作删除成功，要让用户看到结果
+                            throw IllegalStateException(notFoundMessage)
+                        }
                     },
                     onError = {
                         submitError(
@@ -368,7 +380,8 @@ private fun JavaRuntimeItem(
     color: Color = itemColor(),
     contentColor: Color = onItemColor(),
     onClick: () -> Unit = {},
-    onDeleteClick: (() -> Unit)? = null
+    onDeleteClick: (() -> Unit)? = null,
+    onDeleteBlockedClick: (() -> Unit)? = null
 ) {
     val scale = remember { Animatable(initialValue = 0.95f) }
     LaunchedEffect(Unit) {
@@ -431,13 +444,17 @@ private fun JavaRuntimeItem(
                 }
             }
             if (onDeleteClick != null) {
+                //内置环境（未损坏）不能删除，但按钮仍然可以点：点了要说清楚原因，
+                //否则灰掉的图标看起来就像个坏掉的功能
+                val deletable = !runtime.isProvidedByLauncher || !runtime.isCompatible()
                 IconButton(
-                    //内置环境（未损坏）无法删除
-                    enabled = !runtime.isProvidedByLauncher || !runtime.isCompatible(),
-                    onClick = onDeleteClick
+                    enabled = true,
+                    onClick = { if (deletable) onDeleteClick() else onDeleteBlockedClick?.invoke() }
                 ) {
                     Icon(
-                        modifier = Modifier.padding(all = 8.dp),
+                        modifier = Modifier
+                            .padding(all = 8.dp)
+                            .alpha(if (deletable) 1f else DisabledAlpha),
                         painter = painterResource(R.drawable.ic_delete_filled),
                         contentDescription = stringResource(R.string.generic_delete)
                     )

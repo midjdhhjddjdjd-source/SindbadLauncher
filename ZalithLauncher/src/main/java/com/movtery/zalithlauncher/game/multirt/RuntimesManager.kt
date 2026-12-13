@@ -246,11 +246,16 @@ object RuntimesManager {
         }
     }
 
+    /**
+     * 删除一个运行时目录
+     * @return false 表示目录本来就不存在，什么都没有删除，调用方需要把结果告诉用户
+     */
     @Throws(IOException::class)
-    fun removeRuntime(name: String) {
-        val dest: File = RUNTIME_FOLDER.child(name).takeIf { it.exists() } ?: return
+    fun removeRuntime(name: String): Boolean {
+        val dest: File = RUNTIME_FOLDER.child(name).takeIf { it.exists() } ?: return false
         FileUtils.deleteDirectory(dest)
         cache.remove(name)
+        return true
     }
 
     fun getRuntimeHome(name: String): File {
