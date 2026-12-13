@@ -170,7 +170,10 @@ class ModPackInstaller(
                     val totalFileSize = version.platformFileSize().toDouble()
                     var downloadedSize = 0L
                     fun updateProgress() {
-                        task.updateProgress((downloadedSize.toDouble() / totalFileSize).toFloat())
+                        //服务端可能没给出文件大小（0 或 -1），这时用不确定进度，避免除零得到 Infinity/NaN
+                        task.updateProgress(
+                            if (totalFileSize > 0) (downloadedSize.toDouble() / totalFileSize).toFloat() else -1f
+                        )
                     }
                     withSpeedReport(
                         onSpeedReport = { bytes ->
