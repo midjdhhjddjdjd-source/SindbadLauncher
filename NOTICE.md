@@ -1,0 +1,42 @@
+# NOTICE
+
+Sindbad Launcher is a modified fork of **Zalith Launcher 2**
+(https://github.com/ZalithLauncher/ZalithLauncher2), which is licensed under the
+GNU General Public License, version 3.
+
+This is an unofficial modified version. It is not affiliated with, endorsed by,
+or supported by the Zalith Launcher 2 project or its authors.
+
+## What this fork changes
+
+- Arabic UI completion, plus Arabic-first labels for the launcher's own screens.
+- A lighter default profile for devices with about 3 GB of RAM (render resolution
+  and sustained performance, applied once on first launch).
+- 26 fixes across launch, the download engine, game installation, the UI, files
+  and settings, plus a Java runtime delete explanation and a fix that reports a
+  missing runtime directory instead of passing silently.
+- Native mod fingerprints computed in a Rust library (`rust/fmhash`, SHA-1 and
+  the CurseForge MurmurHash2), with the original Kotlin implementation kept as a
+  fallback, and a parity test in CI.
+- Backup and restore of settings, accounts, skins and capes (Settings > Backup).
+- Mod scanning opens each archive once instead of several times per scan and no
+  longer reads mod icons on the launch path.
+- An experimental second engine, Horizon-Android (MIT, see below), available on
+  arm64 devices from Settings > Rust engine. The Java launch path is unchanged.
+
+Changes are marked in the git history of this repository. The GPL-3.0 licence
+text is in LICENSE; the copyright notices in the source files are kept as they
+were.
+
+## Third-party components added by this fork
+
+- Horizon-Android (https://github.com/GoyDevv/Horizon-Android), MIT licence,
+  Copyright (c) 2026 Ludovic Marie and the Horizon contributors. Its licence and
+  third-party notices ship inside the app under `assets/horizon/`. That engine
+  bundles wgpu-hal and naga (MIT or Apache-2.0), and the Monocraft and Pixelify
+  Sans fonts (SIL Open Font License 1.1).
+
+## Source
+
+The source for this build is this repository, at the commit the release was built
+from.
