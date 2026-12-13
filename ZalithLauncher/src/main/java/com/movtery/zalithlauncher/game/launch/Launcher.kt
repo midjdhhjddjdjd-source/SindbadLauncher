@@ -269,7 +269,8 @@ abstract class Launcher(
 
         val additionalArguments = overridableArguments.filter { arg ->
             val stripped = arg.substringBefore('=')
-            val overridden = userArguments.any { it.startsWith(stripped) }
+            //必须是同一个键才算覆盖：-Duser.home2 不能把 -Duser.home 顶掉
+            val overridden = userArguments.any { it == stripped || it.startsWith("$stripped=") }
             if (overridden) {
                 Logger.info(TAG, "Arg skipped: $arg")
             }
