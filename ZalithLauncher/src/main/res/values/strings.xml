@@ -3273,4 +3273,14 @@
     <string name="unofficial_notice_title">Unofficial modified version</string>
     <string name="unofficial_notice_body">%1$s is an unofficial modified version of Zalith Launcher 2. It is not affiliated with, endorsed by, or supported by the upstream project.</string>
     <string name="horizon_unsupported_android">This engine needs Android 9 or newer, so it is not available on this device.</string>
+    <string name="settings_tab_import">Import</string>
+    <string name="import_title">Import from another launcher</string>
+    <string name="import_pick_title">Choose a launcher folder</string>
+    <string name="import_pick_summary">Pick the PojavLauncher, Fold Craft or Sindbad folder that holds versions and saves. Everything is copied from the folder you choose; nothing is read from other apps.</string>
+    <string name="import_what_title">What gets imported</string>
+    <string name="import_what_body">Accounts from accounts.json, version folders and worlds that are not already here, and control layouts that are already in this launcher's format. Files that already exist are skipped, never overwritten. FCL and Pojav control layouts need control-by-control conversion and are not imported yet.</string>
+    <string name="import_done">Imported %1$d accounts, %2$d versions and %3$d worlds.</string>
+    <string name="import_skipped">%1$d items were skipped:</string>
+    <string name="import_failed">Import failed: %1$s</string>
+    <string name="import_in_progress">Copying…</string>
 </resources>
