@@ -41,7 +41,9 @@ import java.util.zip.ZipFile as JDKZipFile
  * [Reference HMCL](https://github.com/HMCL-dev/HMCL/blob/3eddfa2/HMCLCore/src/main/java/org/jackhuang/hmcl/mod/modinfo/ForgeOldModMetadata.java)
  */
 object ForgeOldModMetadataReader : ModMetadataReader {
-    override suspend fun fromLocal(modFile: File): LocalMod = withContext(Dispatchers.IO) {
+    override val markerEntries: List<String> = listOf("mcmod.info")
+
+    override suspend fun fromLocal(modFile: File, readIcon: Boolean): LocalMod = withContext(Dispatchers.IO) {
         try {
             JDKZipFile(modFile).use { zip ->
                 try {
@@ -70,7 +72,7 @@ object ForgeOldModMetadataReader : ModMetadataReader {
 
                         val metadata = modList[0]
                         val authors = determineAuthors(metadata)
-                        val icon = zip.tryGetIcon(metadata.logoFile)
+                        val icon = if (readIcon) zip.tryGetIcon(metadata.logoFile) else null
 
                         return@withContext LocalMod(
                             modFile = modFile,
@@ -89,12 +91,12 @@ object ForgeOldModMetadataReader : ModMetadataReader {
                 }
             }
         } catch (e: Exception) {
-            if (e !is UnpackZipException) return@withContext readWithApacheZip(modFile)
+            if (e !is UnpackZipException) return@withContext readWithApacheZip(modFile, readIcon)
             else throw e
         }
     }
 
-    private fun readWithApacheZip(modFile: File): LocalMod {
+    private fun readWithApacheZip(modFile: File, readIcon: Boolean): LocalMod {
         val zipFile = ZipFile.Builder()
             .setFile(modFile)
             .get()
@@ -115,7 +117,7 @@ object ForgeOldModMetadataReader : ModMetadataReader {
 
                 val metadata = modList[0]
                 val authors = determineAuthors(metadata)
-                val icon = zip.tryGetIcon(metadata.logoFile)
+                val icon = if (readIcon) zip.tryGetIcon(metadata.logoFile) else null
 
                 return LocalMod(
                     modFile = modFile,

@@ -37,7 +37,9 @@ import java.util.zip.ZipFile as JDKZipFile
  * [Reference HMCL](https://github.com/HMCL-dev/HMCL/blob/4650287/HMCLCore/src/main/java/org/jackhuang/hmcl/mod/modinfo/FabricModMetadata.java)
  */
 object FabricModMetadataReader : ModMetadataReader {
-    override suspend fun fromLocal(modFile: File): LocalMod = withContext(Dispatchers.IO) {
+    override val markerEntries: List<String> = listOf("fabric.mod.json")
+
+    override suspend fun fromLocal(modFile: File, readIcon: Boolean): LocalMod = withContext(Dispatchers.IO) {
         try {
             JDKZipFile(modFile).use { zip ->
                 try {
@@ -45,14 +47,14 @@ object FabricModMetadataReader : ModMetadataReader {
                         ?: throw IOException("File $modFile is not a Fabric mod (fabric.mod.json not found).")
 
                     zip.getInputStream(entry).bufferedReader().use { reader ->
-                        return@withContext parseFabricModMetadata(zip, modFile, reader.readText())
+                        return@withContext parseFabricModMetadata(zip, modFile, reader.readText(), readIcon)
                     }
                 } catch (e: Exception) {
                     throw UnpackZipException(e)
                 }
             }
         } catch (e: Exception) {
-            if (e !is UnpackZipException) return@withContext readWithApacheZip(modFile)
+            if (e !is UnpackZipException) return@withContext readWithApacheZip(modFile, readIcon)
             else throw e
         }
     }
@@ -60,13 +62,14 @@ object FabricModMetadataReader : ModMetadataReader {
     private fun parseFabricModMetadata(
         zip: JDKZipFile,
         modFile: File,
-        jsonText: String
+        jsonText: String,
+        readIcon: Boolean
     ): LocalMod {
         val metadata = GSON.fromJson(jsonText, FabricModMetadata::class.java)
             ?: throw JsonParseException("Json object cannot be null.")
 
         val authors = parseAuthors(metadata.authors)
-        val icon = zip.tryGetIcon(metadata.icon)
+        val icon = if (readIcon) zip.tryGetIcon(metadata.icon) else null
 
         return LocalMod(
             modFile = modFile,
@@ -81,7 +84,7 @@ object FabricModMetadataReader : ModMetadataReader {
         )
     }
 
-    private fun readWithApacheZip(modFile: File): LocalMod {
+    private fun readWithApacheZip(modFile: File, readIcon: Boolean): LocalMod {
         val zipFile = ZipFile.builder()
             .setFile(modFile)
             .get()
@@ -95,7 +98,7 @@ object FabricModMetadataReader : ModMetadataReader {
                     ?: throw JsonParseException("Json object cannot be null.")
 
                 val authors = parseAuthors(metadata.authors)
-                val icon = zip.tryGetIcon(metadata.icon)
+                val icon = if (readIcon) zip.tryGetIcon(metadata.icon) else null
 
                 return LocalMod(
                     modFile = modFile,

@@ -12,7 +12,9 @@ import java.io.File
 import java.util.zip.ZipFile as JDKZipFile
 
 object OptiFineModReader : ModMetadataReader {
-    override suspend fun fromLocal(modFile: File): LocalMod = withContext(Dispatchers.IO) {
+    override val markerEntries: List<String> = listOf("optifine/Installer.class")
+
+    override suspend fun fromLocal(modFile: File, readIcon: Boolean): LocalMod = withContext(Dispatchers.IO) {
         try {
             JDKZipFile(modFile).use { zip ->
                 if (zip.checkOptiFine()) {
@@ -31,12 +33,13 @@ object OptiFineModReader : ModMetadataReader {
                 } else throw UnpackZipException("File $modFile is not a OptiFine mod.")
             }
         } catch (e: Exception) {
-            if (e !is UnpackZipException) return@withContext readWithApacheZip(modFile)
+            if (e !is UnpackZipException) return@withContext readWithApacheZip(modFile, readIcon)
             else throw e
         }
     }
 
-    private fun readWithApacheZip(modFile: File): LocalMod {
+    @Suppress("UNUSED_PARAMETER")
+    private fun readWithApacheZip(modFile: File, readIcon: Boolean): LocalMod {
         val zip = ZipFile.Builder()
             .setFile(modFile)
             .get()

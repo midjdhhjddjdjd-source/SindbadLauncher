@@ -45,7 +45,9 @@ object ForgeNewModMetadataReader : ModMetadataReader {
     private const val ACC_FORGE = 0x01
     private const val ACC_NEO_FORGED = 0x02
 
-    override suspend fun fromLocal(modFile: File): LocalMod = withContext(Dispatchers.IO) {
+    override val markerEntries: List<String> = listOf("META-INF/mods.toml", "META-INF/neoforge.mods.toml")
+
+    override suspend fun fromLocal(modFile: File, readIcon: Boolean): LocalMod = withContext(Dispatchers.IO) {
         try {
             JDKZipFile(modFile).use { zip ->
                 //尝试 Forge
@@ -55,7 +57,8 @@ object ForgeNewModMetadataReader : ModMetadataReader {
                         tomlPath = "META-INF/mods.toml",
                         loaderACC = ACC_FORGE or ACC_NEO_FORGED,
                         defaultLoader = ModLoader.FORGE,
-                        modFile = modFile
+                        modFile = modFile,
+                        readIcon = readIcon
                     )
                 }.onSuccess { return@withContext it }
 
@@ -66,14 +69,15 @@ object ForgeNewModMetadataReader : ModMetadataReader {
                         tomlPath = "META-INF/neoforge.mods.toml",
                         loaderACC = ACC_NEO_FORGED,
                         defaultLoader = ModLoader.NEOFORGE,
-                        modFile = modFile
+                        modFile = modFile,
+                        readIcon = readIcon
                     )
                 }.onSuccess { return@withContext it }
 
                 throw UnpackZipException("File $modFile is not a Forge 1.13+ or NeoForge mod.")
             }
         } catch (e: Exception) {
-            if (e !is UnpackZipException) return@withContext readWithApacheZip(modFile)
+            if (e !is UnpackZipException) return@withContext readWithApacheZip(modFile, readIcon)
             else throw e
         }
     }
@@ -83,7 +87,8 @@ object ForgeNewModMetadataReader : ModMetadataReader {
         tomlPath: String,
         loaderACC: Int,
         defaultLoader: ModLoader,
-        modFile: File
+        modFile: File,
+        readIcon: Boolean
     ): LocalMod {
         val tomlEntry = zip.getEntry(tomlPath) ?: throw IOException("TOML file $tomlPath not found")
 
@@ -105,7 +110,7 @@ object ForgeNewModMetadataReader : ModMetadataReader {
             val jarVersion = readVersion(zip, modFile)
             val resolvedVersion = mod.version.replace("\${file.jarVersion}", jarVersion ?: "")
             val loaderType = analyzeLoader(toml, mod.modId, loaderACC, defaultLoader)
-            val icon = zip.tryGetIcon(metadata.logoFile)
+            val icon = if (readIcon) zip.tryGetIcon(metadata.logoFile) else null
 
             return LocalMod(
                 modFile = modFile,
@@ -134,7 +139,7 @@ object ForgeNewModMetadataReader : ModMetadataReader {
         }
     }
 
-    private fun readWithApacheZip(modFile: File): LocalMod {
+    private fun readWithApacheZip(modFile: File, readIcon: Boolean): LocalMod {
         val zipFile = ZipFile.builder()
             .setFile(modFile)
             .get()
@@ -146,7 +151,8 @@ object ForgeNewModMetadataReader : ModMetadataReader {
                     "META-INF/mods.toml",
                     ACC_FORGE or ACC_NEO_FORGED,
                     ModLoader.FORGE,
-                    modFile
+                    modFile,
+                    readIcon
                 )
             }.onSuccess { return it }
 
@@ -156,7 +162,8 @@ object ForgeNewModMetadataReader : ModMetadataReader {
                     "META-INF/neoforge.mods.toml",
                     ACC_NEO_FORGED,
                     ModLoader.NEOFORGE,
-                    modFile
+                    modFile,
+                    readIcon
                 )
             }.onSuccess { return it }
 
@@ -169,7 +176,8 @@ object ForgeNewModMetadataReader : ModMetadataReader {
         tomlPath: String,
         loaderACC: Int,
         defaultLoader: ModLoader,
-        modFile: File
+        modFile: File,
+        readIcon: Boolean
     ): LocalMod {
         val tomlEntry = zip.getEntry(tomlPath) ?: throw IOException("TOML file $tomlPath not found")
 
@@ -191,7 +199,7 @@ object ForgeNewModMetadataReader : ModMetadataReader {
             val jarVersion = readVersionApache(zip, modFile)
             val resolvedVersion = mod.version.replace("\${file.jarVersion}", jarVersion ?: "")
             val loaderType = analyzeLoader(toml, mod.modId, loaderACC, defaultLoader)
-            val icon = zip.tryGetIcon(metadata.logoFile)
+            val icon = if (readIcon) zip.tryGetIcon(metadata.logoFile) else null
 
             return LocalMod(
                 modFile = modFile,

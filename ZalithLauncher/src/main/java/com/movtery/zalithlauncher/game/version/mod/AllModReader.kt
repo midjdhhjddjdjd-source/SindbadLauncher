@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import java.util.zip.ZipFile as JDKZipFile
 
 private const val TAG = "AllModReader"
 
@@ -42,20 +43,21 @@ class AllModReader(val modsDir: File) {
     val resultsMutex = Mutex()
 
     private fun <T> scanFiles(
+        readIcons: Boolean,
         pack: (LocalMod) -> T
     ): List<ReadTask<T>> {
         val files = modsDir.listFiles()?.filter { !it.isDirectory } ?: return emptyList()
         return files.map { file ->
-            ReadTask(file, pack)
+            ReadTask(file, readIcons, pack)
         }
     }
 
     /**
      * 异步读取所有模组文件，将其包装为支持同步远端项目数据的对象
      */
-    suspend fun readAllForRemote(): List<RemoteMod> = withContext(Dispatchers.IO) {
+    suspend fun readAllForRemote(readIcons: Boolean = true): List<RemoteMod> = withContext(Dispatchers.IO) {
         //扫描文件，封装任务
-        val results = readAllMods { RemoteMod(localMod = it) }
+        val results = readAllMods(readIcons) { RemoteMod(localMod = it) }
         return@withContext results.sortedWith(
             compareBy(
                 { mod: RemoteMod -> mod.localMod.file.name.lowercase(Locale.ROOT) },
@@ -67,15 +69,16 @@ class AllModReader(val modsDir: File) {
     /**
      * 异步读取所有模组文件，获取所有本地模组信息
      */
-    suspend fun readAllLocals(): List<LocalMod> = withContext(Dispatchers.IO) {
-        readAllMods { it }
+    suspend fun readAllLocals(readIcons: Boolean = true): List<LocalMod> = withContext(Dispatchers.IO) {
+        readAllMods(readIcons) { it }
     }
 
     private suspend fun <T> readAllMods(
+        readIcons: Boolean,
         pack: (LocalMod) -> T
     ): List<T> = withContext(Dispatchers.IO) {
         //扫描文件，封装任务
-        val tasks = scanFiles(pack)
+        val tasks = scanFiles(readIcons, pack)
 
         buildList {
             val taskChannel = Channel<ReadTask<T>>(Channel.UNLIMITED)
@@ -100,6 +103,7 @@ class AllModReader(val modsDir: File) {
 
     private class ReadTask<T>(
         private val file: File,
+        private val readIcons: Boolean,
         private val pack: (LocalMod) -> T
     ) {
         suspend fun execute(): T {
@@ -112,10 +116,18 @@ class AllModReader(val modsDir: File) {
                     file.extension
                 }
 
-                return MOD_READERS[extension]?.firstNotNullOfOrNull { reader ->
+                val readers = MOD_READERS[extension]
+                    ?: throw IllegalArgumentException("No matching reader for extension: $extension")
+                //一次打开压缩包即可得知存在哪些标记文件，跳过必然失败的解析器；
+                //压缩包读不出来时保留完整解析器链，交给各解析器自己的兜底逻辑处理
+                val candidates = readPresentMarkers(file)
+                    ?.let { present -> readers.filterByPresentMarkers(present) }
+                    ?: readers.asList()
+
+                return candidates.firstNotNullOfOrNull { reader ->
                     runCatching {
                         pack(
-                            reader.fromLocal(file)
+                            reader.fromLocal(file, readIcons)
                         )
                     }.onFailure { e ->
                         if (e !is UnpackZipException) Log.d(TAG, "Exception encountered while parsing the mod", e)
@@ -134,5 +146,19 @@ class AllModReader(val modsDir: File) {
                 }
             }
         }
+    }
+}
+
+/**
+ * 读取压缩包内存在的标记文件
+ * @return 存在的标记文件集合；压缩包无法打开时返回 null，调用方应保留完整的解析器链
+ */
+private fun readPresentMarkers(file: File): Set<String>? {
+    return try {
+        JDKZipFile(file).use { zip ->
+            MOD_MARKER_ENTRIES.filterTo(HashSet<String>()) { path -> zip.getEntry(path) != null }
+        }
+    } catch (e: Exception) {
+        null
     }
 }

@@ -332,7 +332,9 @@ class GameLaunchFlow(scope: CoroutineScope) {
      */
     private suspend fun checkMods(version: Version): GameManifest? {
         val modsDir = VersionFolders.MOD.getDir(version.getGameDir())
-        val mods = AllModReader(modsDir).readAllLocals()
+        //启动前只用到模组的 Id 与版本，不读取图标字节：
+        //模组较多时能少读数百个图标，降低启动耗时与内存峰值
+        val mods = AllModReader(modsDir).readAllLocals(readIcons = false)
         version.fpeEmulatorModDetected = detectFpeEmulatorMods(mods)
 
         if (mods.any { it.id == "touchcontroller" && it.file.isEnabled() }) {

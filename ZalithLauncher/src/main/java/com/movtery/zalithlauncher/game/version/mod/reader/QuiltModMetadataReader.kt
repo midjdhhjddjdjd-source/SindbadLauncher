@@ -38,7 +38,9 @@ import java.util.zip.ZipFile as JDKZipFile
  * [Reference HMCL](https://github.com/HMCL-dev/HMCL/blob/4650287/HMCLCore/src/main/java/org/jackhuang/hmcl/mod/modinfo/QuiltModMetadata.java)
  */
 object QuiltModMetadataReader : ModMetadataReader {
-    override suspend fun fromLocal(modFile: File): LocalMod = withContext(Dispatchers.IO) {
+    override val markerEntries: List<String> = listOf("quilt.mod.json")
+
+    override suspend fun fromLocal(modFile: File, readIcon: Boolean): LocalMod = withContext(Dispatchers.IO) {
         try {
             JDKZipFile(modFile).use { zip ->
                 try {
@@ -57,7 +59,7 @@ object QuiltModMetadataReader : ModMetadataReader {
 
                         val quiltLoader = metadata.quiltLoader
                         val contributors = parseContributors(quiltLoader.metadata.contributors)
-                        val icon = zip.tryGetIcon(quiltLoader.metadata.icon)
+                        val icon = if (readIcon) zip.tryGetIcon(quiltLoader.metadata.icon) else null
 
                         return@withContext LocalMod(
                             modFile = modFile,
@@ -76,12 +78,12 @@ object QuiltModMetadataReader : ModMetadataReader {
                 }
             }
         } catch (e: Exception) {
-            if (e !is UnpackZipException) return@withContext readWithApacheZip(modFile)
+            if (e !is UnpackZipException) return@withContext readWithApacheZip(modFile, readIcon)
             else throw e
         }
     }
 
-    private fun readWithApacheZip(modFile: File): LocalMod {
+    private fun readWithApacheZip(modFile: File, readIcon: Boolean): LocalMod {
         val zipFile = ZipFile.Builder()
             .setFile(modFile)
             .get()
@@ -102,7 +104,7 @@ object QuiltModMetadataReader : ModMetadataReader {
 
                 val quiltLoader = metadata.quiltLoader
                 val contributors = parseContributors(quiltLoader.metadata.contributors)
-                val icon = zip.tryGetIcon(quiltLoader.metadata.icon)
+                val icon = if (readIcon) zip.tryGetIcon(quiltLoader.metadata.icon) else null
 
                 return LocalMod(
                     modFile = modFile,

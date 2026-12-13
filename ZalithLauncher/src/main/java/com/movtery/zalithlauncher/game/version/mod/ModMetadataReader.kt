@@ -28,7 +28,19 @@ import com.movtery.zalithlauncher.game.version.mod.reader.QuiltModMetadataReader
 import java.io.File
 
 interface ModMetadataReader {
-    suspend fun fromLocal(modFile: File): LocalMod
+    /**
+     * 该解析器能够识别的压缩包内标记文件，任意一个存在时解析器才有可能解析成功。
+     *
+     * 标记文件是解析成功的必要条件：标记缺失时解析器必然失败并把机会交给下一个解析器，
+     * 因此调用方可以据此跳过不可能成功的解析器，避免为同一个压缩包反复打开、反复解析中央目录。
+     */
+    val markerEntries: List<String>
+
+    /**
+     * @param readIcon 是否读取模组图标。只需要元数据时（例如启动前扫描模组列表）可以关闭，
+     * 避免为每个模组读取并驻留图标字节
+     */
+    suspend fun fromLocal(modFile: File, readIcon: Boolean = true): LocalMod
 }
 
 private val NORMAL_READERS = arrayOf(
@@ -47,3 +59,20 @@ val MOD_READERS = mapOf<String, Array<ModMetadataReader>>(
         LiteModMetadataReader
     )
 )
+
+/**
+ * 所有解析器依赖的标记文件，一次打开压缩包即可判定哪些解析器值得尝试
+ */
+val MOD_MARKER_ENTRIES: List<String> = buildList<String> {
+    for (readers in MOD_READERS.values) {
+        for (reader in readers) {
+            addAll(reader.markerEntries)
+        }
+    }
+}.distinct()
+
+/**
+ * 只保留标记文件确实存在的解析器，并保持解析器原有的先后顺序
+ */
+fun Array<ModMetadataReader>.filterByPresentMarkers(present: Set<String>): List<ModMetadataReader> =
+    filter { reader -> reader.markerEntries.any { it in present } }
