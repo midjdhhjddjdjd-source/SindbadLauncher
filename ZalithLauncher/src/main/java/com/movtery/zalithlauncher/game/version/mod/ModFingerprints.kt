@@ -19,6 +19,7 @@
 package com.movtery.zalithlauncher.game.version.mod
 
 import com.movtery.zalithlauncher.utils.file.MurmurHash2Incremental
+import com.movtery.zalithlauncher.utils.file.NativeFmHash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -80,6 +81,22 @@ private object ModFingerprintMemoryCache {
 suspend fun computeModFingerprints(file: File): ModFingerprints = withContext(Dispatchers.IO) {
     ModFingerprintMemoryCache.get(file)?.let { return@withContext it }
 
+    //本地实现（一次 mmap 同时算两个哈希）比下面这条纯 Kotlin 路径快很多；
+    //库不可用时（例如当前 ABI 没有打进 .so）自动退回 Kotlin 实现
+    NativeFmHash.fingerprints(file)?.let { native ->
+        ModFingerprintMemoryCache.put(file, native)
+        return@withContext native
+    }
+
+    computeModFingerprintsKotlin(file).also { ModFingerprintMemoryCache.put(file, it) }
+}
+
+/**
+ * 纯 Kotlin 的指纹实现：读两遍文件，一遍算 SHA-1 和过滤后长度，一遍算 MurmurHash2。
+ *
+ * 不做缓存，供对比测试和本地库不可用时使用。
+ */
+suspend fun computeModFingerprintsKotlin(file: File): ModFingerprints = withContext(Dispatchers.IO) {
     val context = currentCoroutineContext()
     val digest = MessageDigest.getInstance("SHA-1")
     var filteredLength = 0
@@ -103,7 +120,5 @@ suspend fun computeModFingerprints(file: File): ModFingerprints = withContext(Di
         filteredLength = filteredLength
     )
 
-    ModFingerprints(sha1 = sha1, murmur2 = murmur2).also {
-        ModFingerprintMemoryCache.put(file, it)
-    }
+    ModFingerprints(sha1 = sha1, murmur2 = murmur2)
 }

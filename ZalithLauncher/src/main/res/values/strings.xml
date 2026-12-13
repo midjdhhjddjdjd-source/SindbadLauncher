@@ -3246,4 +3246,18 @@
     <string name="note_weaver_room_size">Room size</string>
     <!-- Parameter slider in the NoteWeaver reverb effect -->
     <string name="note_weaver_damping">Damping</string>
+    <string name="settings_tab_backup">Backup</string>
+    <string name="backup_title">Backup &amp; restore</string>
+    <string name="backup_export_title">Export backup</string>
+    <string name="backup_export_summary">Save your settings, accounts, skins and capes to a single file</string>
+    <string name="backup_import_title">Import backup</string>
+    <string name="backup_import_summary">Restore settings and accounts from a backup file</string>
+    <string name="backup_warning">The backup file contains your account tokens. Keep it somewhere private.</string>
+    <string name="backup_export_done">Backup saved: %1$d settings, %2$d accounts</string>
+    <string name="backup_import_done">Restored %1$d settings and %2$d accounts</string>
+    <string name="backup_import_result_details">Skipped %1$d settings, %2$d unknown keys. %3$d skins and %4$d capes written.</string>
+    <string name="backup_failed">Backup failed: %1$s</string>
+    <string name="backup_unsupported">This backup was made by a newer version of the launcher</string>
+    <string name="backup_not_a_backup">This file is not a launcher backup</string>
+    <string name="backup_in_progress">Working…</string>
 </resources>

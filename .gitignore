@@ -34,4 +34,6 @@ LWJGL/*/build/
 workspace/
 
 .vscode/
-
+# Rust build output for the native fingerprint library
+rust/fmhash/target/
+/rust/*/target/

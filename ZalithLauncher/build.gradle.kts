@@ -421,6 +421,91 @@ buildKeys {
     string("BUILD_ARCH", projectArch)
 }
 
+// ---- Rust 模组指纹库（rust/fmhash）----
+// 与 PetLib 模块同一套做法：cargo-ndk 交叉编译出 cdylib，产物目录注册成 jniLibs 源。
+val fmhashJniLibs = layout.buildDirectory.dir("fmhash-jniLibs")
+
+val cargoBuildFmHash = tasks.register("cargoBuildFmHash") {
+    group = "build"
+    description = "Cross-compiles the fmhash Rust library (cdylib) for the target ABIs via cargo-ndk."
+    val crateDir = rootProject.file("rust/fmhash")
+    inputs.dir(File(crateDir, "src"))
+    inputs.file(File(crateDir, "Cargo.toml"))
+    outputs.dir(fmhashJniLibs)
+    doLast {
+        fun tool(command: String, args: List<String>): String? = try {
+            val process = ProcessBuilder(listOf(command) + args)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().readText()
+            process.waitFor()
+            if (process.exitValue() == 0) output.trim() else null
+        } catch (_: java.io.IOException) {
+            null
+        }
+
+        if (tool("cargo", listOf("--version")) == null) {
+            throw GradleException("Rust toolchain is required to build fmhash. Install it from https://rustup.rs and retry.")
+        }
+        if (tool("cargo", listOf("ndk", "--version")) == null) {
+            throw GradleException("cargo-ndk is required to build fmhash. Install it with: cargo install cargo-ndk")
+        }
+
+        val targets = when (projectArch) {
+            "all" -> listOf(
+                "aarch64-linux-android",
+                "armv7-linux-androideabi",
+                "i686-linux-android",
+                "x86_64-linux-android"
+            )
+            "arm" -> listOf("armv7-linux-androideabi")
+            "arm64" -> listOf("aarch64-linux-android")
+            "x86" -> listOf("i686-linux-android")
+            "x86_64" -> listOf("x86_64-linux-android")
+            else -> listOf("aarch64-linux-android")
+        }
+
+        val installedTargets = tool("rustup", listOf("target", "list", "--installed")) ?: ""
+        val missing = targets.filter { triple -> !installedTargets.contains(triple) }
+        if (missing.isNotEmpty()) {
+            throw GradleException("Missing Rust Android targets for fmhash. Install them with: rustup target add ${missing.joinToString(" ")}")
+        }
+
+        val outDir = fmhashJniLibs.get().asFile.apply { mkdirs() }
+        val command = listOf(
+            "cargo", "ndk",
+            "--platform", "26",
+            "--output-dir", outDir.absolutePath,
+        ) + targets.flatMap { listOf("--target", it) } +
+            listOf("build", "--release", "--manifest-path", File(crateDir, "Cargo.toml").absolutePath)
+        val process = ProcessBuilder(command)
+            .directory(crateDir)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().readText()
+        val exit = process.waitFor()
+        println(output)
+        if (exit != 0) {
+            throw GradleException("cargo-ndk build failed with exit code $exit.\n$output")
+        }
+    }
+}
+
+android {
+    sourceSets["main"].jniLibs.srcDir(fmhashJniLibs.get().asFile.apply { mkdirs() })
+}
+
+tasks.named("preBuild") {
+    dependsOn(cargoBuildFmHash)
+}
+
+// 单元测试结果直接打到 CI 日志里，方便确认对拍测试真的跑了
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("passed", "failed", "skipped")
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
