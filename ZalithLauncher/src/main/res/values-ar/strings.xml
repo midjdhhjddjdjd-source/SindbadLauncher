@@ -1663,9 +1663,9 @@
     <string name="settings_tab_import">استيراد</string>
     <string name="import_title">استيراد من مشغّل تاني</string>
     <string name="import_pick_title">اختار مجلد المشغّل</string>
-    <string name="import_pick_summary">اختار مجلد PojavLauncher أو Fold Craft أو سندباد اللي فيه النسخ والـsaves. كل حاجة بتتقرا من المجلد اللي تختاره إنت، مفيش قراءة من تطبيقات تانية.</string>
+    <string name="import_pick_summary">اختار مجلد المشغّل اللي فيه النسخ والـsaves. بيتقرا المجلد اللي تختاره بس.</string>
     <string name="import_what_title">اللي بيتستورد</string>
-    <string name="import_what_body">الحسابات من accounts.json، ومجلدات النسخ والعوالم اللي مش موجودة عندك، وملفات التحكم اللي أصلاً بصيغة المشغّل ده. أي ملف موجود مش بيتكتب عليه، بيتخطى. تحويل ملفات تحكم FCL وPojav محتاج تحويل كل زر لوحده ولسه مش مدعوم.</string>
+    <string name="import_what_body">الحسابات ومجلدات النسخ والعوالم وملفات التحكم اللي بصيغة المشغّل ده. أي ملف موجود بيتخطى ومش بيتكتب عليه.</string>
     <string name="import_done">تم استيراد %1$d حساب و%2$d نسخة و%3$d عالم.</string>
     <string name="import_skipped">%1$d عنصر اتخطى:</string>
     <string name="import_failed">الاستيراد فشل: %1$s</string>

@@ -3276,9 +3276,9 @@
     <string name="settings_tab_import">Import</string>
     <string name="import_title">Import from another launcher</string>
     <string name="import_pick_title">Choose a launcher folder</string>
-    <string name="import_pick_summary">Pick the PojavLauncher, Fold Craft or Sindbad folder that holds versions and saves. Everything is copied from the folder you choose; nothing is read from other apps.</string>
+    <string name="import_pick_summary">Pick the launcher folder that holds versions and saves. Only the folder you choose is read.</string>
     <string name="import_what_title">What gets imported</string>
-    <string name="import_what_body">Accounts from accounts.json, version folders and worlds that are not already here, and control layouts that are already in this launcher's format. Files that already exist are skipped, never overwritten. FCL and Pojav control layouts need control-by-control conversion and are not imported yet.</string>
+    <string name="import_what_body">Accounts, version folders, worlds and layouts already in this launcher format. Existing files are skipped, never overwritten.</string>
     <string name="import_done">Imported %1$d accounts, %2$d versions and %3$d worlds.</string>
     <string name="import_skipped">%1$d items were skipped:</string>
     <string name="import_failed">Import failed: %1$s</string>
