@@ -1,0 +1,77 @@
+name: JRE bundles
+
+# Publishes the Java runtimes as separate downloads so the light build can fetch
+# them on demand instead of carrying ~98 MB inside every APK, and checks that the
+# download variant still builds.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the runtime bundles to"
+        required: true
+        default: "jre-runtimes"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Collect runtime packs
+        run: |
+          mkdir -p bundles
+          for dir in ZalithLauncher/src/main/assets/runtimes/jre-*; do
+            name=$(basename "$dir")
+            case "$name" in
+              jre-8) id="Internal-8" ;;
+              jre-17) id="Internal-17" ;;
+              jre-21) id="Internal-21" ;;
+              jre-25) id="Internal-25" ;;
+              *) continue ;;
+            esac
+            for file in "$dir"/*.tar.xz; do
+              base=$(basename "$file")
+              cp "$file" "bundles/${id}-${base}"
+            done
+          done
+          ls -l bundles | head -30
+
+      - name: Publish to the runtime release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: Java runtimes
+          body: |
+            Java runtimes for the light build of Sindbad Launcher, which downloads
+            them on demand instead of shipping them inside the APK.
+
+            Each file is one runtime for one CPU architecture: `Internal-<major>-universal.tar.xz`
+            plus `Internal-<major>-bin-<abi>.tar.xz`. They are the same archives that ship
+            inside the bundled build, unchanged.
+          files: bundles/*.tar.xz
+          fail_on_unmatched_files: true
+
+  check-download-variant:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build the download variant (arm64)
+        run: |
+          chmod +x gradlew
+          ./gradlew ZalithLauncher:assembleDebug -Darch=arm64 -Pruntime_mode=download
+
+      - name: Report APK size
+        run: |
+          ls -l ZalithLauncher/build/outputs/apk/debug/*.apk
+          echo "download-variant arm64 APK bytes: $(stat -c %s ZalithLauncher/build/outputs/apk/debug/*.apk | head -1)"

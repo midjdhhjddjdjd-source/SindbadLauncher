@@ -31,6 +31,11 @@ val launcherUrl = project.findProperty("url_home") as? String ?: error("The \"ur
 val launcherVersionCode = (project.findProperty("launcher_version_code") as? String)?.toIntOrNull() ?: error("The \"launcher_version_code\" property is not set as an integer in gradle.properties.")
 val launcherVersionName = project.findProperty("launcher_version_name") as? String ?: error("The \"launcher_version_name\" property is not set in gradle.properties.")
 
+// 运行时打包方式：bundled 把四个 Java 运行时打进 APK（离线可用），
+// download 不打包、第一次启动时按需下载，APK 小 98 MB 左右。
+val runtimeMode = (project.findProperty("runtime_mode") as? String) ?: "bundled"
+val bundledRuntimes = runtimeMode != "download"
+
 val defaultOAuthClientID = project.findProperty("oauth_client_id") as? String
 val defaultStorePassword = project.findProperty("default_store_password") as? String ?: error("The \"default_store_password\" property is not set in gradle.properties.")
 val defaultKeyPassword = project.findProperty("default_key_password") as? String ?: error("The \"default_key_password\" property is not set in gradle.properties.")
@@ -256,6 +261,7 @@ android {
         versionCode = launcherVersionCode
         versionName = launcherVersionName
         manifestPlaceholders["launcher_name"] = launcherAPPName
+        buildConfigField("boolean", "BUNDLED_RUNTIMES", bundledRuntimes.toString())
     }
 
     buildTypes {
@@ -387,6 +393,17 @@ androidComponents {
                                             logger.lifecycle("Removing non-target-arch JNA natives: $dir")
                                             dir.deleteRecursively()
                                         }
+                                    }
+                                }
+                            }
+                        }
+                        if (!bundledRuntimes) {
+                            //下载模式：只留 version 文件，tar.xz 全部不进 APK
+                            File("$assetsDir/runtimes").listFiles()?.forEach { runtimeDir ->
+                                runtimeDir.listFiles()?.forEach { file ->
+                                    if (file.isFile && file.name.endsWith(".tar.xz")) {
+                                        logger.lifecycle("[$tag] dropping bundled runtime file: ${file.name}")
+                                        file.delete()
                                     }
                                 }
                             }
