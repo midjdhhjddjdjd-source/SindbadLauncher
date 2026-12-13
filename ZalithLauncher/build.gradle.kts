@@ -4,9 +4,11 @@ import com.android.build.gradle.tasks.MergeSourceSetFolders
 import groovy.json.JsonOutput
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
 import java.util.*
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -55,7 +57,7 @@ fun File.sha1Hex(): String {
             digest.update(buffer, 0, count)
         }
     }
-    return digest.digest().joinToString("") { "%02x".format(it) }
+    return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
 
 fun File.sha256Hex(): String {
@@ -68,7 +70,7 @@ fun File.sha256Hex(): String {
             digest.update(buffer, 0, count)
         }
     }
-    return digest.digest().joinToString("") { "%02x".format(it) }
+    return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
 
 fun writeAssetManifest(assetsDir: File, componentPath: String) {
@@ -519,18 +521,18 @@ val fetchHorizonEngine = tasks.register("fetchHorizonEngine") {
         if (!apk.isFile || apk.length() == 0L) {
             val part = File(dir, "horizon-arm64-v1.0.1.apk.part")
             println("Downloading $horizonEngineApkUrl")
-            java.net.URI(horizonEngineApkUrl).toURL().openStream().use { input ->
+            URI(horizonEngineApkUrl).toURL().openStream().use { input ->
                 part.outputStream().use { output -> input.copyTo(output) }
             }
             if (!part.renameTo(apk)) throw GradleException("Could not move the downloaded Horizon APK")
         }
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(apk.readBytes()).joinToString("") { "%02x".format(it) }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(apk.readBytes()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
         if (digest != horizonEngineApkSha256) {
             apk.delete()
             throw GradleException("Horizon APK checksum mismatch: expected $horizonEngineApkSha256, got $digest")
         }
-        java.util.zip.ZipFile(apk).use { zip ->
+        ZipFile(apk).use { zip ->
             fun extract(name: String, target: File) {
                 val entry = zip.getEntry(name)
                     ?: throw GradleException("$name is missing from the Horizon APK")
