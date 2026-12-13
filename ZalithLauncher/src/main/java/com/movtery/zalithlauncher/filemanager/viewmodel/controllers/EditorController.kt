@@ -103,8 +103,11 @@ class EditorController(
                 ensureActive()
                 if (!success) {
                     FmLog.error(TAG, "Save editor file failed: $path")
+                } else {
+                    //只有真的写进去了才清掉未保存标记：写失败还清掉的话，
+                    //退出确认不会再弹，用户的修改就静默丢了
+                    store.updateEditorUi { it.copy(dirty = false) }
                 }
-                store.updateEditorUi { it.copy(dirty = false) }
                 if (success) {
                     store.emitSnackbar(FmSnackbar(store.stringResolver(R.string.generic_saved), long = false))
                     // 文件大小 / 修改时间已变化，刷新列表展示

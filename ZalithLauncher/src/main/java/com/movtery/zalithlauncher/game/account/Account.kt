@@ -36,6 +36,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import org.apache.commons.io.FileUtils
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 private const val TAG = "Account"
@@ -98,6 +99,11 @@ data class Account(
             SkinFileDownloader().download(url, tempFile, profileId) { modelType ->
                 this.skinModelType = modelType
             }
+            //下载失败会被下层吞掉只写日志，所以这里自己确认文件真的落地了：
+            //否则会先删掉旧皮肤、再因为临时文件不存在而失败，用户两头落空
+            if (!tempFile.isFile || tempFile.length() == 0L) {
+                throw IOException("Skin download produced no file")
+            }
             if (targetFile.exists()) FileUtils.deleteQuietly(targetFile)
             FileUtils.moveFile(tempFile, targetFile)
             Logger.info(TAG, "Update skin success")
@@ -115,6 +121,10 @@ data class Account(
         runCatching {
             FileUtils.deleteQuietly(tempFile)
             CapeFileDownloader().download(url, tempFile, profileId)
+            //同上：没下到文件就不许动旧披风
+            if (!tempFile.isFile || tempFile.length() == 0L) {
+                throw IOException("Cape download produced no file")
+            }
             if (targetFile.exists()) FileUtils.deleteQuietly(targetFile)
             FileUtils.moveFile(tempFile, targetFile)
             Logger.info(TAG, "Update cape success")

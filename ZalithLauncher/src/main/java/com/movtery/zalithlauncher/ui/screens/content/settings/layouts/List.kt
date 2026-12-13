@@ -81,7 +81,8 @@ private fun <E> BaseListSettingsCard(
     titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
     summaryStyle: TextStyle = MaterialTheme.typography.labelSmall
 ) {
-    require(items.isNotEmpty()) { "Items list cannot be empty" }
+    //没有任何可选项时（例如一个 Vulkan 驱动都没装）不渲染这张卡片，别用 require 崩掉整个设置页
+    if (items.isEmpty()) return
 
     LaunchedEffect(enabled) {
         if (!enabled) onExpandChange(false)
@@ -189,7 +190,8 @@ fun <E> ListSettingsCard(
     titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
     summaryStyle: TextStyle = MaterialTheme.typography.labelSmall
 ) {
-    require(items.isNotEmpty()) { "Items list cannot be empty" }
+    //没有任何可选项时（例如一个 Vulkan 驱动都没装）不渲染这张卡片，别用 require 崩掉整个设置页
+    if (items.isEmpty()) return
 
     var selectedItem by remember(currentId) {
         mutableStateOf(

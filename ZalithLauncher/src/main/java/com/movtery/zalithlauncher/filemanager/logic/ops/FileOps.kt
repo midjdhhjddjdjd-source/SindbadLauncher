@@ -353,45 +353,79 @@ class FileOps(private val scope: AccessScope) {
     suspend fun deleteRecursive(
         path: Path,
         checkCancel: () -> Unit = {}
-    ) {
-        deleteRecursivePath(path, checkCancel)
-    }
+    ): DeleteOutcome = deleteRecursivePath(path, checkCancel)
 }
 
-/** 递归删除路径 */
-suspend fun deleteRecursivePath(path: Path, checkCancel: () -> Unit = {}) = withContext(Dispatchers.IO) {
-    if (Files.isSymbolicLink(path)) {
-        runCatching {
-            Files.delete(path)
+/**
+ * 递归删除的结果
+ *
+ * 单个条目删不掉不应该让整次删除中断（剩下的还要继续删），但也不能再默默吞掉：
+ * 调用方拿到结果后必须检查 [isComplete]，否则就会把失败当成功报给用户。
+ */
+data class DeleteOutcome(
+    val path: Path,
+    val failedCount: Int,
+    val firstFailure: Path? = null,
+    val firstError: IOException? = null
+) {
+    val isComplete: Boolean get() = failedCount == 0
+
+    fun toException(): IOException = IOException(
+        "Failed to delete $failedCount item(s) under $path, first: $firstFailure",
+        firstError
+    )
+}
+
+/** 递归删除路径；删不掉的条目会记在返回结果里，不再静默忽略 */
+suspend fun deleteRecursivePath(path: Path, checkCancel: () -> Unit = {}): DeleteOutcome = withContext(Dispatchers.IO) {
+    var failed = 0
+    var firstFailure: Path? = null
+    var firstError: IOException? = null
+
+    fun deleteOne(target: Path) {
+        try {
+            Files.delete(target)
+        } catch (e: IOException) {
+            failed++
+            if (firstFailure == null) {
+                firstFailure = target
+                firstError = e
+            }
         }
-        return@withContext
+    }
+
+    fun outcome() = DeleteOutcome(path, failed, firstFailure, firstError)
+
+    if (Files.isSymbolicLink(path)) {
+        deleteOne(path)
+        return@withContext outcome()
     }
 
     val attrs = runCatching {
         Files.readAttributes(path, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-    }.getOrNull() ?: return@withContext
+    }.getOrNull() ?: return@withContext outcome()
 
     if (attrs.isDirectory) {
         Files.walkFileTree(path, emptySet(), Int.MAX_VALUE, object : SimpleFileVisitor<Path>() {
             override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult {
-                runCatching { Files.delete(file) }
+                deleteOne(file)
                 return FileVisitResult.CONTINUE
             }
 
             override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
                 checkCancel()
-                runCatching { Files.delete(file) }
+                deleteOne(file)
                 return FileVisitResult.CONTINUE
             }
 
             override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
-                runCatching { Files.delete(dir) }
+                deleteOne(dir)
                 return FileVisitResult.CONTINUE
             }
         })
     } else {
-        runCatching {
-            Files.delete(path)
-        }
+        deleteOne(path)
     }
+
+    outcome()
 }

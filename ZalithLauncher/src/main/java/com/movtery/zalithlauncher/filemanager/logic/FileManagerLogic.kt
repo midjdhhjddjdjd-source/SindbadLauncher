@@ -224,8 +224,13 @@ class FileManagerLogic(
                         SingleDeleteResult(target, true, null)
                     }
                     else -> {
-                        fileOps.deleteRecursive(target) { ctx.ensureActive() }
-                        SingleDeleteResult(target, true, null)
+                        val outcome = fileOps.deleteRecursive(target) { ctx.ensureActive() }
+                        //删除失败必须报成失败，不能因为没抛异常就当删掉了
+                        if (outcome.isComplete) {
+                            SingleDeleteResult(target, true, null)
+                        } else {
+                            SingleDeleteResult(target, false, outcome.toException().message)
+                        }
                     }
                 }
             } catch (e: CancellationException) {

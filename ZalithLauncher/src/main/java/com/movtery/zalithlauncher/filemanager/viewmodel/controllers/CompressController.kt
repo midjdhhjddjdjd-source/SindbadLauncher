@@ -18,6 +18,7 @@
 
 package com.movtery.zalithlauncher.filemanager.viewmodel.controllers
 
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -47,6 +48,9 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
 private const val TAG = "FmCompress"
+
+/** 写入 SAF 时先用的临时文档名，写完再换成真正的文件名 */
+private const val TEMP_DOC_NAME = ".zalith-compress.tmp"
 
 /** 压缩控制器 */
 class CompressController(
@@ -302,19 +306,51 @@ class CompressController(
         mimeType: String,
         overwrite: Boolean
     ) = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
         val docId = DocumentsContract.getTreeDocumentId(treeUri)
         val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
-        if (overwrite) {
-            val existing = findChildDocument(context, treeUri, name)
-            if (existing != null) {
-                runCatching {
-                    DocumentsContract.deleteDocument(context.contentResolver, existing)
-                }
-            }
-        }
-        val newDoc = DocumentsContract.createDocument(context.contentResolver, parent, mimeType, name)
+        val existing = if (overwrite) findChildDocument(context, treeUri, name) else null
+
+        //先写进临时文档：写失败时旧压缩包还没动过，不会出现新旧都没有
+        val tempDoc = DocumentsContract.createDocument(resolver, parent, mimeType, TEMP_DOC_NAME)
             ?: throw IllegalStateException("Failed to create document")
-        val out = context.contentResolver.openOutputStream(newDoc, "wt")
+        try {
+            writeDocument(resolver, tempDoc, file)
+        } catch (e: Throwable) {
+            runCatching { DocumentsContract.deleteDocument(resolver, tempDoc) }
+            throw e
+        }
+
+        //旧文档先改名留底，再把临时文档改成目标名；失败就还原
+        val backup = existing?.let { doc ->
+            runCatching { DocumentsContract.renameDocument(resolver, doc, "$name.bak") }.getOrNull()
+        }
+        val replaced = runCatching {
+            DocumentsContract.renameDocument(resolver, tempDoc, name)
+        }.getOrNull() != null
+        if (replaced) {
+            backup?.let { runCatching { DocumentsContract.deleteDocument(resolver, it) } }
+            return@withContext
+        }
+
+        if (backup != null) {
+            //改名失败：旧文档还原名字，临时文档清掉，把失败报给调用方
+            runCatching { DocumentsContract.renameDocument(resolver, backup, name) }
+            runCatching { DocumentsContract.deleteDocument(resolver, tempDoc) }
+            throw IllegalStateException("Failed to replace the existing archive")
+        }
+
+        //提供方不支持改名：退回"先删后写"，但内容已经在临时文档里完整写过一遍
+        runCatching { DocumentsContract.deleteDocument(resolver, tempDoc) }
+        existing?.let { runCatching { DocumentsContract.deleteDocument(resolver, it) } }
+        val newDoc = DocumentsContract.createDocument(resolver, parent, mimeType, name)
+            ?: throw IllegalStateException("Failed to create document")
+        writeDocument(resolver, newDoc, file)
+    }
+
+    /** 把压缩结果写入一个已创建的 SAF 文档 */
+    private fun writeDocument(resolver: ContentResolver, doc: Uri, file: File) {
+        val out = resolver.openOutputStream(doc, "wt")
             ?: throw IllegalStateException("Failed to open output stream")
         out.use { output ->
             file.inputStream().use { input -> input.copyTo(output) }
