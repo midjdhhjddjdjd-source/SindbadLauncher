@@ -407,11 +407,8 @@ class LaunchArgs(
     }
 
     private fun splitAndFilterEmpty(arg: String): Array<String> {
-        val list: MutableList<String> = ArrayList()
-        arg.split(" ").forEach {
-            if (it.isNotEmpty()) list.add(it)
-        }
-        return list.toTypedArray()
+        //按引号感知的方式切分：旧版 minecraftArguments 里带空格的取值不能被切成两段
+        return arg.splitPreservingQuotes().toTypedArray()
     }
 }
 
