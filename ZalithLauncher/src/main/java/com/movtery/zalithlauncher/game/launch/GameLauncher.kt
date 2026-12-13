@@ -558,7 +558,12 @@ private fun setRendererEnv(
 
     if (!envMap.containsKey("LIBGL_ES")) {
         val glesMajor = getDetectedVersion()
-        Logger.info(TAG, "GLES version detected: $glesMajor")
+        if (glesMajor < 0) {
+            //负值是 EGL 探测失败的错误码，最终会回退到 GLES 2
+            Logger.warning(TAG, "Failed to detect the GLES version (EGL error code $glesMajor), falling back to GLES 2")
+        } else {
+            Logger.info(TAG, "GLES version detected: $glesMajor")
+        }
 
         envMap["LIBGL_ES"] = if (glesMajor < 3) {
             //fallback to 2 since it's the minimum for the entire app
