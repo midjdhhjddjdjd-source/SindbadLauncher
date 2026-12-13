@@ -819,10 +819,11 @@ class GameInstaller(
                         modFile.copyTo(targetMod)
                     }
                 }
-                if (createIsolation) {
-                    //开启版本隔离
-                    VersionConfig.createIsolation(targetClientDir).save()
-                }
+            }
+
+            //版本隔离与有没有 Mods 无关：没有临时 Mods 时也必须按用户的选择开启
+            if (createIsolation) {
+                VersionConfig.createIsolation(targetClientDir).save()
             }
 
             //清除临时游戏目录
