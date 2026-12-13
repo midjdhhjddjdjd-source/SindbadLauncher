@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.layer_controller.event.ClickEvent
@@ -74,8 +75,9 @@ fun EditorDialogHost(viewModel: EditorViewModel) {
     val cabinetItems by viewModel.styleCabinet.items.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val editorToast: (Int) -> Unit = { resId ->
-        Toast.makeText(context, context.getString(resId), Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, resources.getString(resId), Toast.LENGTH_SHORT).show()
     }
     val favoriteResultToast: (Boolean) -> Unit = { ok ->
         editorToast(
