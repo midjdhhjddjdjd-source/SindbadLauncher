@@ -135,7 +135,11 @@ fun LaunchRecordScreen(
             AnimatedItem { ctx ->
                 DecisionsCard(
                     modifier = Modifier.animated(ctx),
-                    decisions = decisions
+                    decisions = decisions,
+                    onRelease = { key ->
+                        DecisionStore.release(context, key, version.getVersionName())
+                        revision++
+                    }
                 )
             }
 
@@ -214,7 +218,8 @@ private fun SuggestionCard(
 @Composable
 private fun DecisionsCard(
     modifier: Modifier = Modifier,
-    decisions: List<Decision>
+    decisions: List<Decision>,
+    onRelease: (String) -> Unit
 ) {
     VersionChunkBackground(
         modifier = modifier,
@@ -240,25 +245,44 @@ private fun DecisionsCard(
                 )
             } else {
                 decisions.forEach { decision ->
-                    Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    if (decision.state == Decision.State.DECLINED) {
+                        //看过，没动手：一句话说清为什么
                         Text(
-                            text = suggestionSentence(
-                                decision.kind,
-                                decision.subject,
-                                decision.numbers
-                            ),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            text = stringResource(
-                                when (decision.state) {
-                                    Decision.State.APPLIED -> R.string.launch_records_decision_applied
-                                    Decision.State.DISMISSED -> R.string.launch_records_decision_dismissed
-                                }
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            text = declineSentence(decision.reason),
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    } else {
+                        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                            Text(
+                                text = suggestionSentence(
+                                    decision.kind,
+                                    decision.subject,
+                                    decision.numbers
+                                ),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = stringResource(
+                                    when (decision.state) {
+                                        Decision.State.APPLIED -> R.string.launch_records_decision_applied
+                                        else -> R.string.launch_records_decision_dismissed
+                                    }
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (decision.state == Decision.State.DISMISSED) {
+                                //锁上就得能解开，否则这个设置就永远没人管了
+                                OutlinedButton(
+                                    modifier = Modifier.padding(top = 4.dp),
+                                    onClick = { onRelease(decision.key) }
+                                ) {
+                                    Text(text = stringResource(R.string.launch_records_decision_release))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -376,6 +400,21 @@ private fun RecordRow(
             }
         }
     }
+}
+
+/**
+ * 沉默的理由，用一句话说清。
+ */
+@Composable
+private fun declineSentence(reason: Decision.Reason?): String = when (reason) {
+    Decision.Reason.TOO_FEW_LAUNCHES -> stringResource(R.string.launch_records_reason_too_few)
+    Decision.Reason.MIXED_CAUSES -> stringResource(R.string.launch_records_reason_mixed)
+    Decision.Reason.NO_NAMED_SUSPECT -> stringResource(R.string.launch_records_reason_no_suspect)
+    Decision.Reason.ONE_CRASH_NO_CORROBORATION -> stringResource(R.string.launch_records_reason_one_crash)
+    Decision.Reason.CHARGING_OR_HOT -> stringResource(R.string.launch_records_reason_charging)
+    Decision.Reason.OWNED_BY_PERSON -> stringResource(R.string.launch_records_reason_owned)
+    Decision.Reason.ALREADY_AT_THE_FLOOR -> stringResource(R.string.launch_records_reason_floor)
+    null -> stringResource(R.string.launch_records_reason_too_few)
 }
 
 /**

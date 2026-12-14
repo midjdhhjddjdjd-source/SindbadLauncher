@@ -30,13 +30,13 @@ import java.io.File
  * 它读这个版本的启动记录和采样汇总，最多给出一条建议，**什么都不改**。
  * 规则写在 docs/4.0-decision-layer.md 里，这里只实现能被证据支持的那几条：
  *
- * - 有一局崩了，而且崩溃报告点名了某个模组：建议把这个模组停掉。
+ * - 两局崩溃点到同一个模组，或者一局崩溃点名了模组、而那一局又是被系统杀掉的：
+ *   建议把这个模组停掉。
  * - 连续三局都慢，而且是撞到了自己的内存上限：建议把内存加一档。
- * - 连续三局都慢，但不是内存的问题：建议套用低配方案。
+ * - 连续三局都慢，但不是内存的问题：先建议把分辨率降一档，降到底了才建议套低配方案。
  *
- * 只碰这个版本自己的东西：模组文件、这个版本的内存分配、这个版本的 options.txt。
- * 用户亲手设过的内存（版本配置里写了具体值）和已经套过低配的版本，都不再提。
- * 记录对不上唯一原因时返回 null，界面上什么都不显示。
+ * 只碰这个版本自己的东西。用户亲手设过的值不动，充电和发烫的那几局不算证据。
+ * 什么都不做的时候，它把理由记下来，让界面上有一句话可说，而不是一片空白。
  */
 object DecisionEvaluator {
 
@@ -47,11 +47,6 @@ object DecisionEvaluator {
 
     /** 连续几局都慢才算数 */
     private const val SLOW_LAUNCHES = 3
-    /** 平均帧低于它，或者两成以上的时间在 20 帧以下，这一局就算慢 */
-    private const val SLOW_FPS_AVG = 25
-    private const val SLOW_FPS = 20
-    /** 采样太少的一局不算数，刚进游戏那几秒没有参考价值 */
-    private const val MIN_SAMPLES = 5
     /** 内存可调范围，和文档里写的默认带一致 */
     private const val MEMORY_BAND_MIN_MB = 1024
     private const val MEMORY_BAND_MAX_MB = 4096
@@ -131,59 +126,140 @@ object DecisionEvaluator {
     }
 
     /**
-     * 读记录，给建议。没有把握就返回 null。
+     * 一次评估的结论：要么动手，要么沉默，沉默必须带理由。
+     */
+    private sealed interface Outcome {
+        data class Act(val suggestion: Suggestion) : Outcome
+        data class Silent(val reason: Decision.Reason) : Outcome
+        /** 这条建议已经按掉过，或者已经做过，没什么可说的 */
+        data object Nothing : Outcome
+    }
+
+    /**
+     * 读记录，给建议。没有把握就返回 null，并把理由记下来。
      */
     fun evaluate(context: Context, version: Version): Suggestion? {
         val versionName = version.getVersionName()
         val records = LaunchRecord.all(context).filter { it.versionName == versionName }
-        if (records.isEmpty()) return null
         val handled = DecisionStore.handledKeys(context, versionName)
 
-        crashSuggestion(version, records, handled)?.let { return it }
-        return slowSuggestion(version, records, handled)
+        val crash = crashOutcome(version, records, handled)
+        val slow = slowOutcome(version, records, handled)
+
+        //能动手就动手；两边都不动手时，崩溃那边的话更值得记下来
+        val outcome = when {
+            crash is Outcome.Act -> crash
+            slow is Outcome.Act -> slow
+            crash is Outcome.Silent -> crash
+            slow is Outcome.Silent -> slow
+            else -> Outcome.Silent(Decision.Reason.TOO_FEW_LAUNCHES)
+        }
+
+        return when (outcome) {
+            is Outcome.Act -> outcome.suggestion
+            is Outcome.Silent -> {
+                DecisionStore.decline(context, versionName, outcome.reason)
+                null
+            }
+            Outcome.Nothing -> null
+        }
     }
 
     /**
-     * 一局崩了，而且崩溃报告点名了某个模组。
-     * 只有点名级别的证据才算数：日志里出现过 jar 名字还不够。
+     * 崩溃那一半的规则。
+     *
+     * 一局崩溃不够：要么两局点到同一个模组，要么一局点名加上系统侧的佐证。
+     * 只有名字在错误日志里出现过，永远不够。
      */
-    private fun crashSuggestion(
+    private fun crashOutcome(
         version: Version,
         records: List<LaunchRecord.Record>,
         handled: Set<String>
-    ): Suggestion? {
-        val crash = records.firstOrNull { it.recoveredFromCrash } ?: return null
+    ): Outcome {
+        val crashes = records.filter { it.recoveredFromCrash }
+        if (crashes.isEmpty()) return Outcome.Nothing
+
+        val named = crashes.mapNotNull { crash ->
+            namedSuspect(version, crash)?.let { crash to it }
+        }
+        if (named.isEmpty()) return Outcome.Silent(Decision.Reason.NO_NAMED_SUSPECT)
+
+        //两局崩溃点到同一个模组：够了
+        val repeated = named.groupBy { it.second.jar.name }
+            .entries
+            .firstOrNull { it.value.size >= 2 }
+        if (repeated != null) {
+            val suspect = repeated.value.first().second
+            val suggestion = Suggestion.DisableMod(
+                modTitle = suspect.title,
+                jarName = suspect.jar.name,
+                recordIds = repeated.value.map { it.first.id }
+            )
+            return if (suggestion.key in handled) Outcome.Nothing else Outcome.Act(suggestion)
+        }
+
+        //只有一局：得看系统有没有在日志结尾把它杀掉
+        val corroborated = named.firstOrNull { CrashEvidence.systemKilled(it.first.logTail) }
+        if (corroborated != null) {
+            val suspect = corroborated.second
+            val suggestion = Suggestion.DisableMod(
+                modTitle = suspect.title,
+                jarName = suspect.jar.name,
+                recordIds = listOf(corroborated.first.id)
+            )
+            return if (suggestion.key in handled) Outcome.Nothing else Outcome.Act(suggestion)
+        }
+
+        return Outcome.Silent(Decision.Reason.ONE_CRASH_NO_CORROBORATION)
+    }
+
+    /**
+     * 这一局崩溃里点名的模组，只收够格的证据。
+     */
+    private fun namedSuspect(
+        version: Version,
+        crash: LaunchRecord.Record
+    ): ModCrashAnalyzer.Suspect? {
         val report = runCatching {
             ModCrashAnalyzer.analyze(version.getGameDir(), File(crash.logPath))
         }.getOrNull() ?: return null
 
-        val suspect = report.suspects.firstOrNull {
-            it.evidence == ModCrashAnalyzer.Evidence.NAMED
-        } ?: return null
-
-        val suggestion = Suggestion.DisableMod(
-            modTitle = suspect.title,
-            jarName = suspect.jar.name,
-            recordIds = listOf(crash.id)
-        )
-        return suggestion.takeIf { it.key !in handled }
+        return report.suspects.firstOrNull {
+            CrashEvidence.qualifies(strengthOf(it.evidence))
+        }
     }
+
+    private fun strengthOf(evidence: ModCrashAnalyzer.Evidence): CrashEvidence.Strength =
+        when (evidence) {
+            ModCrashAnalyzer.Evidence.NAMED -> CrashEvidence.Strength.REPORT_NAMED
+            ModCrashAnalyzer.Evidence.CLASS -> CrashEvidence.Strength.CLASS_IN_JAR
+            ModCrashAnalyzer.Evidence.FILE -> CrashEvidence.Strength.MENTIONED
+        }
 
     /**
      * 连续三局都慢，而且慢得是同一个原因。
      */
-    private fun slowSuggestion(
+    private fun slowOutcome(
         version: Version,
         records: List<LaunchRecord.Record>,
         handled: Set<String>
-    ): Suggestion? {
+    ): Outcome {
         val finished = records.filter { !it.recoveredFromCrash && it.session != null }
-        if (finished.size < SLOW_LAUNCHES) return null
+        //充电和发烫的局不算证据：那种慢是环境造成的，不是设置太高
+        val usable = finished.filter { !isExcluded(it.session!!) }
 
-        val recent = finished.take(SLOW_LAUNCHES)
+        if (usable.size < SLOW_LAUNCHES) {
+            val reason = if (finished.size >= SLOW_LAUNCHES) {
+                Decision.Reason.CHARGING_OR_HOT
+            } else {
+                Decision.Reason.TOO_FEW_LAUNCHES
+            }
+            return Outcome.Silent(reason)
+        }
+
+        val recent = usable.take(SLOW_LAUNCHES)
         val summaries = recent.mapNotNull { it.session }
-        if (summaries.size < SLOW_LAUNCHES) return null
-        if (summaries.any { !isSlow(it) }) return null
+        if (summaries.any { !isSlow(it) }) return Outcome.Silent(Decision.Reason.MIXED_CAUSES)
 
         val recordIds = recent.map { it.id }
         val launches = recent.size
@@ -210,8 +286,7 @@ object DecisionEvaluator {
                     launches = launches,
                     recordIds = recordIds
                 )
-                if (suggestion.key !in handled) return suggestion
-                return null
+                if (suggestion.key !in handled) return Outcome.Act(suggestion)
             }
         }
 
@@ -219,7 +294,8 @@ object DecisionEvaluator {
         //先只降这个版本自己的分辨率一档，比整套低配轻得多
         val ratioChosenByHand = version.getVersionConfig().resolutionRatio > 0
         val currentRatio = version.getResolutionRatio()
-        if (!ratioChosenByHand && currentRatio - RESOLUTION_STEP >= RESOLUTION_FLOOR) {
+        val canLower = !ratioChosenByHand && currentRatio - RESOLUTION_STEP >= RESOLUTION_FLOOR
+        if (canLower) {
             val suggestion = Suggestion.LowerResolution(
                 currentPercent = currentRatio,
                 proposedPercent = currentRatio - RESOLUTION_STEP,
@@ -227,28 +303,39 @@ object DecisionEvaluator {
                 launches = launches,
                 recordIds = recordIds
             )
-            if (suggestion.key !in handled) return suggestion
-            return null
+            if (suggestion.key !in handled) return Outcome.Act(suggestion)
         }
 
         //分辨率已经到底了：套低配方案
-        if (GameVideoOptions.hasBackup(version)) return null
+        if (!GameVideoOptions.hasBackup(version)) {
+            val suggestion = Suggestion.LowEnd(
+                fpsAvg = fpsAvg,
+                worstFps = worstFps,
+                launches = launches,
+                recordIds = recordIds
+            )
+            if (suggestion.key !in handled) return Outcome.Act(suggestion)
+        }
 
-        val suggestion = Suggestion.LowEnd(
-            fpsAvg = fpsAvg,
-            worstFps = worstFps,
-            launches = launches,
-            recordIds = recordIds
-        )
-        return suggestion.takeIf { it.key !in handled }
+        //能做的都做过了，或者这些设置本来就是用户自己的
+        val reason = if (memoryChosenByHand || ratioChosenByHand) {
+            Decision.Reason.OWNED_BY_PERSON
+        } else {
+            Decision.Reason.ALREADY_AT_THE_FLOOR
+        }
+        return Outcome.Silent(reason)
     }
 
     private fun isSlow(summary: LaunchRecord.Session): Boolean =
-        summary.samples >= MIN_SAMPLES && (
-            summary.fpsAvg < SLOW_FPS_AVG || summary.slowSeconds * 5 > summary.samples
-        )
+        SessionVerdict.isSlow(summary.samples, summary.fpsAvg, summary.slowSeconds)
 
     private fun isStarved(summary: LaunchRecord.Session): Boolean =
         summary.lowMemoryEvents > 0 ||
             summary.minSystemAvailableMb in 1..STARVED_SYSTEM_MB
+
+    /**
+     * 这一局是不是在充电或者发烫，超过一半时间就算。
+     */
+    private fun isExcluded(summary: LaunchRecord.Session): Boolean =
+        SessionVerdict.isExcluded(summary.samples, summary.chargingSamples, summary.hotSamples)
 }

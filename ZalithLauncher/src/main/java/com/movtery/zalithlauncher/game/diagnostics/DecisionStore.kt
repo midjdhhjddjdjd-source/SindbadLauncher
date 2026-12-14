@@ -27,6 +27,9 @@ import java.io.File
 
 private const val TAG = "DecisionStore"
 
+/** 沉默记录的固定 key，每个版本只留最新的一条 */
+private const val DECLINE_KEY = "declined"
+
 /**
  * 决策层对某一个版本做过的事，或者被用户按掉的一条建议。
  *
@@ -54,7 +57,9 @@ data class Decision(
     /** 改成的值，界面用它说清楚改成了什么 */
     val toValue: String = "",
     val atMs: Long = 0,
-    val state: State = State.DISMISSED
+    val state: State = State.DISMISSED,
+    /** 拒绝动手时的理由；只有 [State.DECLINED] 有，界面按它挑一句话 */
+    val reason: Reason? = null
 ) {
     @Serializable
     enum class State {
@@ -62,7 +67,37 @@ data class Decision(
         APPLIED,
 
         /** 用户按掉了这条建议，之后不再提 */
-        DISMISSED
+        DISMISSED,
+
+        /** 决策层看过记录，决定不动手；理由记在这里，只给自己看 */
+        DECLINED
+    }
+
+    /**
+     * 沉默的理由。存的是代号而不是句子，界面再按当前语言拼出来。
+     */
+    @Serializable
+    enum class Reason {
+        /** 慢的局数不够 */
+        TOO_FEW_LAUNCHES,
+
+        /** 三次慢得不是同一个原因 */
+        MIXED_CAUSES,
+
+        /** 有崩溃，但没有点名的模组 */
+        NO_NAMED_SUSPECT,
+
+        /** 只有一局崩溃，而且没有系统侧的佐证 */
+        ONE_CRASH_NO_CORROBORATION,
+
+        /** 慢的那几局不是在充电就是在发烫，不算证据 */
+        CHARGING_OR_HOT,
+
+        /** 这个设置是用户自己的，不碰 */
+        OWNED_BY_PERSON,
+
+        /** 已经是最低的分辨率 / 已经套过低配，没得降了 */
+        ALREADY_AT_THE_FLOOR
     }
 }
 
@@ -101,7 +136,10 @@ object DecisionStore {
      * 决策层用它在提建议之前先闭嘴：被按掉过一次的建议不会再出现。
      */
     fun handledKeys(context: Context, versionName: String): Set<String> =
-        forVersion(context, versionName).map { it.key }.toSet()
+        forVersion(context, versionName)
+            .filter { it.state != Decision.State.DECLINED }
+            .map { it.key }
+            .toSet()
 
     /** 按掉一条建议：记下来，之后不再提 */
     fun dismiss(context: Context, decision: Decision) {
@@ -149,6 +187,36 @@ object DecisionStore {
             it.key == key && it.versionName == versionName
         } + undone)
         return undone
+    }
+
+    /**
+     * 记下“看过了，但不动手”和它的理由。
+     * 同一个版本只留最新的一条：他要知道的是刚才那次为什么没动，不是一本历史。
+     */
+    fun decline(context: Context, versionName: String, reason: Decision.Reason) {
+        val kept = all(context).filterNot {
+            it.versionName == versionName && it.state == Decision.State.DECLINED
+        }
+        write(
+            context,
+            kept + Decision(
+                key = DECLINE_KEY,
+                versionName = versionName,
+                kind = DECLINE_KEY,
+                state = Decision.State.DECLINED,
+                reason = reason,
+                atMs = System.currentTimeMillis()
+            )
+        )
+    }
+
+    /**
+     * 把一条锁着的设置交还给决策层：删掉记录，于是它又可以提这条建议了。
+     */
+    fun release(context: Context, key: String, versionName: String) {
+        write(context, all(context).filterNot {
+            it.key == key && it.versionName == versionName
+        })
     }
 
     private fun write(context: Context, decisions: List<Decision>) {

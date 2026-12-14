@@ -20,6 +20,11 @@ package com.movtery.zalithlauncher.game.diagnostics
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import com.movtery.zalithlauncher.utils.logging.Logger
 import org.lwjgl.glfw.CallbackBridge
@@ -40,6 +45,12 @@ private const val SAMPLE_INTERVAL_MS = 1000L
 private const val MAX_SAMPLES = 3 * 60 * 60
 
 /**
+ * 没有热状态 API 的安卓版本上，用电池温度当替代：到了这个温度就算热。
+ * 充电时手机发热很常见，而这正是最容易被误认为“这一局很慢”的情况。
+ */
+private const val HOT_BATTERY_TENTHS = 380
+
+/**
  * 一局游戏跑下来，每秒记一条：帧率、本进程占用、系统可用内存。
  *
  * 只读数，不改任何设置。采样结果交给 [LaunchRecord] 存进这一局的记录里，
@@ -53,7 +64,11 @@ object SessionSampler {
         val fps: Int,
         val appMemoryMb: Int,
         val systemAvailableMb: Int,
-        val lowMemory: Boolean
+        val lowMemory: Boolean,
+        /** 这一刻是不是在充电 */
+        val charging: Boolean = false,
+        /** 这一刻平台是不是在说机器热（或者温度已经高到那个程度） */
+        val hot: Boolean = false
     )
 
     /**
@@ -75,7 +90,11 @@ object SessionSampler {
         val slowSeconds: Int,
         val peakAppMemoryMb: Int,
         val minSystemAvailableMb: Int,
-        val lowMemoryEvents: Int
+        val lowMemoryEvents: Int,
+        /** 在充电的秒数：充电时的慢不能算到设置头上 */
+        val chargingSamples: Int = 0,
+        /** 机器发烫的秒数：同上 */
+        val hotSamples: Int = 0
     ) {
         /** 这一局是不是明显卡：平均帧低于 25，或者有两成以上的时间在 20 帧以下 */
         val feelsSlow: Boolean
@@ -87,6 +106,9 @@ object SessionSampler {
     private val samples = ArrayList<Sample>(256)
     private var startedAt = 0L
     private var memoryInfo: ActivityManager.MemoryInfo? = null
+    private var batteryManager: BatteryManager? = null
+    private var powerManager: PowerManager? = null
+    private var thermalSupported = false
 
     /** 采样是否在跑 */
     val isRunning: Boolean get() = job?.isActive == true
@@ -98,6 +120,9 @@ object SessionSampler {
 
         val activityManager = context.getSystemService(ActivityManager::class.java)
         memoryInfo = ActivityManager.MemoryInfo()
+        batteryManager = context.getSystemService(BatteryManager::class.java)
+        powerManager = context.getSystemService(PowerManager::class.java)
+        thermalSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
         val samplerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = samplerScope
@@ -124,13 +149,35 @@ object SessionSampler {
                         fps = fps,
                         appMemoryMb = appMemoryMb,
                         systemAvailableMb = availableMb,
-                        lowMemory = lowMemory
+                        lowMemory = lowMemory,
+                        charging = runCatching { batteryManager?.isCharging == true }
+                            .getOrDefault(false),
+                        hot = runCatching { isHot(context) }.getOrDefault(false)
                     )
                 )
                 delay(SAMPLE_INTERVAL_MS)
             }
             Logger.info(TAG, "Sampling stopped after reaching the sample cap")
         }
+    }
+
+    /**
+     * 这一刻机器算不算热。
+     *
+     * 安卓 10 起有平台自己给的热状态；更老的版本只能读电池温度。
+     * 两个都没有就当不热，宁可漏判也不把一局普通的慢算成热。
+     */
+    private fun isHot(context: Context): Boolean {
+        if (thermalSupported) {
+            val status = powerManager?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE
+            if (status >= PowerManager.THERMAL_STATUS_MODERATE) return true
+        }
+        val sticky = context.registerReceiver(
+            null,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        ) ?: return false
+        val tenths = sticky.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+        return tenths != Int.MIN_VALUE && tenths >= HOT_BATTERY_TENTHS
     }
 
     /**
@@ -164,7 +211,9 @@ object SessionSampler {
             peakAppMemoryMb = taken.maxOf { it.appMemoryMb },
             minSystemAvailableMb = taken.filter { it.systemAvailableMb > 0 }
                 .minOfOrNull { it.systemAvailableMb } ?: 0,
-            lowMemoryEvents = taken.count { it.lowMemory }
+            lowMemoryEvents = taken.count { it.lowMemory },
+            chargingSamples = taken.count { it.charging },
+            hotSamples = taken.count { it.hot }
         )
     }
 

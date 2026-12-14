@@ -51,7 +51,10 @@ object LaunchRecord {
         val slowSeconds: Int = 0,
         val peakAppMemoryMb: Int = 0,
         val minSystemAvailableMb: Int = 0,
-        val lowMemoryEvents: Int = 0
+        val lowMemoryEvents: Int = 0,
+        /** 在充电的秒数，以及机器发烫的秒数：这两种情况下的慢不算证据 */
+        val chargingSamples: Int = 0,
+        val hotSamples: Int = 0
     )
 
     @Serializable
@@ -131,7 +134,9 @@ object LaunchRecord {
                     slowSeconds = it.slowSeconds,
                     peakAppMemoryMb = it.peakAppMemoryMb,
                     minSystemAvailableMb = it.minSystemAvailableMb,
-                    lowMemoryEvents = it.lowMemoryEvents
+                    lowMemoryEvents = it.lowMemoryEvents,
+                    chargingSamples = it.chargingSamples,
+                    hotSamples = it.hotSamples
                 )
             }
         )

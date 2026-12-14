@@ -3369,4 +3369,12 @@
     <string name="versions_config_resolution_title">Resolution scale for this version</string>
     <string name="versions_config_resolution_summary">Leave it unchecked to follow the global scale (%1$d%%).</string>
     <string name="launch_records_suggestion_lower_resolution">Lower resolution for this version from %1$d%% to %2$d%%: the last %3$d launches averaged %4$d fps.</string>
+    <string name="launch_records_decision_release">Let the launcher manage this again</string>
+    <string name="launch_records_reason_too_few">Not enough launches yet to judge this version.</string>
+    <string name="launch_records_reason_mixed">The last launches were slow for different reasons, so nothing was changed.</string>
+    <string name="launch_records_reason_no_suspect">A launch crashed, but no mod was named with evidence, so nothing was disabled.</string>
+    <string name="launch_records_reason_one_crash">A launch crashed and named a mod, but nothing else points at it, so nothing was disabled.</string>
+    <string name="launch_records_reason_charging">The slow launches were while charging or while the phone was hot, so they do not count.</string>
+    <string name="launch_records_reason_owned">The settings that could help are ones you set yourself, so they were left alone.</string>
+    <string name="launch_records_reason_floor">Resolution is already at its lowest step and the low-end profile is already applied.</string>
 </resources>

@@ -1747,4 +1747,12 @@
     <string name="versions_config_resolution_title">دقة الرسم للنسخة دي</string>
     <string name="versions_config_resolution_summary">سيبها من غير علامة عشان تتبع الإعداد العام (%1$d%%).</string>
     <string name="launch_records_suggestion_lower_resolution">تقليل دقة الرسم للنسخة دي من %1$d%% لـ%2$d%%: آخر %3$d تشغيلات متوسطهم %4$d فريم.</string>
+    <string name="launch_records_decision_release">خلي اللانشر يديرها تاني</string>
+    <string name="launch_records_reason_too_few">لسه مفيش تشغيلات كفاية عشان نحكم على النسخة دي.</string>
+    <string name="launch_records_reason_mixed">آخر تشغيلات كانت بطيئة لأسباب مختلفة، فمفيش حاجة اتغيّرت.</string>
+    <string name="launch_records_reason_no_suspect">في تشغيلة عملت كراش، بس مفيش مود اتسمّى بدليل، فمفيش حاجة اتعطّلت.</string>
+    <string name="launch_records_reason_one_crash">في تشغيلة عملت كراش وسمّت مود، بس مفيش حاجة تانية بتأكد عليه، فمفيش حاجة اتعطّلت.</string>
+    <string name="launch_records_reason_charging">التشغيلات البطيئة كانت وإنت بتشحن أو الموبايل سخن، فمش بتتحسب.</string>
+    <string name="launch_records_reason_owned">الإعدادات اللي كانت هتساعد إنت اللي ظبطتها، فاتسابت زي ما هي.</string>
+    <string name="launch_records_reason_floor">دقة الرسم وصلت لآخر درجة، وإعدادات الجهاز الضعيف متطبقة أصلاً.</string>
 </resources>
