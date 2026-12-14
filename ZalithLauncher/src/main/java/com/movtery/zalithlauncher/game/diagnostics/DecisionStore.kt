@@ -46,6 +46,13 @@ data class Decision(
     val subject: String = "",
     /** 支持这条建议的数字，界面用它把同一句话重新拼出来 */
     val numbers: List<Int> = emptyList(),
+    /**
+     * 改之前的值，撤销时写回去。
+     * 没改过东西（只是被按掉的建议）时是空的。
+     */
+    val fromValue: String = "",
+    /** 改成的值，界面用它说清楚改成了什么 */
+    val toValue: String = "",
     val atMs: Long = 0,
     val state: State = State.DISMISSED
 ) {
@@ -110,6 +117,40 @@ object DecisionStore {
         )
     }
 
+    /**
+     * 记下一个真的改了的决定，连同改之前的值。
+     * 撤销靠的就是 [Decision.fromValue]。
+     */
+    fun applied(context: Context, decision: Decision): Decision {
+        val kept = all(context).filterNot {
+            it.key == decision.key && it.versionName == decision.versionName
+        }
+        val record = decision.copy(
+            state = Decision.State.APPLIED,
+            atMs = System.currentTimeMillis()
+        )
+        write(context, kept + record)
+        return record
+    }
+
+    /**
+     * 撤销一个已经应用的决定。
+     *
+     * 只改记录，不改设置：真正把值写回去是调用方的事，
+     * 因为每种改动写回去的方式不一样（数字、改名、备份）。
+     * @return 撤销之后的记录，拿不到那条记录就返回 null
+     */
+    fun undo(context: Context, key: String, versionName: String): Decision? {
+        val decision = forVersion(context, versionName).firstOrNull {
+            it.key == key && it.state == Decision.State.APPLIED
+        } ?: return null
+        val undone = decision.undone()
+        write(context, all(context).filterNot {
+            it.key == key && it.versionName == versionName
+        } + undone)
+        return undone
+    }
+
     private fun write(context: Context, decisions: List<Decision>) {
         runCatching {
             file(context).writeText(
@@ -120,3 +161,10 @@ object DecisionStore {
         }
     }
 }
+
+/**
+ * 撤销之后的记录：还是同一条决定，但状态变回“不再提”，
+ * 并且留着 [Decision.fromValue]，调用方拿它把设置写回去。
+ */
+fun Decision.undone(at: Long = System.currentTimeMillis()): Decision =
+    copy(state = Decision.State.DISMISSED, atMs = at)
