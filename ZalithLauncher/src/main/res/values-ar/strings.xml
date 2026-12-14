@@ -1761,4 +1761,6 @@
     <string name="decision_notification_title">غيّرت إعداد واحد عشانك</string>
     <string name="decision_notification_text">%1$s كان بطيء، فاللانشر ظبط إعداد واحد. اضغط ارجّع عشان يرجع زي ما كان.</string>
     <string name="decision_notification_undo">ارجّع</string>
+    <string name="settings_launcher_decision_layer_title">خلي اللانشر يظبط إعداد واحد</string>
+    <string name="settings_launcher_decision_layer_summary">بعد 3 تشغيلات بطيئة، أو كراش بيسمّي مود بدليل، اللانشر ممكن يغيّر إعداد واحد للنسخة دي: الرام، دقة الرسم، إعدادات الجهاز الضعيف، أو تعطيل المود ده. كل تغيير بيبان في سجل تشغيل النسخة بالرقم اللي وراه وزرار واحد يرجّعه. لو قفلت ده، بيقف خالص.</string>
 </resources>

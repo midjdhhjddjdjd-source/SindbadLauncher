@@ -233,6 +233,14 @@ fun LauncherSettingsScreen(
 
                     SwitchSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Middle,
+                        unit = MiscSettings.decisionLayerEnabled,
+                        title = stringResource(R.string.settings_launcher_decision_layer_title),
+                        summary = stringResource(R.string.settings_launcher_decision_layer_summary)
+                    )
+
+                    SwitchSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
                         position = if (showDiscordPresence) CardPosition.Middle else CardPosition.Bottom,
                         unit = LauncherSettings.launcherFullScreen,
                         title = stringResource(R.string.settings_launcher_full_screen_title),

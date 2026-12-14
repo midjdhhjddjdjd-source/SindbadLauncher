@@ -3383,4 +3383,6 @@
     <string name="decision_notification_title">Changed one setting for you</string>
     <string name="decision_notification_text">%1$s was running slow, so the launcher adjusted one setting. Tap undo to put it back.</string>
     <string name="decision_notification_undo">Undo</string>
+    <string name="settings_launcher_decision_layer_title">Let the launcher adjust one setting</string>
+    <string name="settings_launcher_decision_layer_summary">After three slow launches, or a crash that names a mod with evidence, the launcher may change one setting for that version: its memory, its resolution, the low-end profile, or disabling that one mod. Every change appears in the version\'s launch records with the number behind it and one tap to undo. Turn this off and it stops entirely.</string>
 </resources>

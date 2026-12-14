@@ -46,10 +46,10 @@ object MiscSettings : SettingsRegistry() {
     /**
      * 决策层能不能自己改设置。
      *
-     * 默认关，这是有意的：采样和启动记录得先在真机上被看过，确认它们记的是真的，
-     * 才轮到它动手。关着的时候，任何情况下都不会有东西自己改设置。
+     * 默认开：证据规则、第一次动手时的通知、每一次改动和每一次沉默都留在记录里，
+     * 再加上这个开关，就是它的全部约束。关掉之后它连记录都不读。
      */
-    val decisionLayerEnabled = boolSetting("decisionLayerEnabled", false)
+    val decisionLayerEnabled = boolSetting("decisionLayerEnabled", true)
 
     /**
      * 是否启用陶瓦联机
