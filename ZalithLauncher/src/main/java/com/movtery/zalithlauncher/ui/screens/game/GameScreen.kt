@@ -781,7 +781,7 @@ fun GameScreen(
                     context = context,
                     resultCode = result.resultCode,
                     data = data,
-                    gameDir = File(version.getGameDir()),
+                    gameDir = version.getGameDir(),
                     width = metrics.widthPixels,
                     height = metrics.heightPixels,
                     dpi = metrics.densityDpi
