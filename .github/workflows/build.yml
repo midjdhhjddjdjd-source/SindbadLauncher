@@ -43,6 +43,19 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
+      - name: Cache Gradle user home
+        uses: actions/cache@v4
+        with:
+          # 六个架构 job 共用同一份 Gradle 用户目录缓存。
+          # 插件和依赖只解析一次，其余 job 和重跑都从缓存里拿，
+          # 门户抽风时也不会六个 job 一起挂。
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-home-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-home-${{ runner.os }}-
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
         with:
@@ -69,7 +82,19 @@ jobs:
       - name: Build with runtimes downloaded on demand (arm64)
         run: |
           chmod +x gradlew
-          ./gradlew ZalithLauncher:assembleDebug -Darch=arm64 -Pruntime_mode=download
+          # 和五架构那边一样重试：插件解析抽风时一次就红，整条流水线白跑
+          for attempt in 1 2 3; do
+            if ./gradlew ZalithLauncher:assembleDebug -Darch=arm64 -Pruntime_mode=download; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Build failed after 3 attempts"
+              exit 1
+            fi
+            echo "Attempt $attempt failed, stopping the daemon and retrying in 60 seconds"
+            ./gradlew --stop || true
+            sleep 60
+          done
 
       - name: Report the size difference
         run: |
@@ -102,6 +127,19 @@ jobs:
         with:
           distribution: "temurin"
           java-version: "21"
+
+      - name: Cache Gradle user home
+        uses: actions/cache@v4
+        with:
+          # 六个架构 job 共用同一份 Gradle 用户目录缓存。
+          # 插件和依赖只解析一次，其余 job 和重跑都从缓存里拿，
+          # 门户抽风时也不会六个 job 一起挂。
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-home-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-home-${{ runner.os }}-
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
@@ -143,13 +181,41 @@ jobs:
           test -f "$ndk/source.properties"
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
 
-      - name: Native fingerprint parity test (host)
+      - name: Unit tests (host)
         if: matrix.arch == 'all' && inputs.runtime_mode == 'bundled'
+        timeout-minutes: 25
         run: |
           cargo build --release --manifest-path rust/fmhash/Cargo.toml
           chmod +x gradlew
+          # 整个单元测试集，不再挑着跑：一个没人跑的测试集比没有更糟，
+          # 因为它看起来像覆盖率。跑挂了也要把结果留下来，供下一次核对
+          set +e
           FMHASH_LIB="$PWD/rust/fmhash/target/release/libfmhash.so" \
-            ./gradlew ZalithLauncher:testDebugUnitTest --tests '*FmHashParityTest*'
+            ./gradlew ZalithLauncher:testDebugUnitTest --continue
+          status=$?
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total = fail = err = skip = 0
+          bad = []
+          for f in glob.glob('ZalithLauncher/build/test-results/**/*.xml', recursive=True):
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception:
+                  continue
+              total += int(root.get('tests', 0) or 0)
+              fail += int(root.get('failures', 0) or 0)
+              err += int(root.get('errors', 0) or 0)
+              skip += int(root.get('skipped', 0) or 0)
+              for tc in root.iter('testcase'):
+                  if tc.find('failure') is not None or tc.find('error') is not None:
+                      bad.append(f"{tc.get('classname')}.{tc.get('name')}")
+          print(f"tests={total} failures={fail} errors={err} skipped={skip}")
+          print("FAILING:")
+          for name in bad[:80]:
+              print(" -", name)
+          PY
+          # 先留下列表再判红：失败的样子和失败本身一样重要
+          exit $status
 
       - name: Build APK for ${{ matrix.arch }}
         run: |
@@ -164,8 +230,11 @@ jobs:
               echo "Build failed after 3 attempts"
               exit 1
             fi
-            echo "Attempt $attempt failed, retrying in 30 seconds"
-            sleep 30
+            # 解析失败重试时换一个干净的 daemon：一个已经记下“这个插件不存在”的
+            # daemon 会秒回同样的失败，等再久也没用
+            echo "Attempt $attempt failed, stopping the daemon and retrying in 60 seconds"
+            ./gradlew --stop || true
+            sleep 60
           done
 
       - name: Upload Release APK for ${{ matrix.arch }}

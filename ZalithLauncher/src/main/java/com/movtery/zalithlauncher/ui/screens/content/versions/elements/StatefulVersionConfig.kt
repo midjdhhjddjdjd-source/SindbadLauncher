@@ -43,6 +43,7 @@ class StatefulVersionConfig(private val config: VersionConfig) {
     var customInfo by mutableStateOf(config.customInfo)
     var serverIp by mutableStateOf(config.serverIp)
     var ramAllocation by mutableIntStateOf(config.ramAllocation)
+    var resolutionRatio by mutableIntStateOf(config.resolutionRatio)
     var touchVibrateKind by mutableStateOf(config.touchVibrateKind)
     var touchVibrateDuration by mutableIntStateOf(config.touchVibrateDuration)
 
@@ -74,6 +75,7 @@ class StatefulVersionConfig(private val config: VersionConfig) {
         target.customInfo = customInfo
         target.serverIp = serverIp
         target.ramAllocation = ramAllocation
+        target.resolutionRatio = resolutionRatio
         target.touchVibrateKind = touchVibrateKind
         target.touchVibrateDuration = touchVibrateDuration
     }

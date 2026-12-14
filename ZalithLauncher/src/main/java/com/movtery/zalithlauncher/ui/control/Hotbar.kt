@@ -137,6 +137,8 @@ private val keyList = listOf(
 fun BoxScope.MinecraftHotbar(
     screenSize: IntSize,
     rule: HotbarRule,
+    /** 这个版本用的渲染比例，快捷栏尺寸要按它算 */
+    percentage: Int,
     widthPercentage: Float,
     heightPercentage: Float,
     sendKeycode: (key: Int) -> Unit,
@@ -154,7 +156,7 @@ fun BoxScope.MinecraftHotbar(
         HotbarRule.Auto -> {
             val optionsChangeKey by MCOptions.refreshKey.collectAsStateWithLifecycle()
             val windowChangeKey by ZLBridgeStates.windowChangeKey.collectAsStateWithLifecycle()
-            val renderSize = rememberGameRenderSize(screenSize)
+            val renderSize = rememberGameRenderSize(screenSize, percentage)
             LaunchedEffect(
                 isGrabbing, optionsChangeKey, screenSize, density,
                 renderSize, windowChangeKey

@@ -108,6 +108,8 @@ import com.movtery.zalithlauncher.game.launch.JvmLaunchInfo
 import com.movtery.zalithlauncher.game.launch.JvmLauncher
 import com.movtery.zalithlauncher.game.launch.LaunchConfig
 import com.movtery.zalithlauncher.game.launch.Launcher
+import com.movtery.zalithlauncher.game.diagnostics.LaunchRecord
+import com.movtery.zalithlauncher.game.diagnostics.SessionSampler
 import com.movtery.zalithlauncher.game.discord.DiscordPresence
 import com.movtery.zalithlauncher.game.recorder.ScreenRecorder
 import com.movtery.zalithlauncher.game.launch.handler.AbstractHandler
@@ -183,7 +185,14 @@ data class LaunchSession(
     val activityTitle: String,
     val launcher: Launcher,
     val handler: AbstractHandler,
-    val inputSender: CharacterSenderStrategy
+    val inputSender: CharacterSenderStrategy,
+    /**
+     * 这一局用的渲染分辨率比例。
+     *
+     * 在会话建立时就定下来（版本自己的比例，没设过就是全局值），
+     * 因为游戏过程中读版本配置不可靠，而分辨率必须从头到尾一致。
+     */
+    val resolutionRatio: Int
 )
 
 /** 初始化状态操作流程 */
@@ -314,7 +323,8 @@ class VMViewModel : ViewModel() {
                     ) { code ->
                         exitListener(code, false)
                     },
-                    inputSender = LWJGLCharSender
+                    inputSender = LWJGLCharSender,
+                    resolutionRatio = config.version.getResolutionRatio()
                 )
             }
             bundle.getBoolean(INTENT_RUN_JAR) -> {
@@ -344,7 +354,8 @@ class VMViewModel : ViewModel() {
                     ) { code ->
                         exitListener(code, false)
                     },
-                    inputSender = AWTCharSender
+                    inputSender = AWTCharSender,
+                    resolutionRatio = RendererSettings.resolutionRatio.getValue()
                 )
             }
             else -> error("Unknown VM launch mode")
@@ -712,8 +723,24 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         }
     }
 
+    /** 本局启动记录的 id，崩溃后下一次启动靠它认出这一局没收尾 */
+    private var launchRecordId: String? = null
+    private var launchRecordClosed = false
+
     private fun onSessionReady(layout: VMOperation.Layout) {
         refreshTaskDescription()
+        //先把这一局记下来（标记为进行中），再开始采样；进程被杀也留得下记录
+        runCatching {
+            launchRecordId = LaunchRecord.begin(
+                context = this,
+                versionName = layout.session.activityTitle,
+                renderer = Renderers.getCurrentRenderer().getUniqueIdentifier(),
+                logPath = layout.session.launcher.getLogFile().absolutePath
+            )
+            SessionSampler.start(this)
+        }.onFailure {
+            Logger.warning("VMActivity", "Could not start the launch record", it)
+        }
         //把正在玩的版本显示到 Discord 上（默认关闭，设置里打开才生效）
         DiscordPresence.start(
             this,
@@ -734,10 +761,26 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_HOVERED, nativeWindowHovered)
     }
 
+    /**
+     * 收尾本局记录：停采样，把采样汇总和退出码写进去
+     */
+    private fun closeLaunchRecord(exitCode: Int?, isSignal: Boolean?) {
+        if (launchRecordClosed) return
+        launchRecordClosed = true
+        val id = launchRecordId ?: return
+        lifecycleScope.launch {
+            val summary = runCatching { SessionSampler.stop() }.getOrNull()
+            withContext(Dispatchers.IO) {
+                LaunchRecord.finish(this@VMActivity, id, exitCode, isSignal, summary)
+            }
+        }
+    }
+
     private fun onLauncherExit(exitCode: Int, isSignal: Boolean) {
         //游戏都退了就别再录了
         ScreenRecorder.stop(this)
         DiscordPresence.stop()
+        closeLaunchRecord(exitCode, isSignal)
         stopAllService()
         if (exitCode != 0) {
             val session = vmViewModel.currentLayout?.session
@@ -852,7 +895,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
             val currentSize = refreshWindowSize(
                 screenSize = screenSize,
-                handler = layout.session.handler
+                handler = layout.session.handler,
+                percentage = layout.session.resolutionRatio
             )
             if (!canStartGame(layout, surfaceTexture, generation)) return@launch
 
@@ -901,7 +945,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
             pendingRefreshSize = null
             refreshWindowSize(
                 screenSize = size,
-                handler = layout.session.handler
+                handler = layout.session.handler,
+                percentage = layout.session.resolutionRatio
             )
         }
     }
@@ -909,9 +954,10 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     private suspend fun refreshWindowSize(
         screenSize: IntSize,
         handler: AbstractHandler,
+        percentage: Int,
     ): IntSize = withContext(Dispatchers.Main) {
         val newSize = when (handler.type) {
-            HandlerType.GAME -> computeGameRenderSize(screenSize)
+            HandlerType.GAME -> computeGameRenderSize(screenSize, percentage)
             HandlerType.JVM -> IntSize(
                 getDisplayFriendlyRes(screenSize.width, 0.8f),
                 getDisplayFriendlyRes(screenSize.height, 0.8f)
@@ -935,6 +981,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     override fun onDestroy() {
         ScreenRecorder.stop(this)
         DiscordPresence.stop()
+        //没有走正常退出流程也要收尾，否则这一局会被下一次启动当成崩溃
+        closeLaunchRecord(null, null)
         cancelPendingSurfaceLaunch()
         availableSurfaceTexture = null
         surfaceGeneration++
@@ -1168,7 +1216,10 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
             //游戏模式下使用自定义分辨率时，游戏画面等比缩放居中显示（黑边）
             val letterboxed = layout?.session?.handler?.type == HandlerType.GAME &&
                     RendererSettings.resolutionRule.state == ResolutionRule.CUSTOM
-            val renderSize = rememberGameRenderSize(screenSize)
+            val renderSize = rememberGameRenderSize(
+                screenSize,
+                layout?.session?.resolutionRatio ?: RendererSettings.resolutionRatio.state
+            )
             val displaySize = if (letterboxed) computeGameDisplayLayout(screenSize, renderSize).displaySize else screenSize
 
             AndroidView(

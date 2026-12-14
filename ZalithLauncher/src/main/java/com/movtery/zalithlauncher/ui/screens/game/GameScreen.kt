@@ -646,7 +646,10 @@ fun GameScreen(
         val screenSize = rememberBoxSize()
 
         if (!viewModel.isEditingLayout) {
-            val displayLayoutState = rememberGameDisplayLayoutState(screenSize)
+            val displayLayoutState = rememberGameDisplayLayoutState(
+                screenSize,
+                version.getResolutionRatio()
+            )
 
             if (ControlSettings.gamepadControl.state) {
                 GamepadOnActionListener(
@@ -719,6 +722,7 @@ fun GameScreen(
             MinecraftHotbar(
                 screenSize = screenSize,
                 rule = GameUiSettings.hotbarRule.state,
+                percentage = version.getResolutionRatio(),
                 widthPercentage = GameUiSettings.hotbarWidth.state.hotbarPercentage(),
                 heightPercentage = GameUiSettings.hotbarHeight.state.hotbarPercentage(),
                 sendKeycode = { keycode ->

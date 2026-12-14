@@ -59,6 +59,15 @@ data class Account(
     var xUid: String? = null,
     var otherBaseUrl: String? = null,
     var otherAccount: String? = null,
+    /**
+     * 外置登录（authlib-injector）账号的密码。
+     *
+     * 只在内存里活：写库前会被抹掉（见 AccountsManager.suspendSaveAccount），
+     * 载入时也会被清空，空值就是“启动前得再问一次密码”的状态。
+     *
+     * 数据库里那一列是历史遗留，永远是空的，没有任何地方从库里读它。
+     * 想删掉它得做 Room 2→3 的表重建迁移，见 docs/known-work.md。
+     */
     var otherPassword: String? = null,
     var accountType: String? = null,
     var skinModelType: SkinModelType = SkinModelType.NONE

@@ -43,6 +43,7 @@ import com.movtery.zalithlauncher.game.support.lwjgl3ify.patchLwjgl3ifyIfNeeded
 import com.movtery.zalithlauncher.game.version.download.BaseMinecraftDownloader
 import com.movtery.zalithlauncher.game.version.download.DownloadMode
 import com.movtery.zalithlauncher.game.version.download.MinecraftDownloader
+import com.movtery.zalithlauncher.game.diagnostics.DecisionLayer
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionFolders
 import com.movtery.zalithlauncher.game.version.mod.check.ModCompatibilityCheck
@@ -57,6 +58,7 @@ import com.movtery.zalithlauncher.ui.activities.runGame
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
+import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.isNetworkAvailable
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
@@ -191,6 +193,19 @@ class GameLaunchFlow(scope: CoroutineScope) {
 
         return buildPhase {
             var launchManifest: GameManifest? = null
+
+            //决策层：在游戏窗口打开之前看一遍这个版本的记录，最多改一个设置。
+            //开关默认关着；它自己的任何失败都不该挡住启动，所以整个包在 runCatching 里
+            addTask(
+                icon = R.drawable.ic_checkroom,
+                title = androidText(R.string.decision_layer_checking),
+                dispatcher = Dispatchers.IO
+            ) {
+                runCatching { DecisionLayer.beforeLaunch(context, version) }
+                    .onFailure {
+                        Logger.warning("GameLaunchFlow", "The decision layer skipped this launch", it)
+                    }
+            }
 
             if (hasNetwork && !skipAccountRefresh && AccountsManager.isLaunchCheckNeeded(account)) {
                 //账号管理页正在刷新该账号时，直接使用现有凭据启动

@@ -60,6 +60,8 @@ import com.movtery.zalithlauncher.game.version.installed.GraphicsApi
 import com.movtery.zalithlauncher.game.version.installed.SettingState
 import com.movtery.zalithlauncher.game.options.GameVideoOptions
 import com.movtery.zalithlauncher.game.version.installed.Version
+import com.movtery.zalithlauncher.game.version.installed.RESOLUTION_RATIO_MAX
+import com.movtery.zalithlauncher.game.version.installed.RESOLUTION_RATIO_MIN
 import com.movtery.zalithlauncher.game.version.installed.VersionConfig
 import com.movtery.zalithlauncher.setting.GameSettings
 import com.movtery.zalithlauncher.setting.LOW_END_RESOLUTION_RATIO
@@ -159,6 +161,7 @@ fun VersionConfigScreen(
                         .fillMaxWidth()
                         .animated(ctx),
                     version = version,
+                    stateful = stateful,
                     showToast = showToast
                 )
             }
@@ -302,6 +305,26 @@ private fun VersionConfigs(
                 onDismissRequest = { showConfigDialog = false }
             )
         }
+
+        //分辨率比例：这个版本可以有自己的，不勾就跟随全局设置
+        val globalResolutionRatio = RendererSettings.resolutionRatio.state
+        ToggleableIntSliderSettingsCard(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Middle,
+            currentValue = stateful.resolutionRatio,
+            valueRange = RESOLUTION_RATIO_MIN.toFloat()..RESOLUTION_RATIO_MAX.toFloat(),
+            defaultValue = globalResolutionRatio,
+            title = stringResource(R.string.versions_config_resolution_title),
+            summary = stringResource(
+                R.string.versions_config_resolution_summary,
+                globalResolutionRatio
+            ),
+            suffix = "%",
+            onValueChange = { value ->
+                stateful.resolutionRatio =
+                    if (value < RESOLUTION_RATIO_MIN) 0 else value
+            }
+        )
 
         val sfpewPluginLayerEnabled = when (stateful.sfpewPluginLayer) {
             SettingState.FOLLOW_GLOBAL -> RendererSettings.sfpewPluginLayer.state
@@ -660,6 +683,7 @@ private fun saveConfigAsync(
 @Composable
 private fun LowEndProfileCard(
     version: Version,
+    stateful: StatefulVersionConfig,
     showToast: (AndroidStringText) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -714,10 +738,6 @@ private fun LowEndProfileCard(
                     scope.launch(Dispatchers.IO) {
                         val result = runCatching {
                             val applied = GameVideoOptions.applyLowEnd(context, version)
-                            //启动器这边的两个画面设置也压到低配值
-                            if (RendererSettings.resolutionRatio.getValue() > LOW_END_RESOLUTION_RATIO) {
-                                RendererSettings.resolutionRatio.save(LOW_END_RESOLUTION_RATIO)
-                            }
                             if (!RendererSettings.sustainedPerformance.getValue()) {
                                 RendererSettings.sustainedPerformance.save(true)
                             }
@@ -727,6 +747,16 @@ private fun LowEndProfileCard(
                             working = false
                             hasBackup = GameVideoOptions.hasBackup(version)
                             result.onSuccess { applied ->
+                                //分辨率只压这一个版本自己的，别的版本不受影响：
+                                //本来就跟着全局走的，现在给它一个自己的低配值
+                                val effective = if (stateful.resolutionRatio > 0) {
+                                    stateful.resolutionRatio
+                                } else {
+                                    RendererSettings.resolutionRatio.getValue()
+                                }
+                                if (effective > LOW_END_RESOLUTION_RATIO) {
+                                    stateful.resolutionRatio = LOW_END_RESOLUTION_RATIO
+                                }
                                 showToast(
                                     androidText(R.string.versions_low_end_applied, applied.changedKeys)
                                 )

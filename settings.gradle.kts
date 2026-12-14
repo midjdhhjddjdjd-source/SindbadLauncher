@@ -9,9 +9,11 @@ pluginManagement {
         }
         mavenCentral()
         gradlePluginPortal()
-        //插件门户偶尔会抽风（构建时整批 job 一起挂在 foojay 插件解析上），
-        //这里放一个镜像兜底，门户正常时根本不会走到它
+        //插件门户偶尔会抽风（构建时整批 job 一起挂在插件解析上），
+        //下面两个不同主机的镜像兜底，门户正常时根本不会走到它们；
+        //要两个都挂才会红，而不是一个门户打个嗝就整批红
         maven("https://maven.aliyun.com/repository/gradle-plugin")
+        maven("https://repo.huaweicloud.com/repository/maven/")
     }
 }
 
