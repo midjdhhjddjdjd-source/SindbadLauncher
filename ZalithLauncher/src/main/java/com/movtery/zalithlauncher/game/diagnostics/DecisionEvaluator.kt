@@ -42,6 +42,7 @@ object DecisionEvaluator {
 
     const val KIND_DISABLE_MOD = "disable_mod"
     const val KIND_RAISE_MEMORY = "raise_memory"
+    const val KIND_LOWER_RESOLUTION = "lower_resolution"
     const val KIND_LOW_END = "low_end"
 
     /** 连续几局都慢才算数 */
@@ -59,6 +60,9 @@ object DecisionEvaluator {
     private const val STARVED_SYSTEM_MB = 400
     /** 本进程峰值到分配量的这个比例，才算撞到自己的上限 */
     private const val PEAK_RATIO = 0.9
+    /** 分辨率一档降多少，以及降到多少就不再降 */
+    private const val RESOLUTION_STEP = 10
+    private const val RESOLUTION_FLOOR = 50
 
     /**
      * 一条建议。只描述，不执行。
@@ -97,6 +101,20 @@ object DecisionEvaluator {
             override val kind: String get() = KIND_RAISE_MEMORY
             override val numbers: List<Int> get() = listOf(currentMb, proposedMb, launches, fpsAvg)
             override val subject: String get() = currentMb.toString()
+        }
+
+        data class LowerResolution(
+            val currentPercent: Int,
+            val proposedPercent: Int,
+            val fpsAvg: Int,
+            val launches: Int,
+            override val recordIds: List<String>
+        ) : Suggestion {
+            override val key: String get() = KIND_LOWER_RESOLUTION
+            override val kind: String get() = KIND_LOWER_RESOLUTION
+            override val numbers: List<Int>
+                get() = listOf(currentPercent, proposedPercent, launches, fpsAvg)
+            override val subject: String get() = currentPercent.toString()
         }
 
         data class LowEnd(
@@ -197,7 +215,23 @@ object DecisionEvaluator {
             }
         }
 
-        //不是内存的问题，那就是画质压得太高：套低配方案
+        //不是内存的问题，那就是画质压得太高：
+        //先只降这个版本自己的分辨率一档，比整套低配轻得多
+        val ratioChosenByHand = version.getVersionConfig().resolutionRatio > 0
+        val currentRatio = version.getResolutionRatio()
+        if (!ratioChosenByHand && currentRatio - RESOLUTION_STEP >= RESOLUTION_FLOOR) {
+            val suggestion = Suggestion.LowerResolution(
+                currentPercent = currentRatio,
+                proposedPercent = currentRatio - RESOLUTION_STEP,
+                fpsAvg = fpsAvg,
+                launches = launches,
+                recordIds = recordIds
+            )
+            if (suggestion.key !in handled) return suggestion
+            return null
+        }
+
+        //分辨率已经到底了：套低配方案
         if (GameVideoOptions.hasBackup(version)) return null
 
         val suggestion = Suggestion.LowEnd(

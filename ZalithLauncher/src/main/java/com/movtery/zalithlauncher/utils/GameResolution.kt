@@ -100,10 +100,19 @@ fun computeGameRenderSize(
 /**
  * 读取当前设置，计算游戏的渲染分辨率
  */
-fun computeGameRenderSize(screenSize: IntSize): IntSize = computeGameRenderSize(
+fun computeGameRenderSize(screenSize: IntSize): IntSize =
+    computeGameRenderSize(screenSize, RendererSettings.resolutionRatio.flow.value)
+
+/**
+ * 用指定的比例计算游戏的渲染分辨率。
+ *
+ * 比例由调用方给：一个版本可以有自己的分辨率比例，没设过的版本传全局值，
+ * 所以这里不能自己去读全局设置。
+ */
+fun computeGameRenderSize(screenSize: IntSize, percentage: Int): IntSize = computeGameRenderSize(
     screenSize = screenSize,
     rule = RendererSettings.resolutionRule.flow.value,
-    percentage = RendererSettings.resolutionRatio.flow.value,
+    percentage = percentage,
     customWidth = RendererSettings.customResolutionWidth.flow.value,
     customHeight = RendererSettings.customResolutionHeight.flow.value,
 )
@@ -112,9 +121,15 @@ fun computeGameRenderSize(screenSize: IntSize): IntSize = computeGameRenderSize(
  * 可观察版本：任意相关设置变化时重新计算游戏的渲染分辨率
  */
 @Composable
-fun rememberGameRenderSize(screenSize: IntSize): IntSize {
+fun rememberGameRenderSize(screenSize: IntSize): IntSize =
+    rememberGameRenderSize(screenSize, RendererSettings.resolutionRatio.state)
+
+/**
+ * 可观察版本：用指定的比例重算渲染分辨率，比例变化时跟着重算
+ */
+@Composable
+fun rememberGameRenderSize(screenSize: IntSize, percentage: Int): IntSize {
     val rule = RendererSettings.resolutionRule.state
-    val percentage = RendererSettings.resolutionRatio.state
     val customWidth = RendererSettings.customResolutionWidth.state
     val customHeight = RendererSettings.customResolutionHeight.state
     return remember(screenSize, rule, percentage, customWidth, customHeight) {
@@ -135,9 +150,15 @@ class GameDisplayLayoutState(initialLayout: GameDisplayLayout) {
  * 在屏幕尺寸不变时保持缓存对象稳定，仅在相关设置变化时重算显示布局
  */
 @Composable
-fun rememberGameDisplayLayoutState(screenSize: IntSize): GameDisplayLayoutState {
+fun rememberGameDisplayLayoutState(screenSize: IntSize): GameDisplayLayoutState =
+    rememberGameDisplayLayoutState(screenSize, RendererSettings.resolutionRatio.state)
+
+/**
+ * 同上，但用调用方给的渲染比例，让显示布局和渲染分辨率始终用同一个比例
+ */
+@Composable
+fun rememberGameDisplayLayoutState(screenSize: IntSize, percentage: Int): GameDisplayLayoutState {
     val rule = RendererSettings.resolutionRule.state
-    val percentage = RendererSettings.resolutionRatio.state
     val customWidth = RendererSettings.customResolutionWidth.state
     val customHeight = RendererSettings.customResolutionHeight.state
     val layout = remember(screenSize, rule, percentage, customWidth, customHeight) {

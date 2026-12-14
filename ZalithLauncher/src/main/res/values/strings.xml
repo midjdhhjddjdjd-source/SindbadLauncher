@@ -3366,4 +3366,7 @@
     <string name="launch_records_crash_badge">Did not finish</string>
     <string name="launch_records_view_tail">View log tail</string>
     <string name="launch_records_tail_title">Last lines of that launch</string>
+    <string name="versions_config_resolution_title">Resolution scale for this version</string>
+    <string name="versions_config_resolution_summary">Leave it unchecked to follow the global scale (%1$d%%).</string>
+    <string name="launch_records_suggestion_lower_resolution">Lower resolution for this version from %1$d%% to %2$d%%: the last %3$d launches averaged %4$d fps.</string>
 </resources>

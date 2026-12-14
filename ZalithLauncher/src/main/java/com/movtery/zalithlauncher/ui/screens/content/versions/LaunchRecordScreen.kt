@@ -398,6 +398,13 @@ private fun suggestionSentence(
         numbers.getOrElse(2) { 0 },
         numbers.getOrElse(3) { 0 }
     )
+    DecisionEvaluator.KIND_LOWER_RESOLUTION -> stringResource(
+        R.string.launch_records_suggestion_lower_resolution,
+        numbers.getOrElse(0) { 0 },
+        numbers.getOrElse(1) { 0 },
+        numbers.getOrElse(2) { 0 },
+        numbers.getOrElse(3) { 0 }
+    )
     DecisionEvaluator.KIND_LOW_END -> stringResource(
         R.string.launch_records_suggestion_low_end,
         numbers.getOrElse(0) { 0 },

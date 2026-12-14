@@ -255,6 +255,25 @@ class Version(
         min(it, getMaxMemoryForSettings(context))
     } ?: GameSettings.ramAllocation.getOrMin()
 
+    /**
+     * 这个版本的分辨率比例。
+     *
+     * 版本自己设过就用它自己的，没设过（0）就跟随启动器的全局设置，
+     * 这样从没动过这个设置的人看到的行为和以前完全一样。
+     */
+    fun getResolutionRatio(): Int = versionConfig.resolutionRatio
+        .takeIf { it in RESOLUTION_RATIO_MIN..RESOLUTION_RATIO_MAX }
+        ?: RendererSettings.resolutionRatio.getValue()
+
+    /**
+     * 给这个版本单独设一个分辨率比例，传 0 就是重新跟随全局设置
+     */
+    fun setResolutionRatio(value: Int) {
+        versionConfig.resolutionRatio = value.takeIf {
+            it in RESOLUTION_RATIO_MIN..RESOLUTION_RATIO_MAX
+        } ?: 0
+    }
+
     fun getTouchVibrateDuration(): Int? = versionConfig.touchVibrateDuration.takeIf { it >= 80 }
 
     fun getTouchVibrateKind(): VibrationHandler.VibrateKind = versionConfig.touchVibrateKind ?: VibrationHandler.VibrateKind.default
@@ -262,6 +281,10 @@ class Version(
 
 /** 通过版本文件夹获取启动器版本标识文件夹 */
 fun getZalithVersionPath(versionFolder: File): File = File(versionFolder, BuildKeys.LAUNCHER_IDENTIFIER)
+
+/** 分辨率比例的合法范围，与启动器的全局设置保持一致 */
+const val RESOLUTION_RATIO_MIN = 25
+const val RESOLUTION_RATIO_MAX = 300
 
 /** 通过版本文件夹获取版本图标文件 */
 fun getVersionIconFile(versionFolder: File): File = File(getZalithVersionPath(versionFolder), "VersionIcon.png")

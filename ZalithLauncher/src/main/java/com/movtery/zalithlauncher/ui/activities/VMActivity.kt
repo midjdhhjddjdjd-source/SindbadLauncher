@@ -185,7 +185,14 @@ data class LaunchSession(
     val activityTitle: String,
     val launcher: Launcher,
     val handler: AbstractHandler,
-    val inputSender: CharacterSenderStrategy
+    val inputSender: CharacterSenderStrategy,
+    /**
+     * 这一局用的渲染分辨率比例。
+     *
+     * 在会话建立时就定下来（版本自己的比例，没设过就是全局值），
+     * 因为游戏过程中读版本配置不可靠，而分辨率必须从头到尾一致。
+     */
+    val resolutionRatio: Int
 )
 
 /** 初始化状态操作流程 */
@@ -316,7 +323,8 @@ class VMViewModel : ViewModel() {
                     ) { code ->
                         exitListener(code, false)
                     },
-                    inputSender = LWJGLCharSender
+                    inputSender = LWJGLCharSender,
+                    resolutionRatio = config.version.getResolutionRatio()
                 )
             }
             bundle.getBoolean(INTENT_RUN_JAR) -> {
@@ -346,7 +354,8 @@ class VMViewModel : ViewModel() {
                     ) { code ->
                         exitListener(code, false)
                     },
-                    inputSender = AWTCharSender
+                    inputSender = AWTCharSender,
+                    resolutionRatio = RendererSettings.resolutionRatio.getValue()
                 )
             }
             else -> error("Unknown VM launch mode")
@@ -886,7 +895,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
             val currentSize = refreshWindowSize(
                 screenSize = screenSize,
-                handler = layout.session.handler
+                handler = layout.session.handler,
+                percentage = layout.session.resolutionRatio
             )
             if (!canStartGame(layout, surfaceTexture, generation)) return@launch
 
@@ -935,7 +945,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
             pendingRefreshSize = null
             refreshWindowSize(
                 screenSize = size,
-                handler = layout.session.handler
+                handler = layout.session.handler,
+                percentage = layout.session.resolutionRatio
             )
         }
     }
@@ -943,9 +954,10 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     private suspend fun refreshWindowSize(
         screenSize: IntSize,
         handler: AbstractHandler,
+        percentage: Int,
     ): IntSize = withContext(Dispatchers.Main) {
         val newSize = when (handler.type) {
-            HandlerType.GAME -> computeGameRenderSize(screenSize)
+            HandlerType.GAME -> computeGameRenderSize(screenSize, percentage)
             HandlerType.JVM -> IntSize(
                 getDisplayFriendlyRes(screenSize.width, 0.8f),
                 getDisplayFriendlyRes(screenSize.height, 0.8f)
@@ -1204,7 +1216,10 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
             //游戏模式下使用自定义分辨率时，游戏画面等比缩放居中显示（黑边）
             val letterboxed = layout?.session?.handler?.type == HandlerType.GAME &&
                     RendererSettings.resolutionRule.state == ResolutionRule.CUSTOM
-            val renderSize = rememberGameRenderSize(screenSize)
+            val renderSize = rememberGameRenderSize(
+                screenSize,
+                layout?.session?.resolutionRatio ?: RendererSettings.resolutionRatio.state
+            )
             val displaySize = if (letterboxed) computeGameDisplayLayout(screenSize, renderSize).displaySize else screenSize
 
             AndroidView(

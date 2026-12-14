@@ -109,6 +109,12 @@ class VersionConfig(
         get() = getStringNotNull(field)
     @SerializedName("ramAllocation")
     var ramAllocation: Int = -1
+    /**
+     * 这个版本自己的分辨率比例。
+     * 0 表示没设过，跟随启动器的全局设置；否则用它自己的，范围与全局一致。
+     */
+    @SerializedName("resolutionRatio")
+    var resolutionRatio: Int = 0
     @SerializedName("touchVibrateDuration")
     var touchVibrateDuration: Int = 100
     @SerializedName("touchVibrateKind")
@@ -133,6 +139,7 @@ class VersionConfig(
         versionSummary: String = "",
         serverIp: String = "",
         ramAllocation: Int = -1,
+        resolutionRatio: Int = 0,
         touchVibrateDuration: Int = 100,
         touchVibrateKind: VibrationHandler.VibrateKind? = null,
     ) : this(filePath) {
@@ -153,6 +160,7 @@ class VersionConfig(
         this.versionSummary = versionSummary
         this.serverIp = serverIp
         this.ramAllocation = ramAllocation
+        this.resolutionRatio = resolutionRatio
         this.touchVibrateDuration = touchVibrateDuration
         this.touchVibrateKind = touchVibrateKind
     }
@@ -176,6 +184,7 @@ class VersionConfig(
         getStringNotNull(versionSummary),
         getStringNotNull(serverIp),
         ramAllocation,
+        resolutionRatio,
         touchVibrateDuration,
         touchVibrateKind,
     )
@@ -201,6 +210,7 @@ class VersionConfig(
                 getStringNotNull(versionSummary) != getStringNotNull(other.versionSummary) ||
                 getStringNotNull(serverIp) != getStringNotNull(other.serverIp) ||
                 ramAllocation != other.ramAllocation ||
+                resolutionRatio != other.resolutionRatio ||
                 touchVibrateDuration != other.touchVibrateDuration ||
                 touchVibrateKind != other.touchVibrateKind
     }
@@ -270,6 +280,7 @@ class VersionConfig(
             writeString(getStringNotNull(versionSummary))
             writeString(getStringNotNull(serverIp))
             writeInt(ramAllocation)
+            writeInt(resolutionRatio)
             writeInt(touchVibrateDuration)
             writeInt(touchVibrateKind?.ordinal ?: -1)
         }
@@ -295,6 +306,7 @@ class VersionConfig(
             val versionSummary = parcel.readString().orEmpty()
             val serverIp = parcel.readString().orEmpty()
             val ramAllocation = parcel.readInt()
+            val resolutionRatio = parcel.readInt()
             val touchVibrateDuration = parcel.readInt()
             val touchVibrateKind = VibrationHandler.VibrateKind.entries.getOrNull(parcel.readInt())
 
@@ -317,6 +329,7 @@ class VersionConfig(
                 versionSummary,
                 serverIp,
                 ramAllocation,
+                resolutionRatio,
                 touchVibrateDuration,
                 touchVibrateKind,
             )

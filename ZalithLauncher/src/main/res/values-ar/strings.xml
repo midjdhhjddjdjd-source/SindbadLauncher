@@ -1744,4 +1744,7 @@
     <string name="launch_records_crash_badge">ماخلصتش</string>
     <string name="launch_records_view_tail">شوف آخر اللوج</string>
     <string name="launch_records_tail_title">آخر سطور التشغيلة دي</string>
+    <string name="versions_config_resolution_title">دقة الرسم للنسخة دي</string>
+    <string name="versions_config_resolution_summary">سيبها من غير علامة عشان تتبع الإعداد العام (%1$d%%).</string>
+    <string name="launch_records_suggestion_lower_resolution">تقليل دقة الرسم للنسخة دي من %1$d%% لـ%2$d%%: آخر %3$d تشغيلات متوسطهم %4$d فريم.</string>
 </resources>
