@@ -65,6 +65,7 @@ PLUGIN="$TOOLS/lib/kotlin-serialization-compiler-plugin-${KOTLIN_VERSION}.jar"
 RULES=(
   "$SRC/main/java/com/movtery/zalithlauncher/game/coop/CoopInvite.kt"
   "$SRC/main/java/com/movtery/zalithlauncher/game/coop/CoopSession.kt"
+  "$SRC/main/java/com/movtery/zalithlauncher/game/coop/CoopCompatibility.kt"
   "$SRC/main/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackManifest.kt"
   "$SRC/main/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackRules.kt"
   "$SRC/main/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackReader.kt"
@@ -78,6 +79,7 @@ RULES=(
 
 TESTS=(
   "$SRC/test/java/com/movtery/zalithlauncher/game/coop/CoopInviteTest.kt"
+  "$SRC/test/java/com/movtery/zalithlauncher/game/coop/CoopCompatibilityTest.kt"
   "$SRC/test/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackRulesTest.kt"
   "$SRC/test/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackReaderTest.kt"
   "$SRC/test/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackInstallerTest.kt"
@@ -101,6 +103,7 @@ echo "running the tests"
 java -cp "$TOOLS/out:$TOOLS/testout:$TOOLS/kotlinc/lib/kotlin-stdlib.jar:$LIBS" \
   org.junit.runner.JUnitCore \
   com.movtery.zalithlauncher.game.coop.CoopInviteTest \
+  com.movtery.zalithlauncher.game.coop.CoopCompatibilityTest \
   com.movtery.zalithlauncher.game.coop.CoopSessionTest \
   com.movtery.zalithlauncher.transfer.mrpack.MrPackRulesTest \
   com.movtery.zalithlauncher.transfer.mrpack.MrPackReaderTest \

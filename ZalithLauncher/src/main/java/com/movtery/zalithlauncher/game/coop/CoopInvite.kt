@@ -35,8 +35,19 @@ data class CoopInvite(
     val room: String,
     val port: Int = DEFAULT_PORT,
     val hostName: String = "",
-    val version: Int = FORMAT_VERSION
+    val version: Int = FORMAT_VERSION,
+    /**
+     * 房主的 Minecraft 版本，例如 `1.20.1`。空 = 邀请里没带（旧邀请，或房主没填），按"不知道"处理，不当成不一样。
+     * 只带这三项：版本号、加载器、加载器版本。不带路径、实例名、模组文件名。
+     */
+    val minecraft: String = "",
+    /** 加载器：`fabric`、`forge`、`neoforge`、`quilt` 等；`vanilla` = 没有加载器；空 = 不知道 */
+    val loader: String = "",
+    val loaderVersion: String = ""
 ) {
+    /** 邀请里带没带版本信息 */
+    val hasMetadata: Boolean get() = minecraft.isNotEmpty() || loader.isNotEmpty()
+
     /** 房间号是不是一个能放进 URL 的字符串 */
     val isValid: Boolean
         get() = version == FORMAT_VERSION &&
@@ -51,7 +62,12 @@ data class CoopInvite(
     fun toUri(): String {
         val encodedRoom = URLEncoder.encode(room, Charsets.UTF_8.name())
         val encodedName = URLEncoder.encode(hostName, Charsets.UTF_8.name())
-        return "$SCHEME?v=$version&room=$encodedRoom&port=$port&name=$encodedName"
+        val extra = buildString {
+            if (minecraft.isNotEmpty()) append("&mc=").append(URLEncoder.encode(minecraft, Charsets.UTF_8.name()))
+            if (loader.isNotEmpty()) append("&loader=").append(URLEncoder.encode(loader, Charsets.UTF_8.name()))
+            if (loaderVersion.isNotEmpty()) append("&lv=").append(URLEncoder.encode(loaderVersion, Charsets.UTF_8.name()))
+        }
+        return "$SCHEME?v=$version&room=$encodedRoom&port=$port&name=$encodedName$extra"
     }
 
     /**
@@ -97,8 +113,24 @@ data class CoopInvite(
             val port = params["port"]?.toIntOrNull() ?: DEFAULT_PORT
             val name = params["name"]?.let { decode(it) }.orEmpty().take(MAX_NAME_LENGTH)
 
-            val invite = CoopInvite(room = room, port = port, hostName = name, version = version)
+            val invite = CoopInvite(
+                room = room, port = port, hostName = name, version = version,
+                minecraft = cleanTag(params["mc"]),
+                loader = cleanTag(params["loader"]).lowercase(),
+                loaderVersion = cleanTag(params["lv"])
+            )
             return invite.takeIf { it.isValid }
+        }
+
+        private const val MAX_TAG_LENGTH = 32
+        private val TAG_CHARS = Regex("[A-Za-z0-9._+\\-]+")
+
+        /**
+         * 版本信息只收"像版本号"的短字符串；别的一律当作没带（不报错，邀请本身照样能用）。
+         */
+        fun cleanTag(raw: String?): String {
+            val value = raw?.let { decode(it) }?.trim().orEmpty()
+            return if (value.isNotEmpty() && value.length <= MAX_TAG_LENGTH && TAG_CHARS.matches(value)) value else ""
         }
 
         private fun decode(value: String): String? =

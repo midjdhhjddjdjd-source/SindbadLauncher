@@ -3442,4 +3442,14 @@
     <string name="import_preview_incomplete">%1$d items look incomplete (a world without level.dat or a version without its own json) and may not open.</string>
     <string name="import_preview_note">Nothing existing is replaced. The folder you picked is only read. Try a throwaway world first.</string>
     <string name="import_preview_start">Import</string>
+    <string name="coop_compat_shared">This invite shares only: Minecraft %1$s and %2$s. Nothing else about your instance.</string>
+    <string name="coop_compat_no_loader">no mod loader</string>
+    <string name="coop_compat_unknown">This invite does not say which version the host plays, so nothing was checked. You can still join. If it fails, ask the host for their Minecraft version and mod loader.</string>
+    <string name="coop_compat_ok">Same Minecraft version and mod loader as the host.</string>
+    <string name="coop_compat_ok_partial">What the invite says matches this version. Some details were not in the invite, so they were not checked.</string>
+    <string name="coop_compat_mc">The host plays Minecraft %1$s, but this version is %2$s. Pick or create a version with %1$s before joining.</string>
+    <string name="coop_compat_loader">The host uses %1$s, but this version uses %2$s. Joining will probably fail until the mods match.</string>
+    <string name="coop_compat_loader_version">The host\'s loader version is %1$s and yours is %2$s. This often works, but not always.</string>
+    <string name="coop_compat_extra_loader">The host plays without a mod loader and this version uses %1$s. This usually works unless your mods change how the game connects.</string>
+    <string name="coop_compat_only_a_hint">This is only a hint. Nothing was changed or installed, and you can still join.</string>
 </resources>

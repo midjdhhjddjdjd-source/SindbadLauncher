@@ -1820,4 +1820,14 @@
     <string name="import_preview_incomplete">%1$d عنصر شكله ناقص (عالم من غير level.dat أو نسخة من غير ملف json بتاعها) وممكن ما يفتحش.</string>
     <string name="import_preview_note">مفيش حاجة موجودة هتتبدّل. المجلد اللي اخترته بيتقرا بس. جرّب عالم تجريبي الأول.</string>
     <string name="import_preview_start">استيراد</string>
+    <string name="coop_compat_shared">الدعوة دي بتشارك بس: ماينكرافت %1$s و%2$s. مفيش أي حاجة تانية عن نسختك.</string>
+    <string name="coop_compat_no_loader">من غير محمّل مودات</string>
+    <string name="coop_compat_unknown">الدعوة دي مش بتقول صاحب الغرفة بيلعب بأي إصدار، فمفيش حاجة اتفحصت. تقدر تدخل برضه. لو فشل، اسأل صاحب الغرفة عن إصدار ماينكرافت ومحمّل المودات.</string>
+    <string name="coop_compat_ok">نفس إصدار ماينكرافت ومحمّل المودات بتوع صاحب الغرفة.</string>
+    <string name="coop_compat_ok_partial">اللي مكتوب في الدعوة بيطابق النسخة دي. فيه تفاصيل مش موجودة في الدعوة فما اتفحصتش.</string>
+    <string name="coop_compat_mc">صاحب الغرفة بيلعب ماينكرافت %1$s لكن النسخة دي %2$s. اختار أو اعمل نسخة بإصدار %1$s قبل ما تدخل.</string>
+    <string name="coop_compat_loader">صاحب الغرفة بيستخدم %1$s لكن النسخة دي بتستخدم %2$s. الدخول غالبًا هيفشل لحد ما المودات تتطابق.</string>
+    <string name="coop_compat_loader_version">إصدار المحمّل عند صاحب الغرفة %1$s وعندك %2$s. ده غالبًا بيشتغل بس مش دايمًا.</string>
+    <string name="coop_compat_extra_loader">صاحب الغرفة بيلعب من غير محمّل مودات والنسخة دي بتستخدم %1$s. ده عادةً بيشتغل إلا لو المودات بتغيّر طريقة الاتصال.</string>
+    <string name="coop_compat_only_a_hint">ده مجرد تلميح. مفيش حاجة اتغيّرت أو اتثبّتت، وتقدر تدخل برضه.</string>
 </resources>

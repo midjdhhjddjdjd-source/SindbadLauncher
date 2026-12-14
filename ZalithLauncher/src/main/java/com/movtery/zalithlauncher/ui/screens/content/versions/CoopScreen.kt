@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.coop.CoopInvite
+import com.movtery.zalithlauncher.game.coop.CoopCompatibility
 import com.movtery.zalithlauncher.game.coop.CoopSession
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.terracotta.Terracotta
@@ -84,6 +85,17 @@ fun CoopScreen(
     var portText by remember { mutableStateOf(CoopInvite.DEFAULT_PORT.toString()) }
     var message by remember { mutableStateOf<String?>(null) }
 
+    // 这个版本的信息：房主开房时放进邀请（只有版本号和加载器），客人加入前拿来和邀请比对
+    val local = remember(version) {
+        val info = version.getVersionInfo()
+        val primary = info?.primaryLoader
+        CoopCompatibility.Local(
+            minecraft = info?.minecraftVersion.orEmpty(),
+            loader = if (info == null) "" else (primary?.loader?.name?.lowercase() ?: CoopCompatibility.VANILLA),
+            loaderVersion = primary?.version.orEmpty()
+        )
+    }
+
     // 房主点了"开一间"之后，房间号要等 Terracotta 报回来才算数：
     // 在那之前没有邀请可显示，所以只记一个"正在等"，不编一个假的房间号。
     var hostingPending by remember { mutableStateOf(false) }
@@ -95,7 +107,10 @@ fun CoopScreen(
             // 不是游戏端口。游戏端口来自"对局域网开放"时游戏报出来的数字。
             val invite = CoopInvite(
                 room = code,
-                port = portText.toIntOrNull() ?: CoopInvite.DEFAULT_PORT
+                port = portText.toIntOrNull() ?: CoopInvite.DEFAULT_PORT,
+                minecraft = CoopInvite.cleanTag(local.minecraft),
+                loader = CoopInvite.cleanTag(local.loader),
+                loaderVersion = CoopInvite.cleanTag(local.loaderVersion)
             )
             if (invite.isValid) {
                 session = CoopSession.host(invite)
@@ -165,6 +180,12 @@ fun CoopScreen(
                             singleLine = true
                         )
 
+                        // 只是提示：不拦着，不改设置，不装任何东西。信息不全就说"不知道"。
+                        val parsedInvite = CoopInvite.parse(joinText)
+                        if (parsedInvite != null) {
+                            CompatibilityHint(CoopCompatibility.check(parsedInvite, local))
+                        }
+
                         OutlinedButton(
                             modifier = Modifier.padding(horizontal = 8.dp),
                             onClick = {
@@ -212,6 +233,17 @@ fun CoopScreen(
                                 text = hosting.invite.toUri(),
                                 style = MaterialTheme.typography.bodySmall
                             )
+                            if (hosting.invite.hasMetadata) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.coop_compat_shared,
+                                        hosting.invite.minecraft.ifEmpty { "?" },
+                                        loaderLabel(hosting.invite.loader)
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             OutlinedButton(
                                 onClick = {
                                     val send = Intent(Intent.ACTION_SEND).apply {
@@ -275,6 +307,61 @@ fun CoopScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun loaderLabel(id: String): String = when {
+    id.isEmpty() -> "?"
+    id == CoopCompatibility.VANILLA -> stringResource(R.string.coop_compat_no_loader)
+    else -> id.replaceFirstChar { it.uppercase() }
+}
+
+/**
+ * 加入前的版本提示。只说明差别和可以怎么办，不会替用户做任何事。
+ */
+@Composable
+private fun CompatibilityHint(report: CoopCompatibility.Report) {
+    val color = when (report.level) {
+        CoopCompatibility.Level.MISMATCH -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        when (report.level) {
+            CoopCompatibility.Level.UNKNOWN ->
+                Text(stringResource(R.string.coop_compat_unknown), style = MaterialTheme.typography.labelSmall, color = color)
+            CoopCompatibility.Level.OK ->
+                Text(
+                    stringResource(
+                        if (report.notCompared.isEmpty()) R.string.coop_compat_ok else R.string.coop_compat_ok_partial
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = color
+                )
+            else -> report.issues.forEach { issue ->
+                val text = when (issue) {
+                    is CoopCompatibility.Issue.Minecraft ->
+                        stringResource(R.string.coop_compat_mc, issue.host, issue.mine)
+                    is CoopCompatibility.Issue.Loader ->
+                        stringResource(R.string.coop_compat_loader, loaderLabel(issue.host), loaderLabel(issue.mine))
+                    is CoopCompatibility.Issue.LoaderVersion ->
+                        stringResource(R.string.coop_compat_loader_version, issue.host, issue.mine)
+                    is CoopCompatibility.Issue.ExtraLoader ->
+                        stringResource(R.string.coop_compat_extra_loader, loaderLabel(issue.mine))
+                }
+                Text(text, style = MaterialTheme.typography.labelSmall, color = color)
+            }
+        }
+        if (report.level == CoopCompatibility.Level.MISMATCH || report.level == CoopCompatibility.Level.NOTE) {
+            Text(
+                stringResource(R.string.coop_compat_only_a_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

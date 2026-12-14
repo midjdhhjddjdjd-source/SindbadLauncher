@@ -35,12 +35,14 @@ Until there is a device path to verify it, the column stays. It holds nothing.
 MCBBS → `ModPackInstaller`). This is the path the app runs when a user opens a `.mrpack`, and it is
 the only one that has ever been built or tested on a device.
 
-**Which is tested but not wired:** `MrPackReader` + `MrPackInstaller` + `TransferCoordinator` +
-`TransferScreen`, added during the 5.0 transfer work. It has a format-version check, a loader check,
-path safety on both the manifest and the extracted overrides, sha1 and sha512 verification of every
-downloaded file, staging in a sibling directory with a rename only on success, and a refusal to touch
-an existing instance - all covered by `scripts/verify-rules.sh` (68 tests, green). It also has the
-Android-side screen around it, which is unproven.
+**Which is also in the app (corrected for 6.0; this paragraph used to say "not wired"):** `MrPackReader` +
+`MrPackInstaller` + `TransferCoordinator` + `TransferScreen`, added during the 5.0 transfer work. The
+screen is reachable from the version settings page (`VersionSettingsScreen`, next to `CoopScreen`), so both
+import paths are live in 5.0.0. The new path has a format-version check, a loader check, path safety on
+both the manifest and the extracted overrides, sha1 and sha512 verification of every downloaded file,
+staging in a sibling directory with a rename only on success, and a refusal to touch an existing instance;
+all of that is covered by `scripts/verify-rules.sh` (host tests, no Android). The Android screen around it
+has been compiled in CI but has never run on a phone.
 
 **Why it was not collapsed on sight:** the two do not protect the same things, and deleting the path
 whose rules are tested in favour of one that cannot be compiled here is tidying that can cost someone
