@@ -43,10 +43,19 @@ data class CoopInvite(
     val minecraft: String = "",
     /** 加载器：`fabric`、`forge`、`neoforge`、`quilt` 等；`vanilla` = 没有加载器；空 = 不知道 */
     val loader: String = "",
-    val loaderVersion: String = ""
+    val loaderVersion: String = "",
+    /**
+     * 模组指纹：启用模组的数量与集合哈希。默认空 = 没带（默认关闭，房主要自己勾选）。
+     * 只用于判断"两边是不是同一套"，不含名字、文件名、路径。
+     */
+    val mods: String = "",
+    val modHash: String = ""
 ) {
     /** 邀请里带没带版本信息 */
     val hasMetadata: Boolean get() = minecraft.isNotEmpty() || loader.isNotEmpty()
+
+    /** 邀请里带没带模组指纹 */
+    val hasModFingerprint: Boolean get() = CoopMods.parse(mods, modHash) is CoopMods.Fingerprint.Known
 
     /** 房间号是不是一个能放进 URL 的字符串 */
     val isValid: Boolean
@@ -66,6 +75,11 @@ data class CoopInvite(
             if (minecraft.isNotEmpty()) append("&mc=").append(URLEncoder.encode(minecraft, Charsets.UTF_8.name()))
             if (loader.isNotEmpty()) append("&loader=").append(URLEncoder.encode(loader, Charsets.UTF_8.name()))
             if (loaderVersion.isNotEmpty()) append("&lv=").append(URLEncoder.encode(loaderVersion, Charsets.UTF_8.name()))
+            // 模组指纹只在两个值都像样时写进去；否则当作没带
+            if (hasModFingerprint) {
+                append("&").append(CoopMods.PARAM_COUNT).append("=").append(mods)
+                append("&").append(CoopMods.PARAM_HASH).append("=").append(modHash)
+            }
         }
         return "$SCHEME?v=$version&room=$encodedRoom&port=$port&name=$encodedName$extra"
     }
@@ -117,7 +131,9 @@ data class CoopInvite(
                 room = room, port = port, hostName = name, version = version,
                 minecraft = cleanTag(params["mc"]),
                 loader = cleanTag(params["loader"]).lowercase(),
-                loaderVersion = cleanTag(params["lv"])
+                loaderVersion = cleanTag(params["lv"]),
+                mods = modCountParam(params[CoopMods.PARAM_COUNT], params[CoopMods.PARAM_HASH]),
+                modHash = modHashParam(params[CoopMods.PARAM_COUNT], params[CoopMods.PARAM_HASH])
             )
             return invite.takeIf { it.isValid }
         }
@@ -132,6 +148,12 @@ data class CoopInvite(
             val value = raw?.let { decode(it) }?.trim().orEmpty()
             return if (value.isNotEmpty() && value.length <= MAX_TAG_LENGTH && TAG_CHARS.matches(value)) value else ""
         }
+
+        private fun modCountParam(countRaw: String?, hashRaw: String?): String =
+            CoopMods.countParam(CoopMods.parse(countRaw, hashRaw))
+
+        private fun modHashParam(countRaw: String?, hashRaw: String?): String =
+            CoopMods.hashParam(CoopMods.parse(countRaw, hashRaw))
 
         private fun decode(value: String): String? =
             runCatching { URLDecoder.decode(value, Charsets.UTF_8.name()) }.getOrNull()

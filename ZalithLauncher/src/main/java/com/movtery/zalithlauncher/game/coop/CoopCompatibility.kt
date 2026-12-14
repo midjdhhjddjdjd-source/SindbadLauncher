@@ -65,13 +65,19 @@ object CoopCompatibility {
     data class Report(
         val level: Level,
         val issues: List<Issue>,
-        /** 因为缺信息而没比的项：`minecraft`、`loader` */
-        val notCompared: List<String>
+        /** 因为缺信息而没比的项：`minecraft`、`loader`、`mods` */
+        val notCompared: List<String>,
+        /** 模组集合的比较结果；只回答一致、不一致、不知道 */
+        val mods: CoopMods.Comparison = CoopMods.Comparison.UNKNOWN
     )
 
     private fun norm(value: String) = value.trim().lowercase()
 
-    fun check(invite: CoopInvite, local: Local?): Report {
+    fun check(
+        invite: CoopInvite,
+        local: Local?,
+        guestMods: CoopMods.Fingerprint = CoopMods.Fingerprint.Unknown
+    ): Report {
         val issues = ArrayList<Issue>()
         val notCompared = ArrayList<String>()
 
@@ -99,14 +105,19 @@ object CoopCompatibility {
             }
         }
 
+        // 模组只比集合：房主没带、或自己读不出来，就是不知道，绝不当成"不一样"
+        val hostMods = CoopMods.parse(invite.mods, invite.modHash)
+        val modsComparison = CoopMods.compare(hostMods, guestMods)
+        if (modsComparison == CoopMods.Comparison.UNKNOWN) notCompared += "mods"
+
         val hard = issues.any { it is Issue.Minecraft || it is Issue.Loader }
         val level = when {
             hard -> Level.MISMATCH
             issues.isNotEmpty() -> Level.NOTE
-            notCompared.size == 2 -> Level.UNKNOWN
+            notCompared.contains("minecraft") && notCompared.contains("loader") -> Level.UNKNOWN
             else -> Level.OK
         }
-        return Report(level, issues, notCompared)
+        return Report(level, issues, notCompared, modsComparison)
     }
 
     const val VANILLA = "vanilla"

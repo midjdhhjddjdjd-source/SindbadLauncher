@@ -3454,6 +3454,11 @@
     <string name="coop_compat_only_a_hint">This is only a hint. Nothing was changed or installed, and you can still join.</string>
     <string name="ram_notice_clamped">Saved: %1$d MB. In use: %2$d MB, because that is the most this phone allows. Your saved value is unchanged.</string>
     <string name="ram_notice_suggestion">Suggested for this phone: up to %1$d MB. In use: %2$d MB. Android may close the game when memory runs short. Nothing was changed.</string>
-    <string name="coop_compat_mods_not_checked">Mods are not checked. Matching mods are your job for now: the invite does not list them.</string>
     <string name="upgrade_open_release">Open release page</string>
+    <string name="coop_mods_include">Include a mod fingerprint in the invite</string>
+    <string name="coop_mods_preview">Will send: %1$d mods, fingerprint %2$s. No names, no file names, no paths.</string>
+    <string name="coop_mods_unreadable">Mod metadata could not be read, so the invite carries no mod fingerprint.</string>
+    <string name="coop_mods_same">Your mod set matches the host's.</string>
+    <string name="coop_mods_different">Your mod set differs from the host's. This cannot tell you which mods differ.</string>
+    <string name="coop_mods_unknown">Mods were not compared: the invite carries no mod fingerprint.</string>
 </resources>

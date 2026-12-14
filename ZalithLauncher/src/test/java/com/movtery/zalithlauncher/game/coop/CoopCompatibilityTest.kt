@@ -39,7 +39,7 @@ class CoopCompatibilityTest {
         val report = CoopCompatibility.check(old, Local("1.20.1", "fabric", "0.15.0"))
         assertEquals(Level.UNKNOWN, report.level)
         assertTrue(report.issues.isEmpty())
-        assertEquals(listOf("minecraft", "loader"), report.notCompared)
+        assertEquals(listOf("minecraft", "loader", "mods"), report.notCompared)
     }
 
     @Test
@@ -99,7 +99,7 @@ class CoopCompatibilityTest {
     fun whenOnlyMinecraftIsKnownItIsComparedAndTheLoaderIsReportedAsNotCompared() {
         val r = CoopCompatibility.check(invite("1.20.1", ""), Local("1.20.1", "fabric"))
         assertEquals(Level.OK, r.level)
-        assertEquals(listOf("loader"), r.notCompared)
+        assertEquals(listOf("loader", "mods"), r.notCompared)
         val bad = CoopCompatibility.check(invite("1.20.1", ""), Local("1.19.4", "fabric"))
         assertEquals(Level.MISMATCH, bad.level)
     }

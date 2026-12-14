@@ -22,19 +22,23 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -43,8 +47,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.coop.CoopInvite
 import com.movtery.zalithlauncher.game.coop.CoopCompatibility
+import com.movtery.zalithlauncher.game.coop.CoopMods
 import com.movtery.zalithlauncher.game.coop.CoopSession
 import com.movtery.zalithlauncher.game.version.installed.Version
+import com.movtery.zalithlauncher.game.version.installed.VersionFolders
+import com.movtery.zalithlauncher.game.version.mod.AllModReader
+import com.movtery.zalithlauncher.game.version.mod.isEnabled
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.movtery.zalithlauncher.terracotta.Terracotta
 import com.movtery.zalithlauncher.terracotta.TerracottaState
 import com.movtery.zalithlauncher.ui.base.BaseScreen
@@ -96,6 +106,25 @@ fun CoopScreen(
         )
     }
 
+    // 模组指纹：默认不带。只在用户勾选后才写进邀请，界面上会先写出"将要发出去的内容"。
+    // 读取失败、读不全、有任何一项缺 id 或版本，就当作不知道，邀请里也就不带。
+    var includeMods by remember(version) { mutableStateOf(false) }
+    var modsRead by remember(version) { mutableStateOf(false) }
+    var modFingerprint by remember(version) { mutableStateOf<CoopMods.Fingerprint>(CoopMods.Fingerprint.Unknown) }
+    LaunchedEffect(version) {
+        val fingerprint = withContext(Dispatchers.IO) {
+            runCatching {
+                val modsDir = VersionFolders.MOD.getDir(version.getGameDir())
+                val mods = AllModReader(modsDir).readAllLocals(readIcons = false)
+                    .filter { it.file.isEnabled() && !it.notMod }
+                    .map { CoopMods.Entry(it.id, it.version.orEmpty()) }
+                CoopMods.fingerprint(mods)
+            }.getOrNull() ?: CoopMods.Fingerprint.Unknown
+        }
+        modFingerprint = fingerprint
+        modsRead = true
+    }
+
     // 房主点了"开一间"之后，房间号要等 Terracotta 报回来才算数：
     // 在那之前没有邀请可显示，所以只记一个"正在等"，不编一个假的房间号。
     var hostingPending by remember { mutableStateOf(false) }
@@ -110,7 +139,9 @@ fun CoopScreen(
                 port = portText.toIntOrNull() ?: CoopInvite.DEFAULT_PORT,
                 minecraft = CoopInvite.cleanTag(local.minecraft),
                 loader = CoopInvite.cleanTag(local.loader),
-                loaderVersion = CoopInvite.cleanTag(local.loaderVersion)
+                loaderVersion = CoopInvite.cleanTag(local.loaderVersion),
+                mods = CoopMods.countParam(if (includeMods) modFingerprint else CoopMods.Fingerprint.Unknown),
+                modHash = CoopMods.hashParam(if (includeMods) modFingerprint else CoopMods.Fingerprint.Unknown)
             )
             if (invite.isValid) {
                 session = CoopSession.host(invite)
@@ -153,6 +184,36 @@ fun CoopScreen(
                             singleLine = true
                         )
 
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = includeMods,
+                                enabled = modsRead && modFingerprint is CoopMods.Fingerprint.Known,
+                                onCheckedChange = { includeMods = it }
+                            )
+                            Text(
+                                text = stringResource(R.string.coop_mods_include),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                        // 先写清楚将要发出去的东西：只有数量和指纹，没有名字、文件名、路径
+                        Text(
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                            text = when {
+                                modFingerprint is CoopMods.Fingerprint.Known -> stringResource(
+                                    R.string.coop_mods_preview,
+                                    (modFingerprint as CoopMods.Fingerprint.Known).count,
+                                    (modFingerprint as CoopMods.Fingerprint.Known).hash
+                                )
+                                modsRead -> stringResource(R.string.coop_mods_unreadable)
+                                else -> ""
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
                         Button(
                             modifier = Modifier.padding(horizontal = 8.dp),
                             enabled = session is CoopSession.Idle || session is CoopSession.Ended,
@@ -183,7 +244,7 @@ fun CoopScreen(
                         // 只是提示：不拦着，不改设置，不装任何东西。信息不全就说"不知道"。
                         val parsedInvite = CoopInvite.parse(joinText)
                         if (parsedInvite != null) {
-                            CompatibilityHint(CoopCompatibility.check(parsedInvite, local))
+                            CompatibilityHint(CoopCompatibility.check(parsedInvite, local, modFingerprint))
                         }
 
                         OutlinedButton(
@@ -356,9 +417,15 @@ private fun CompatibilityHint(report: CoopCompatibility.Report) {
                 Text(text, style = MaterialTheme.typography.labelSmall, color = color)
             }
         }
-        // 版本和加载器对得上，不代表模组对得上：邀请里没有模组信息，这一点要明说
+        // 模组只比集合：一致、不一致、不知道。不一致时也说不出差在哪，这里就不假装知道
         Text(
-            stringResource(R.string.coop_compat_mods_not_checked),
+            stringResource(
+                when (report.mods) {
+                    CoopMods.Comparison.SAME -> R.string.coop_mods_same
+                    CoopMods.Comparison.DIFFERENT -> R.string.coop_mods_different
+                    CoopMods.Comparison.UNKNOWN -> R.string.coop_mods_unknown
+                }
+            ),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
