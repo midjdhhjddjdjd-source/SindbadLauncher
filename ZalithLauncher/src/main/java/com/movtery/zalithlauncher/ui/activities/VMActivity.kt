@@ -108,6 +108,7 @@ import com.movtery.zalithlauncher.game.launch.JvmLaunchInfo
 import com.movtery.zalithlauncher.game.launch.JvmLauncher
 import com.movtery.zalithlauncher.game.launch.LaunchConfig
 import com.movtery.zalithlauncher.game.launch.Launcher
+import com.movtery.zalithlauncher.game.recorder.ScreenRecorder
 import com.movtery.zalithlauncher.game.launch.handler.AbstractHandler
 import com.movtery.zalithlauncher.game.launch.handler.GameHandler
 import com.movtery.zalithlauncher.game.launch.handler.HandlerType
@@ -727,6 +728,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     }
 
     private fun onLauncherExit(exitCode: Int, isSignal: Boolean) {
+        //游戏都退了就别再录了
+        ScreenRecorder.stop(this)
         stopAllService()
         if (exitCode != 0) {
             val session = vmViewModel.currentLayout?.session
@@ -922,6 +925,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     }
 
     override fun onDestroy() {
+        ScreenRecorder.stop(this)
         cancelPendingSurfaceLaunch()
         availableSurfaceTexture = null
         surfaceGeneration++

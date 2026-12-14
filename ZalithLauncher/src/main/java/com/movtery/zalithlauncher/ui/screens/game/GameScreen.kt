@@ -18,6 +18,9 @@
 
 package com.movtery.zalithlauncher.ui.screens.game
 
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -77,6 +80,7 @@ import com.movtery.zalithlauncher.bridge.ZLNativeInvoker
 import com.movtery.zalithlauncher.game.input.LWJGLCharSender
 import com.movtery.zalithlauncher.game.keycodes.mapToKeycode
 import com.movtery.zalithlauncher.game.launch.handler.GameHandler
+import com.movtery.zalithlauncher.game.recorder.ScreenRecorder
 import com.movtery.zalithlauncher.game.renderer.SimpleRendererInfo
 import com.movtery.zalithlauncher.game.sdl.SdlBridge
 import com.movtery.zalithlauncher.game.sdl.SdlTextSender
@@ -765,6 +769,26 @@ fun GameScreen(
             modifier = Modifier.fillMaxSize()
         )
 
+        val isRecording by ScreenRecorder.isRecording.collectAsStateWithLifecycle()
+        //系统授权弹窗交给 Activity 处理，录制本身在前台服务里跑
+        val captureLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            val data = result.data
+            if (result.resultCode == Activity.RESULT_OK && data != null) {
+                val metrics = context.resources.displayMetrics
+                ScreenRecorder.start(
+                    context = context,
+                    resultCode = result.resultCode,
+                    data = data,
+                    gameDir = File(version.getGameDir()),
+                    width = metrics.widthPixels,
+                    height = metrics.heightPixels,
+                    dpi = metrics.densityDpi
+                )
+            }
+        }
+
         GameMenuSubscreen(
             state = viewModel.gameMenuState,
             controlMenuTabIndex = viewModel.controlMenuTabIndex,
@@ -780,6 +804,15 @@ fun GameScreen(
             enableTerracotta = MiscSettings.enableTerracotta.state,
             onOpenTerracottaMenu = { terracottaViewModel.openMenu() },
             onRefreshWindowSize = { eventViewModel.sendEvent(EventViewModel.Event.Game.RefreshSize) },
+            onRecordScreen = {
+                if (isRecording) {
+                    ScreenRecorder.stop(context)
+                } else {
+                    val intent = ScreenRecorder.createCaptureIntent(context)
+                    if (intent != null) captureLauncher.launch(intent)
+                }
+            },
+            isRecording = isRecording,
             onInputMethod = {
                 eventViewModel.sendEvent(EventViewModel.Event.Game.SwitchIme(null))
             },

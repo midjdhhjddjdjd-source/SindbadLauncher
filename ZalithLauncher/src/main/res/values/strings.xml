@@ -827,6 +827,13 @@
     <string name="game_menu_option_force_close_text">Forcing the currently running game to close may cause save data corruption or prevent settings from being saved. Avoid this action unless necessary.</string>
     <!-- Button in the in-game menu to toggle the game log output view -->
     <string name="game_menu_option_switch_log">Log Output</string>
+    <string name="game_menu_record_start">Record screen</string>
+    <string name="game_menu_record_stop">Stop recording</string>
+    <!-- Notification channel for the screen recorder -->
+    <string name="record_channel_name">Screen recording</string>
+    <string name="record_notification_title">Recording the game</string>
+    <string name="record_notification_text">The launcher is recording the screen. You can stop it here or from the game menu.</string>
+    <string name="record_stop">Stop</string>
     <!-- Button in the in-game menu to switch the text input method; also an event option in the control editor -->
     <string name="game_menu_option_input_method">Switch Input Method</string>
     <!-- Switch in the in-game menu, auto-showing the input method when the game uses SDL -->

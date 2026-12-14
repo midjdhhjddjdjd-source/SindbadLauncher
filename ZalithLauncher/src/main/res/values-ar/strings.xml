@@ -434,6 +434,12 @@
     <string name="game_menu_title">قائمة الألعاب</string>
     <string name="game_menu_option_force_close_text">قد يؤدي إجبار اللعبة قيد التشغيل على الإغلاق إلى تلف بيانات الحفظ أو منع حفظ الإعدادات. تجنب هذا الإجراء ما لم يكن ضروريًا.</string>
     <string name="game_menu_option_switch_log">إخراج السجل</string>
+    <string name="game_menu_record_start">تسجيل الشاشة</string>
+    <string name="game_menu_record_stop">إيقاف التسجيل</string>
+    <string name="record_channel_name">تسجيل الشاشة</string>
+    <string name="record_notification_title">جارٍ تسجيل اللعبة</string>
+    <string name="record_notification_text">المشغل يسجل الشاشة الآن. يمكنك إيقاف التسجيل من هنا أو من قائمة اللعبة.</string>
+    <string name="record_stop">إيقاف</string>
     <string name="game_menu_option_input_method">تبديل طريقة الإدخال</string>
     <string name="game_menu_option_auto_show_ime">إظهار لوحة الإدخال تلقائياً (SDL)</string>
     <string name="game_menu_option_ime_magnifier_auto_show">إظهار المكبّر افتراضياً أثناء الكتابة</string>

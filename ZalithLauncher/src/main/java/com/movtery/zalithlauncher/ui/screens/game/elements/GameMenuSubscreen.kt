@@ -117,6 +117,8 @@ fun GameMenuSubscreen(
     enableTerracotta: Boolean,
     onOpenTerracottaMenu: () -> Unit,
     onRefreshWindowSize: () -> Unit,
+    onRecordScreen: () -> Unit,
+    isRecording: Boolean,
     onInputMethod: () -> Unit,
     onSendKeycode: () -> Unit,
     onReplacementControl: () -> Unit,
@@ -203,6 +205,8 @@ fun GameMenuSubscreen(
                 enableTerracotta = enableTerracotta,
                 onOpenTerracottaMenu = onOpenTerracottaMenu,
                 onRefreshWindowSize = onRefreshWindowSize,
+                onRecordScreen = onRecordScreen,
+                isRecording = isRecording,
                 onShowToast = onShowToast
             )
         }
@@ -217,6 +221,8 @@ private fun GameActionContent(
     enableTerracotta: Boolean,
     onOpenTerracottaMenu: () -> Unit,
     onRefreshWindowSize: () -> Unit,
+    onRecordScreen: () -> Unit,
+    isRecording: Boolean,
     onShowToast: (AndroidStringText, Int) -> Unit,
     modifier: Modifier = Modifier,
     color: Color = cardColor(false),
@@ -246,6 +252,19 @@ private fun GameActionContent(
                 modifier = Modifier.fillMaxWidth(),
                 text = stringResource(R.string.game_menu_option_switch_log),
                 onClick = onSwitchLog,
+                color = color,
+                contentColor = contentColor,
+            )
+        }
+
+        //录制屏幕
+        item {
+            MenuTextButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(
+                    if (isRecording) R.string.game_menu_record_stop else R.string.game_menu_record_start
+                ),
+                onClick = onRecordScreen,
                 color = color,
                 contentColor = contentColor,
             )
