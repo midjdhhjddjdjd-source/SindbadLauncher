@@ -12,6 +12,16 @@ on:
         required: false
         type: string
         default: "bundled"
+      # 开发时只跑一个架构，省下四次构建；发布走默认的五个
+      archs:
+        required: false
+        type: string
+        default: '["all","arm","arm64","x86","x86_64"]'
+      # 单元测试只在哪个架构的 job 里跑
+      test_on:
+        required: false
+        type: string
+        default: "all"
     secrets:
       KEY_PASSWORD:
         required: false
@@ -27,7 +37,8 @@ on:
 jobs:
   # 运行时下载变体：验证 -Pruntime_mode=download 也能构建，并记录 APK 体积
   download-runtime-variant:
-    if: github.event_name != 'pull_request' && inputs.runtime_mode == 'bundled'
+    # 只在跑整套矩阵时量体积；开发时那一次 arm64 构建不值得多开一个 job
+    if: github.event_name != 'pull_request' && inputs.runtime_mode == 'bundled' && contains(inputs.archs, '"all"')
     # 这个 job 只是量一下“按需下载运行时”那个变体的体积，是个数字，不是产品。
     # 它不该决定一次发布存不存在：今天它已经三次挂在插件解析上，
     # 三次都在编译任何东西之前，而同一提交上的十个真构建全绿。
@@ -110,7 +121,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        arch: ["all", "arm", "arm64", "x86", "x86_64"]
+        arch: ${{ fromJSON(inputs.archs) }}
       fail-fast: false
 
     env:
@@ -186,7 +197,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
 
       - name: Unit tests (host)
-        if: matrix.arch == 'all' && inputs.runtime_mode == 'bundled'
+        if: matrix.arch == inputs.test_on && inputs.runtime_mode == 'bundled'
         timeout-minutes: 25
         run: |
           cargo build --release --manifest-path rust/fmhash/Cargo.toml
