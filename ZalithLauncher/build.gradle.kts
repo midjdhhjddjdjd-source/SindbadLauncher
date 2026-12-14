@@ -22,7 +22,9 @@ plugins {
 
 val zalithPackageName = "com.movtery.zalithlauncher"
 // 重新发布用的应用 ID，和上游官方包名不同，可以和官方版共存
-val sindbadApplicationId = "com.sindbad.launcher"
+// 5.0 起使用新的包名，和 4.0（com.sindbad.launcher）并排安装，互不覆盖存档。
+// 4.0 的包名和签名保持原样；这里换包名正是为了不依赖旧签名。
+val sindbadApplicationId = "com.sindbad.launcher.app"
 val launcherAPPName = project.findProperty("launcher_app_name") as? String ?: error("The \"launcher_app_name\" property is not set in gradle.properties.")
 val launcherName = project.findProperty("launcher_name") as? String ?: error("The \"launcher_name\" property is not set in gradle.properties.")
 val launcherShortName = project.findProperty("launcher_short_name") as? String ?: error("The \"launcher_short_name\" property is not set in gradle.properties.")
@@ -209,6 +211,19 @@ val fetchLegalDocs by tasks.registering {
 
 tasks.named("preBuild") { dependsOn(fetchLegalDocs) }
 
+// Release 没有私有签名密钥就不构建：宁可失败，也不退回到公开的调试密钥。
+val releaseSigningReady = System.getenv("SINDBAD_KEYSTORE_FILE")?.let { File(it).isFile } == true &&
+    !System.getenv("STORE_PASSWORD").isNullOrEmpty() && !System.getenv("KEY_PASSWORD").isNullOrEmpty()
+tasks.configureEach {
+    if (name.endsWith("Release") && (name.startsWith("assemble") || name.startsWith("bundle") || name.startsWith("package"))) {
+        doFirst {
+            if (!releaseSigningReady) {
+                throw GradleException("Release signing key is not available (SINDBAD_KEYSTORE_FILE, STORE_PASSWORD, KEY_PASSWORD). Refusing to sign with a fallback key.")
+            }
+        }
+    }
+}
+
 androidComponents {
     onVariants { variant ->
         // 协议文件由 fetchLegalDocs 注入 build/legalAssets（fork/无密钥构建时该目录为空）
@@ -228,20 +243,18 @@ android {
 
     signingConfigs {
         create("releaseBuild") {
-            // 上游发布使用仓库内的正式签名密钥；fork 构建拿不到这些密钥时，
-            // 回退到仓库内的调试密钥，保证 release APK 依然可以安装。
-            val storePasswordValue = getKeyFromLocal("STORE_PASSWORD", ".store_password.txt")
-            val keyPasswordValue = getKeyFromLocal("KEY_PASSWORD", ".key_password.txt")
-            if (storePasswordValue.isEmpty() || keyPasswordValue.isEmpty()) {
-                logger.warn("BUILD: release signing secrets are not set; signing the release variant with the bundled debug keystore.")
-                storeFile = file("zalith_launcher_debug.jks")
-                storePassword = defaultStorePassword
-                keyAlias = "movtery_zalith_debug"
-                keyPassword = defaultKeyPassword
-            } else {
-                storeFile = file("zalith_launcher.jks")
+            // Release 只用 Sindbad 自己的私有密钥，没有回退。
+            // 密钥文件不进仓库：CI 从 SINDBAD_KEYSTORE_B64 解出到 SINDBAD_KEYSTORE_FILE。
+            // 缺任何一项，release 任务会直接失败（见下方 requireReleaseSigning），
+            // 绝不会改用仓库里的调试密钥或上游密钥签名。
+            val ksFile = System.getenv("SINDBAD_KEYSTORE_FILE")?.let { File(it) }
+            val storePasswordValue = System.getenv("STORE_PASSWORD").orEmpty()
+            val keyPasswordValue = System.getenv("KEY_PASSWORD").orEmpty()
+            if (ksFile != null && ksFile.isFile && storePasswordValue.isNotEmpty() && keyPasswordValue.isNotEmpty()) {
+                storeFile = ksFile
+                storeType = "pkcs12"
                 storePassword = storePasswordValue
-                keyAlias = "movtery_zalith"
+                keyAlias = "sindbad_release"
                 keyPassword = keyPasswordValue
             }
         }

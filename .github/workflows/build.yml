@@ -27,6 +27,8 @@ on:
         required: false
       STORE_PASSWORD:
         required: false
+      SINDBAD_KEYSTORE_B64:
+        required: false
       OAUTH_CLIENT_ID:
         required: false
       CURSEFORGE_API_KEY:
@@ -136,6 +138,19 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: recursive
+
+      - name: Restore the private release signing key
+        if: inputs.variant == 'Release'
+        env:
+          SINDBAD_KEYSTORE_B64: ${{ secrets.SINDBAD_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$SINDBAD_KEYSTORE_B64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Release signing secrets are missing. Not building a Release without the private key." >&2
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$SINDBAD_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sindbad-release.p12"
+          echo "SINDBAD_KEYSTORE_FILE=$RUNNER_TEMP/sindbad-release.p12" >> "$GITHUB_ENV"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5
@@ -263,6 +278,22 @@ jobs:
             echo "Attempt $attempt failed, stopping the daemon and retrying in 60 seconds"
             ./gradlew --stop || true
             sleep 60
+          done
+
+      - name: Verify the signing certificate and package of the Release APK
+        if: inputs.variant == 'Release'
+        env:
+          EXPECTED_SHA256: "0B:9A:BC:21:DE:FA:50:76:5D:BC:1A:A7:14:21:BB:53:72:8C:77:9B:BB:30:F2:DC:6C:B1:7C:10:A0:6E:80:19"
+          EXPECTED_PACKAGE: com.sindbad.launcher.app
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for apk in ZalithLauncher/build/outputs/apk/release/*.apk; do
+            want=$(echo "$EXPECTED_SHA256" | tr -d ':' | tr 'A-F' 'a-f')
+            got=$("$BT/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            pkg=$("$BT/aapt2" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+            echo "$(basename "$apk"): package=$pkg cert=$got"
+            [ "$got" = "$want" ] || { echo "Signing certificate does not match the pinned Sindbad key." >&2; exit 1; }
+            [ "$pkg" = "$EXPECTED_PACKAGE" ] || { echo "Unexpected package name." >&2; exit 1; }
           done
 
       - name: Upload Release APK for ${{ matrix.arch }}

@@ -1,0 +1,24 @@
+name: Release signing check
+
+# Manual only. Builds ONE architecture (arm64) of the Release variant with the private
+# Sindbad key and checks the certificate fingerprint and package name of the result.
+# It uploads the APK as a workflow artifact and never publishes a release.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  Build:
+    uses: ./.github/workflows/build.yml
+    with:
+      variant: Release
+      runtime_mode: download
+      archs: '["arm64"]'
+      test_on: "arm64"
+    secrets:
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      SINDBAD_KEYSTORE_B64: ${{ secrets.SINDBAD_KEYSTORE_B64 }}
+      OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+      LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
