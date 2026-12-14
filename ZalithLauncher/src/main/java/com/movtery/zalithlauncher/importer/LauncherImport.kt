@@ -175,7 +175,7 @@ object LauncherImport {
                 copyStaged(context, version, dest)
                 copied.add(version.name ?: "")
             }.onFailure {
-                stagingFor(dest).deleteRecursively()
+                StagedCopy.stagingFor(dest).deleteRecursively()
                 skipped.add("version ${version.name} (copy failed)")
                 Logger.error(TAG, "Could not copy ${version.name}", it)
             }
@@ -198,7 +198,7 @@ object LauncherImport {
                 copyStaged(context, world, dest)
                 copied++
             }.onFailure {
-                stagingFor(dest).deleteRecursively()
+                StagedCopy.stagingFor(dest).deleteRecursively()
                 skipped.add("world ${world.name} (copy failed)")
                 Logger.error(TAG, "Could not copy world ${world.name}", it)
             }
@@ -206,25 +206,23 @@ object LauncherImport {
         return copied
     }
 
-    /** 复制到同级的 `<名字>.importing`，数一遍文件数对得上才改名；半截的东西不会顶着真名字留下来 */
-    private fun stagingFor(dest: File) = File(dest.parentFile, dest.name + ".importing")
-
-    private fun copyStaged(context: Context, source: DocumentFile, dest: File) {
-        val staging = stagingFor(dest)
-        if (staging.exists()) staging.deleteRecursively()
-        copyTree(context, source, staging)
-        val expected = countFiles(source)
-        val actual = staging.walkTopDown().count { it.isFile }
-        if (expected != actual) {
-            throw IllegalStateException("copied $actual of $expected files")
-        }
-        if (dest.exists() || !staging.renameTo(dest)) {
-            throw IllegalStateException("could not move the copy into place: ${dest.name}")
-        }
+    /** SAF 的 DocumentFile 包成 [StagedCopy.Source]；暂存、数文件、改名的规矩都在 StagedCopy 里，那边有 JVM 测试 */
+    private class SafSource(private val context: Context, private val doc: DocumentFile) : StagedCopy.Source {
+        override val name: String get() = doc.name ?: ""
+        override val isDirectory: Boolean get() = doc.isDirectory
+        override fun children(): List<StagedCopy.Source> = doc.listFiles().filter { it.name != null }.map { SafSource(context, it) }
+        override fun open() = context.contentResolver.openInputStream(doc.uri)
+            ?: throw IllegalStateException("cannot read ${doc.uri}")
     }
 
-    private fun countFiles(dir: DocumentFile): Int =
-        if (dir.isDirectory) dir.listFiles().sumOf { countFiles(it) } else 1
+    /** @throws IllegalStateException 复制失败；目标已存在时也抛，调用方在这之前已经检查过，这里是兜底 */
+    private fun copyStaged(context: Context, source: DocumentFile, dest: File) {
+        when (val result = StagedCopy.copy(SafSource(context, source), dest)) {
+            is StagedCopy.Result.Copied -> Unit
+            StagedCopy.Result.Refused -> throw IllegalStateException("${dest.name} already exists")
+            is StagedCopy.Result.Failed -> throw IllegalStateException(result.reason)
+        }
+    }
 
     // ---- 预览（只读，什么都不写）----
 
