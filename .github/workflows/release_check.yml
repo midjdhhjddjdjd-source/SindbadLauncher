@@ -6,6 +6,10 @@ name: Release signing check
 
 on:
   workflow_dispatch:
+  # 新的工作流文件在默认分支上才能被手动触发，所以另开一个专用分支：推送它就跑一次检查
+  push:
+    branches:
+      - 'release-check'
 
 jobs:
   Build:
