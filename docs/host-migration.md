@@ -162,3 +162,41 @@ it regenerates. Removing it is worth 22 MB and not worth a build that fails on a
 2. Make the new repository lean by starting it with a single commit of the 26 MB tree, not by
    rewriting history. The full history stays in the bundle, so nothing is lost.
 3. Publish the binaries as their own release with checksums, add the fetch task, then build.
+
+## A second host as a mirror
+
+The remote is a value, not a fact about the project: nothing in the build or the app knows the
+repository URL except `UrlManager.kt`, which is where the runtime download base lives.
+
+To add a mirror once credentials exist:
+
+```
+git remote add mirror <mirror-url>
+git push mirror work:refs/heads/4.0-foundation main:refs/heads/main release-dual-apk:refs/heads/release-dual-apk
+```
+
+and to keep both current after a commit, push both remotes in the same breath rather than "later":
+
+```
+git push origin work:refs/heads/4.0-foundation && git push mirror work:refs/heads/4.0-foundation
+```
+
+Two rules that make the mirror worth having: it is written to on the same day as the primary, and
+the bundle in `/downloads` is refreshed on the same day too. A mirror that lags by a day is not a
+backup, it is a second thing to check.
+
+If the mirror becomes the primary, the only code change is the base URL in `UrlManager.kt`
+(`URL_JRE_BUNDLES` and the fallback list below it), plus the repository URL in `docs` and `README`.
+Nothing else in the source names a host.
+
+## Release artifacts that do not live in the repository
+
+A release attached to a repository dies with the repository. The rule that follows: the APK is
+published somewhere the launcher can be re-pointed at, and the repository release is a convenience
+copy.
+
+What can be done without an account in Moza's name: the built APKs and the bundle are handed to the
+person who will hold them (already the case for the bundle and the source snapshot), and if a public
+download host is acceptable, an upload there gives a link that survives the account. That last one is
+his decision, not a default: anyone with the link can download the file, and some hosts cannot delete
+it afterwards. It should be a deliberate choice, made once, with that said out loud.
