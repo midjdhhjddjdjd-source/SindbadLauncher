@@ -59,9 +59,11 @@ object LauncherImport {
         val instances: List<String> = emptyList(),
         val worlds: Int = 0,
         val layouts: Int = 0,
+        /** 游戏根目录下的共用内容（mods、config、资源包、光影）复制过来的文件数 */
+        val sharedContent: Int = 0,
         val skipped: List<String> = emptyList()
     ) {
-        val total: Int get() = accounts + instances.size + worlds + layouts
+        val total: Int get() = accounts + instances.size + worlds + layouts + sharedContent
     }
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -75,6 +77,7 @@ object LauncherImport {
         val gameDir = findChildRecursively(root, "versions")?.parentFile
         val instances = gameDir?.let { copyInstances(context, it, skipped) } ?: emptyList()
         val worlds = gameDir?.let { copyWorlds(context, it, skipped) } ?: 0
+        val shared = gameDir?.let { copySharedContent(context, it, skipped) } ?: 0
         val layouts = importLayouts(context, root, skipped)
 
         if (accounts > 0) {
@@ -87,6 +90,7 @@ object LauncherImport {
             instances = instances,
             worlds = worlds,
             layouts = layouts,
+            sharedContent = shared,
             skipped = skipped
         )
     }
@@ -212,6 +216,66 @@ object LauncherImport {
             context.contentResolver.openInputStream(source.uri)?.use { input ->
                 target.outputStream().use { output -> input.copyTo(output) }
             } ?: throw IllegalStateException("cannot read ${source.uri}")
+        }
+    }
+
+    // ---- 根目录下的共用内容 ----
+
+    /**
+     * 有的启动器把 mods、config、资源包和光影放在游戏根目录下共用，而不是每个版本一份。
+     * 不搬的话用户会觉得模组没导进来；直接盖过去又会悄悄改掉他现在用的东西。
+     * 所以按 [SharedContentPlan] 的规则来：只补缺的，同名的跳过并报出来。
+     */
+    private fun copySharedContent(
+        context: Context,
+        gameDir: DocumentFile,
+        skipped: MutableList<String>
+    ): Int {
+        val target = PathManager.DIR_GAME
+        val sources = LinkedHashMap<String, DocumentFile>()
+
+        SharedContentPlan.FOLDERS.forEach { folder ->
+            val dir = gameDir.findFile(folder) ?: return@forEach
+            if (!dir.isDirectory) return@forEach
+            collectFiles(dir, folder, sources)
+        }
+
+        if (sources.isEmpty()) return 0
+
+        val existing = sources.keys
+            .filter { File(target, it).exists() }
+            .toSet()
+        val decision = SharedContentPlan.plan(sources.keys.toList(), existing)
+
+        decision.skipped.forEach { path ->
+            skipped.add("$path (already in the game folder)")
+        }
+
+        var copied = 0
+        decision.copy.forEach { path ->
+            val source = sources[path] ?: return@forEach
+            val dest = File(target, path)
+            runCatching {
+                copyTree(context, source, dest)
+                copied++
+            }.onFailure {
+                skipped.add("$path (copy failed)")
+                Logger.error(TAG, "Could not copy shared content $path", it)
+            }
+        }
+        return copied
+    }
+
+    /** 把 SAF 目录里的文件摊平成 "相对路径 -> 文件"，目录本身不进结果 */
+    private fun collectFiles(dir: DocumentFile, prefix: String, into: MutableMap<String, DocumentFile>) {
+        dir.listFiles().forEach { child ->
+            val name = child.name ?: return@forEach
+            val path = "$prefix/$name"
+            if (child.isDirectory) {
+                collectFiles(child, path, into)
+            } else {
+                into[path] = child
+            }
         }
     }
 
