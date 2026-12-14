@@ -3461,4 +3461,12 @@
     <string name="coop_mods_same">Detected mod IDs and versions match those of the host.</string>
     <string name="coop_mods_different">Detected mod IDs or versions differ from those of the host. This cannot tell you which mods differ.</string>
     <string name="coop_mods_unknown">Mods were not compared: the invite carries no mod fingerprint.</string>
+    <string name="import_guide_title">Moving from Sindbad 4.0</string>
+    <string name="import_guide_step1">1. In the old app, export or copy its launcher folder to somewhere you can reach. That is the folder holding versions and saves.</string>
+    <string name="import_guide_step2">2. Keep the old app installed until your worlds open here. This app never deletes or replaces it.</string>
+    <string name="import_guide_step3">3. Tap below and pick that folder. It is only read, and nothing already here is overwritten.</string>
+    <string name="import_summary_copied">Copied: %1$d accounts, %2$d versions, %3$d worlds, %4$d layouts, %5$d shared files.</string>
+    <string name="import_summary_skipped">Left alone, already here: %1$d</string>
+    <string name="import_summary_failed">Could not be copied: %1$d</string>
+    <string name="import_summary_none">Nothing new was copied from that folder.</string>
 </resources>

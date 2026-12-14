@@ -1839,4 +1839,12 @@
     <string name="coop_mods_same">معرّفات المودات وإصداراتها اللي اتقرت عندك مطابقة للي عند المضيف.</string>
     <string name="coop_mods_different">مجموعة المودات عندك مختلفة عن اللي عند المضيف. ده مش بيقولك أنهي مود مختلف.</string>
     <string name="coop_mods_unknown">المودات ما اتقارنتش: الدعوة مش شايلة بصمة مودات.</string>
+    <string name="import_guide_title">النقل من سندباد 4.0</string>
+    <string name="import_guide_step1">١. في التطبيق القديم، اعمل تصدير أو انسخ مجلد اللانشر لمكان تقدر توصله. ده المجلد اللي فيه النسخ والحفظات.</string>
+    <string name="import_guide_step2">٢. سيب التطبيق القديم متثبت لحد ما تتأكد إن عوالمك بتفتح هنا. التطبيق ده مش بيمسحه ولا بيستبدله.</string>
+    <string name="import_guide_step3">٣. اضغط تحت واختار المجلد ده. بيتقرأ بس، وأي حاجة موجودة هنا مش بتتغيّر.</string>
+    <string name="import_summary_copied">اتنقل: %1$d حساب، %2$d نسخة، %3$d عالم، %4$d تخطيط تحكم، %5$d ملف مشترك.</string>
+    <string name="import_summary_skipped">اتساب زي ما هو لأنه موجود هنا: %1$d</string>
+    <string name="import_summary_failed">ما اتنقلش: %1$d</string>
+    <string name="import_summary_none">مفيش حاجة جديدة اتنقلت من المجلد ده.</string>
 </resources>

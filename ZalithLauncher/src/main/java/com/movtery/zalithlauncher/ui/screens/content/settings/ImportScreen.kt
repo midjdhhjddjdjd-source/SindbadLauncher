@@ -21,6 +21,7 @@ package com.movtery.zalithlauncher.ui.screens.content.settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
+import com.movtery.zalithlauncher.importer.ImportSummary
 import com.movtery.zalithlauncher.importer.MigrationPreview
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -82,7 +83,7 @@ fun ImportScreen(
         val scope = rememberCoroutineScope()
         var running by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf<String?>(null) }
-        var details by remember { mutableStateOf<String?>(null) }
+        var summary by remember { mutableStateOf<ImportSummary.Summary?>(null) }
 
         var pending by remember { mutableStateOf<Pair<Uri, MigrationPreview.Preview>?>(null) }
 
@@ -93,18 +94,27 @@ fun ImportScreen(
                 running = false
                 outcome.fold(
                     onSuccess = { result ->
-                        message = context.getString(
-                            R.string.import_done,
-                            result.accounts,
-                            result.instances.size,
-                            result.worlds
+                        val imported = ImportSummary.of(
+                            accounts = result.accounts,
+                            versions = result.instances.size,
+                            worlds = result.worlds,
+                            layouts = result.layouts,
+                            sharedFiles = result.sharedContent,
+                            notImported = result.skipped
                         )
-                        details = if (result.skipped.isEmpty()) {
-                            null
+                        message = if (imported.nothingCopied) {
+                            context.getString(R.string.import_summary_none)
                         } else {
-                            context.getString(R.string.import_skipped, result.skipped.size) + "\n" +
-                                result.skipped.take(6).joinToString("\n")
+                            context.getString(
+                                R.string.import_summary_copied,
+                                imported.accounts,
+                                imported.versions,
+                                imported.worlds,
+                                imported.layouts,
+                                imported.sharedFiles
+                            )
                         }
+                        summary = imported
                     },
                     onFailure = { error ->
                         Logger.error(TAG, "Import failed", error)
@@ -112,7 +122,7 @@ fun ImportScreen(
                             R.string.import_failed,
                             error.message ?: error.javaClass.simpleName
                         )
-                        details = null
+                        summary = null
                     }
                 )
             }
@@ -143,6 +153,40 @@ fun ImportScreen(
             isVisible = isVisible,
             contentPadding = PaddingValues(all = 12.dp)
         ) {
+            animatedItem { ctx ->
+                SettingsCardColumn(modifier = Modifier.animated(ctx)) {
+                    SettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Single
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.import_guide_title),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = stringResource(R.string.import_guide_step1),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = stringResource(R.string.import_guide_step2),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = stringResource(R.string.import_guide_step3),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
             animatedItem { ctx ->
                 SettingsCardColumn(modifier = Modifier.animated(ctx)) {
                     SettingsCard(
@@ -262,13 +306,13 @@ fun ImportScreen(
             AlertDialog(
                 onDismissRequest = {
                     message = null
-                    details = null
+                    summary = null
                 },
                 confirmButton = {
                     TextButton(
                         onClick = {
                             message = null
-                            details = null
+                            summary = null
                         }
                     ) {
                         Text(text = stringResource(R.string.generic_done))
@@ -278,7 +322,23 @@ fun ImportScreen(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(text = shown)
-                        details?.let { Text(text = it, style = MaterialTheme.typography.labelSmall) }
+                        summary?.let { result ->
+                            if (result.skipped.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.import_summary_skipped, result.skipped.size) +
+                                        "\n" + result.skipped.take(5).joinToString("\n"),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                            if (result.failed.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.import_summary_failed, result.failed.size) +
+                                        "\n" + result.failed.take(5).joinToString("\n"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
                     }
                 }
             )
