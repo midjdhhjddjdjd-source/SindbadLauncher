@@ -10,7 +10,18 @@ This is not a substitute for a real build. It does not touch Android, Compose, r
 project's own Kotlin version. It does catch the class of mistake that otherwise waits for CI: a wrong
 type, a missing branch, a test that asserts something the code never promised.
 
-## What it takes
+## One command
+
+```
+scripts/verify-rules.sh            # downloads the toolchain into .verify-tools/ on first run
+scripts/verify-rules.sh --offline  # reuses what is already there
+```
+
+It downloads a Kotlin compiler and five jars (about 94 MB once), compiles the rules layer and its
+tests, and runs them. About thirty-five seconds on a cold run, thirty warm. Both paths were run: cold
+with a fresh toolchain directory and warm with `--offline`, and both end in `OK (61 tests)`.
+
+## What it takes, if you would rather do it by hand
 
 A Kotlin compiler and five jars, all from public sources:
 
@@ -25,42 +36,13 @@ unzip -q kotlin.zip
 #   hamcrest-core-1.3.jar
 ```
 
-## Compile the rules
-
-```
-kotlinc -Xplugin=lib/kotlin-serialization-compiler-plugin-2.1.20.jar \
-  -cp "$(ls lib/*.jar | tr '\n' ':')" -d out \
-  main/java/.../game/coop/CoopInvite.kt \
-  main/java/.../game/coop/CoopSession.kt \
-  main/java/.../transfer/mrpack/MrPackManifest.kt \
-  main/java/.../transfer/mrpack/MrPackRules.kt \
-  main/java/.../transfer/mrpack/MrPackReader.kt \
-  main/java/.../transfer/mrpack/MrPackInstaller.kt \
-  main/java/.../transfer/instance/InstanceFolderTransfer.kt \
-  main/java/.../transfer/TransferCoordinator.kt
-```
-
-## Compile and run the tests
-
-Same again with the test files into `testout`, then:
-
-```
-java -cp "out:testout:$KOTLINC/lib/kotlin-stdlib.jar:$(ls lib/*.jar | tr '\n' ':')" \
-  org.junit.runner.JUnitCore \
-  com.movtery.zalithlauncher.game.coop.CoopInviteTest \
-  com.movtery.zalithlauncher.game.coop.CoopSessionTest \
-  com.movtery.zalithlauncher.transfer.mrpack.MrPackRulesTest \
-  com.movtery.zalithlauncher.transfer.mrpack.MrPackReaderTest \
-  com.movtery.zalithlauncher.transfer.mrpack.MrPackInstallerTest \
-  com.movtery.zalithlauncher.transfer.instance.InstanceFolderTransferTest \
-  com.movtery.zalithlauncher.transfer.TransferCoordinatorTest
-```
-
-`kotlin-stdlib.jar` on the runtime classpath is not optional: without it every test fails with
-`NoClassDefFoundError: kotlin/jvm/internal/Intrinsics`, which looks like a broken test and is only a
-missing jar.
+Then compile the rules, compile the tests against them, and run `org.junit.runner.JUnitCore` with the
+class names the script lists. `kotlin-stdlib.jar` on the runtime classpath is not optional: without
+it every test fails with `NoClassDefFoundError: kotlin/jvm/internal/Intrinsics`, which looks like a
+broken test and is only a missing jar.
 
 ## What it found the first time it ran
+
 
 Sixty-one tests, one failure, and the failure was mine: `MrPackReaderTest` compared a sorted list
 against an expected list that was not sorted, so it was asserting the order in which the zip happened
