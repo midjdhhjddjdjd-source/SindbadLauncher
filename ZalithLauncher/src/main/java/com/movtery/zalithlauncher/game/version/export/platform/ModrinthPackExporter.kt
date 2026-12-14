@@ -33,7 +33,7 @@ import com.movtery.zalithlauncher.game.version.export.AbstractExporter
 import com.movtery.zalithlauncher.game.version.export.ExportInfo
 import com.movtery.zalithlauncher.game.version.export.PackType
 import com.movtery.zalithlauncher.game.version.installed.Version
-import com.movtery.zalithlauncher.transfer.mrpack.MrPackWriter
+import com.movtery.zalithlauncher.transfer.mrpack.MrPackRules
 import com.movtery.zalithlauncher.game.version.mod.enabledMod
 import com.movtery.zalithlauncher.game.version.mod.isDisabled
 import com.movtery.zalithlauncher.ui.androidText
@@ -200,7 +200,7 @@ class ModrinthPackExporter: AbstractExporter(
                                 modrinthDeferred,
                                 curseForgeDeferred.takeIf { packCurseForge }
                             ).awaitAll().filterNotNull()
-                                .filter { MrPackWriter.isAllowedDownload(it) }
+                                .filter { MrPackRules.isAllowedDownload(it) }
                                 .takeIf { it.isNotEmpty() }
                                 ?: return@runCatching false
 

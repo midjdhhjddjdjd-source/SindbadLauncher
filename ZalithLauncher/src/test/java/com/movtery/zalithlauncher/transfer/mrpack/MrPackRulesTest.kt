@@ -194,4 +194,20 @@ class MrPackRulesTest {
         )
         assertEquals(listOf("mods/a.jar", "mods/c.jar"), picked.map { it.path })
     }
+
+    @Test
+    fun onlyTheFourListedHostsAreAllowedInTheManifest() {
+        assertTrue(MrPackRules.isAllowedDownload("https://cdn.modrinth.com/data/x/mod.jar"))
+        assertTrue(MrPackRules.isAllowedDownload("https://github.com/a/b/releases/download/v1/mod.jar"))
+        assertTrue(MrPackRules.isAllowedDownload("https://raw.githubusercontent.com/a/b/main/mod.jar"))
+        assertTrue(MrPackRules.isAllowedDownload("https://gitlab.com/a/b/-/raw/main/mod.jar"))
+
+        // 这个正是 4.0.0 里被写进清单的那一类地址
+        assertFalse(MrPackRules.isAllowedDownload("https://edge.forgecdn.net/files/1/2/mod.jar"))
+        assertFalse(MrPackRules.isAllowedDownload("https://www.curseforge.com/minecraft/mc-mods/x/download/123"))
+        assertFalse(MrPackRules.isAllowedDownload("http://cdn.modrinth.com/data/x/mod.jar"))
+        // 名字像但不是同一个主机
+        assertFalse(MrPackRules.isAllowedDownload("https://cdn.modrinth.com.evil.test/mod.jar"))
+        assertNull(MrPackRules.hostOf("not a url"))
+    }
 }

@@ -22,9 +22,7 @@ import com.movtery.zalithlauncher.transfer.instance.InstanceFolderTransfer
 import com.movtery.zalithlauncher.transfer.mrpack.MrPackInstaller
 import com.movtery.zalithlauncher.transfer.mrpack.MrPackReader
 import com.movtery.zalithlauncher.transfer.mrpack.MrPackRules
-import com.movtery.zalithlauncher.transfer.mrpack.MrPackWriter
 import java.io.File
-import java.security.MessageDigest
 
 /**
  * 界面只跟这里打交道：选一个文件进来，或者把一个实例导出去。
@@ -34,15 +32,6 @@ import java.security.MessageDigest
  * `strings.xml` 里 `transfer_error_*` 的键名，界面直接拿去翻译，不用自己拼句子。
  */
 object TransferCoordinator {
-
-    /** 导出的两种形状 */
-    enum class Format {
-        /** 给 Modrinth、Prism、Fold Craft 用的 `.mrpack` */
-        MRPACK,
-
-        /** 给 Pojav、Amethyst 用的普通目录压缩包 */
-        FOLDER
-    }
 
     sealed interface Outcome {
         data class Imported(
@@ -187,55 +176,25 @@ object TransferCoordinator {
     }
 
     /**
-     * 把一个实例导出去。[mods] 只在 [Format.MRPACK] 时用得上：那是实例里每个模组
-     * 的下载地址和哈希，[modInput] 可以从文件算出来。
+     * 把一个实例导成一个普通目录压缩包，给 Pojav、Amethyst 这类只认目录的启动器。
+     *
+     * `.mrpack` 的导出走已有的导出流程（`PackType.Modrinth`），不在这里重复一遍：
+     * 同一个格式有两套写出代码，就是今天那个把 CurseForge 地址写进清单的 bug 的来源。
      */
     fun exportInstance(
         instance: File,
         out: File,
-        format: Format,
-        marker: InstanceFolderTransfer.Marker,
-        dependencies: Map<String, String> = emptyMap(),
-        mods: List<MrPackWriter.ModInput> = emptyList()
+        marker: InstanceFolderTransfer.Marker
     ): Outcome {
         if (!instance.isDirectory) return Outcome.Failed("transfer_error_unreadable")
 
-        return when (format) {
-            Format.FOLDER -> when (val result = InstanceFolderTransfer.export(instance, out, marker)) {
-                is InstanceFolderTransfer.ExportResult.Exported ->
-                    Outcome.Exported(result.file, result.files, overrides = 0)
+        return when (val result = InstanceFolderTransfer.export(instance, out, marker)) {
+            is InstanceFolderTransfer.ExportResult.Exported ->
+                Outcome.Exported(result.file, result.files, overrides = 0)
 
-                else -> Outcome.Failed("transfer_error_write_failed")
-            }
-
-            Format.MRPACK -> {
-                val plan = MrPackWriter.plan(
-                    name = marker.name.ifBlank { instance.name },
-                    versionId = marker.minecraftVersion.ifBlank { "1.0.0" },
-                    summary = null,
-                    dependencies = dependencies,
-                    mods = mods,
-                    instanceDir = instance
-                )
-                if (plan.fileCount == 0) return Outcome.Failed("transfer_error_empty_pack")
-                runCatching { MrPackWriter.write(plan, instance, out) }
-                    .map { Outcome.Exported(out, plan.manifest.files.size, plan.overrides.size) }
-                    .getOrElse { Outcome.Failed("transfer_error_write_failed") }
-            }
+            else -> Outcome.Failed("transfer_error_write_failed")
         }
     }
-
-    /**
-     * 给实例里的一个模组算好哈希，界面上把它和它的下载地址一起交进来。
-     */
-    fun modInput(file: File, path: String, urls: List<String> = emptyList()): MrPackWriter.ModInput =
-        MrPackWriter.ModInput(
-            path = path,
-            urls = urls,
-            sha1 = digest(file, "SHA-1"),
-            sha512 = digest(file, "SHA-512"),
-            fileSize = file.length()
-        )
 
     /** 把拒绝理由翻成 `strings.xml` 里的键名 */
     fun keyFor(problem: MrPackRules.Problem?): String = when (problem) {
@@ -248,20 +207,6 @@ object TransferCoordinator {
         MrPackRules.Problem.NO_DOWNLOAD_URL -> "transfer_error_no_download"
         MrPackRules.Problem.EMPTY_PACK -> "transfer_error_empty_pack"
         MrPackRules.Problem.UNREADABLE_MANIFEST, null -> "transfer_error_unreadable"
-    }
-
-    private fun digest(file: File, algorithm: String): String {
-        if (!file.isFile) return ""
-        val md = MessageDigest.getInstance(algorithm)
-        file.inputStream().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                md.update(buffer, 0, read)
-            }
-        }
-        return md.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun File.nameWithoutExtension(): String =

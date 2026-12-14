@@ -74,6 +74,29 @@ object MrPackRules {
     }
 
     /**
+     * 规范允许出现在 `files[].downloads` 里的主机。
+     * 精确匹配，不做子域放行：多放一个子域就是多一个别人能控制的下载源。
+     */
+    val ALLOWED_HOSTS = setOf(
+        "cdn.modrinth.com",
+        "github.com",
+        "raw.githubusercontent.com",
+        "gitlab.com"
+    )
+
+    /** 取主机名；不是 https 就当作不可用，因为规范只认 https */
+    fun hostOf(url: String): String? {
+        if (!url.startsWith("https://", ignoreCase = true)) return null
+        return runCatching { java.net.URI(url).host?.lowercase() }.getOrNull()
+    }
+
+    /** 这个地址能不能写进 `files[]` */
+    fun isAllowedDownload(url: String): Boolean {
+        val host = hostOf(url) ?: return false
+        return host in ALLOWED_HOSTS
+    }
+
+    /**
      * 路径安不安全。
      *
      * 规范自己就提醒过这件事：`..`、开头的斜杠、盘符，任何一个都能把文件写到实例目录外面去。

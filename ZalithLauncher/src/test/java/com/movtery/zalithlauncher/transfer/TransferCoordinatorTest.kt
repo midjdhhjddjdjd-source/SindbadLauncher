@@ -125,7 +125,7 @@ class TransferCoordinatorTest {
         out.deleteOnExit()
 
         val marker = com.movtery.zalithlauncher.transfer.instance.InstanceFolderTransfer.Marker(name = "Source", minecraftVersion = "1.21.4")
-        val exported = TransferCoordinator.exportInstance(instance, out, TransferCoordinator.Format.FOLDER, marker)
+        val exported = TransferCoordinator.exportInstance(instance, out, marker)
         assertTrue(exported is TransferCoordinator.Outcome.Exported)
 
         val back = TransferCoordinator.importFrom(out, home, MrPackInstaller.Source { _, _ -> false })
