@@ -1763,4 +1763,31 @@
     <string name="decision_notification_undo">ارجّع</string>
     <string name="settings_launcher_decision_layer_title">خلي اللانشر يظبط إعداد واحد</string>
     <string name="settings_launcher_decision_layer_summary">بعد 3 تشغيلات بطيئة، أو كراش بيسمّي مود بدليل، اللانشر ممكن يغيّر إعداد واحد للنسخة دي: الرام، دقة الرسم، إعدادات الجهاز الضعيف، أو تعطيل المود ده. كل تغيير بيبان في سجل تشغيل النسخة بالرقم اللي وراه وزرار واحد يرجّعه. لو قفلت ده، بيقف خالص.</string>
+
+    <!-- 跨启动器迁移：导入 / 导出 -->
+    <string name="transfer_import_title">استيراد نسخة</string>
+    <string name="transfer_import_pick">اختر ملفًا</string>
+    <string name="transfer_import_hint">ملف ‎.mrpack‎ من مودرينث، أو مجلد نسخة مضغوط صادر من مشغّل آخر.</string>
+    <string name="transfer_import_running">جارٍ الاستيراد…</string>
+    <string name="transfer_import_done">تم استيراد «%1$s» بـ %2$d ملفًا.</string>
+    <string name="transfer_export_title">تصدير هذه النسخة</string>
+    <string name="transfer_export_as_mrpack">تصدير بصيغة ‎.mrpack‎</string>
+    <string name="transfer_export_as_folder">تصدير كمجلد مضغوط</string>
+    <string name="transfer_export_running">جارٍ التصدير…</string>
+    <string name="transfer_export_done">تم تصدير %1$d ملفًا.</string>
+    <string name="transfer_export_files_in_overrides">تم وضع %1$d من المودات داخل الملف نفسه لعدم وجود رابط تنزيل مسموح به.</string>
+
+    <!-- 导入失败的原因، واحدة واحدة -->
+    <string name="transfer_error_instance_exists">توجد نسخة بهذا الاسم بالفعل. لم يتغيّر شيء.</string>
+    <string name="transfer_error_unreadable">تعذّر قراءة هذا الملف كنسخة أو كحزمة مودات.</string>
+    <string name="transfer_error_unsafe_path">حاولت الحزمة الكتابة خارج مجلد النسخة (%1$s). لم يتم استيراد أي شيء.</string>
+    <string name="transfer_error_unsupported_version">إصدار صيغة هذه الحزمة غير مدعوم.</string>
+    <string name="transfer_error_not_minecraft">هذه الحزمة ليست لماينكرافت.</string>
+    <string name="transfer_error_missing_game_version">الحزمة لا تحدد إصدار ماينكرافت المطلوب.</string>
+    <string name="transfer_error_unsupported_loader">تحتاج الحزمة إلى مُحمّل مودات لا يستطيع هذا المشغّل تثبيته.</string>
+    <string name="transfer_error_missing_hashes">الحزمة تفتقد بصمات التحقق اللازمة لفحص ملفاتها.</string>
+    <string name="transfer_error_no_download">الحزمة تسرد ملفات بلا عنوان تنزيل آمن.</string>
+    <string name="transfer_error_empty_pack">لا تحتوي الحزمة على أي ملفات.</string>
+    <string name="transfer_error_download_failed">تعذّر تنزيل %1$d ملفًا أو لم تطابق بصمتها: %2$s. لم يتم تثبيت شيء.</string>
+    <string name="transfer_error_write_failed">فشلت كتابة النسخة. لم يبقَ أي أثر.</string>
 </resources>
