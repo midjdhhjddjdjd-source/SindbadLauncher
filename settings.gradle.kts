@@ -15,9 +15,9 @@ pluginManagement {
     }
 }
 
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version("1.0.0")
-}
+// 不再使用 foojay 工具链解析插件：构建里没有任何地方声明 jvmToolchain，
+// 它唯一的实际作用是在每次构建时多打一次插件门户，而门户一抽风整个矩阵就红。
+// CI 和本地都显式装了 JDK，去掉它不影响工具链。
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
