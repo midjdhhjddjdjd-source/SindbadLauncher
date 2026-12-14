@@ -73,7 +73,8 @@ class ModrinthPack(
             ModFile(
                 outputFile = File(targetFolder, manifestFile.path),
                 downloadUrls = secureDownloads.toTypedArray().mapMCIMMirrorUrls(),
-                sha1 = manifestFile.hashes.sha1
+                sha1 = manifestFile.hashes.sha1,
+                sha512 = manifestFile.hashes.sha512
             )
         }
 

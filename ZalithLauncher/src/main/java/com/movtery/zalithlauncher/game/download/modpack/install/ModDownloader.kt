@@ -151,11 +151,29 @@ class ModDownloader(
         val urls = file.downloadUrls ?: throw FileNotFoundException("No download url for ${file.outputFile}")
         val output = file.outputFile ?: throw FileNotFoundException("No target file for mod")
 
-        return DownloadTask(
+        val task = DownloadTask(
             urls = urls,
             verifyIntegrity = true,
             targetFile = output,
             sha1 = file.sha1
         )
+
+        // 下载引擎只校验 SHA-1。整合包的清单里两个哈希都给了，第二个不验就等于白给，
+        // 所以下完之后在这里再验一次 SHA-512：对不上就删掉并报错，让安装停下来。
+        val expectedSha512 = file.sha512
+        if (!expectedSha512.isNullOrBlank()) {
+            task.fileDownloadedTask = {
+                val actual = org.jackhuang.hmcl.util.DigestUtils.digestToString(
+                    "SHA-512",
+                    output.toPath()
+                )
+                if (!actual.equals(expectedSha512, ignoreCase = true)) {
+                    output.delete()
+                    throw DownloadFailedException("SHA-512 mismatch for ${output.name}")
+                }
+            }
+        }
+
+        return task
     }
 }

@@ -28,5 +28,10 @@ data class ModFile(
     val outputFile: File? = null,
     val downloadUrls: List<String>? = null,
     val sha1: String? = null,
+    /**
+     * 清单里的 SHA-512。整合包格式要求两个哈希都在，但下载引擎一直只校验 SHA-1，
+     * 所以这里把第二个也带上，下完之后自己验一遍。
+     */
+    val sha512: String? = null,
     val getFile: (suspend () -> ModFile)? = null
 )
