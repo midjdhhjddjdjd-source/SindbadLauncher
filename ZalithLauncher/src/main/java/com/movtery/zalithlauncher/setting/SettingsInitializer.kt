@@ -52,7 +52,7 @@ val ALL_SETTINGS_REGISTRIES: List<SettingsRegistry> = listOf(
 /**
  * 低内存设备默认渲染分辨率百分比
  */
-private const val LOW_END_RESOLUTION_RATIO = 80
+internal const val LOW_END_RESOLUTION_RATIO = 80
 
 /**
  * 初始化处理所有设置项

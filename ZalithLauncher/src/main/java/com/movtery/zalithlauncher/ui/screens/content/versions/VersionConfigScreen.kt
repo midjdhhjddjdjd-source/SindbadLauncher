@@ -21,6 +21,8 @@ package com.movtery.zalithlauncher.ui.screens.content.versions
 import android.os.Build
 import android.os.Vibrator
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -34,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,13 +58,16 @@ import com.movtery.zalithlauncher.game.renderer.loadRenderer
 import com.movtery.zalithlauncher.game.support.touch_controller.VibrationHandler
 import com.movtery.zalithlauncher.game.version.installed.GraphicsApi
 import com.movtery.zalithlauncher.game.version.installed.SettingState
+import com.movtery.zalithlauncher.game.options.GameVideoOptions
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionConfig
 import com.movtery.zalithlauncher.setting.GameSettings
+import com.movtery.zalithlauncher.setting.LOW_END_RESOLUTION_RATIO
 import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.setting.unit.floatRange
 import com.movtery.zalithlauncher.setting.unit.getOrMin
 import com.movtery.zalithlauncher.ui.AndroidStringText
+import com.movtery.zalithlauncher.ui.components.TitleAndSummary
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.AnimatedColumn
@@ -147,6 +153,16 @@ fun VersionConfigScreen(
                 .padding(all = 12.dp),
             isVisible = isVisible
         ) {
+            AnimatedItem { ctx ->
+                LowEndProfileCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animated(ctx),
+                    version = version,
+                    showToast = showToast
+                )
+            }
+
             AnimatedItem { ctx ->
                 VersionConfigs(
                     modifier = Modifier
@@ -632,6 +648,100 @@ private fun saveConfigAsync(
                     message = androidText(e.getMessageOrToString())
                 )
             )
+        }
+    }
+}
+
+/**
+ * 一键低配：改游戏自己的 options.txt，再把启动器的两个画面设置压到低配值。
+ *
+ * 点之前先备份 options.txt，改完可以一键还原。
+ */
+@Composable
+private fun LowEndProfileCard(
+    version: Version,
+    showToast: (AndroidStringText) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var hasBackup by remember(version) { mutableStateOf(GameVideoOptions.hasBackup(version)) }
+    var working by remember(version) { mutableStateOf(false) }
+
+    SettingsCard(
+        modifier = modifier,
+        position = CardPosition.Single
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(all = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TitleAndSummary(
+                modifier = Modifier.weight(1f),
+                title = stringResource(R.string.versions_low_end_title),
+                summary = stringResource(R.string.versions_low_end_summary)
+            )
+            if (hasBackup) {
+                IconButton(
+                    enabled = !working,
+                    onClick = {
+                        scope.launch(Dispatchers.IO) {
+                            val restored = GameVideoOptions.restore(version)
+                            withContext(Dispatchers.Main) {
+                                hasBackup = GameVideoOptions.hasBackup(version)
+                                showToast(
+                                    androidText(
+                                        if (restored) R.string.versions_low_end_restored
+                                        else R.string.versions_low_end_restore_failed
+                                    )
+                                )
+                            }
+                        }
+                    }
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_undo),
+                        contentDescription = stringResource(R.string.versions_low_end_restore)
+                    )
+                }
+            }
+            IconButton(
+                enabled = !working,
+                onClick = {
+                    working = true
+                    scope.launch(Dispatchers.IO) {
+                        val result = runCatching {
+                            val applied = GameVideoOptions.applyLowEnd(context, version)
+                            //启动器这边的两个画面设置也压到低配值
+                            if (RendererSettings.resolutionRatio.getValue() > LOW_END_RESOLUTION_RATIO) {
+                                RendererSettings.resolutionRatio.save(LOW_END_RESOLUTION_RATIO)
+                            }
+                            if (!RendererSettings.sustainedPerformance.getValue()) {
+                                RendererSettings.sustainedPerformance.save(true)
+                            }
+                            applied
+                        }
+                        withContext(Dispatchers.Main) {
+                            working = false
+                            hasBackup = GameVideoOptions.hasBackup(version)
+                            result.onSuccess { applied ->
+                                showToast(
+                                    androidText(R.string.versions_low_end_applied, applied.changedKeys)
+                                )
+                            }.onFailure {
+                                showToast(androidText(R.string.versions_low_end_failed))
+                            }
+                        }
+                    }
+                }
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_check),
+                    contentDescription = stringResource(R.string.versions_low_end_apply)
+                )
+            }
         }
     }
 }

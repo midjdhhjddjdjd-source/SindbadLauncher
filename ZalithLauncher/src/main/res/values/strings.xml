@@ -1444,6 +1444,14 @@
     <!-- Button on the version overview page to share the running log; also the log screen title -->
     <string name="versions_overview_log">Running Log</string>
     <!-- Section header for version-specific settings on the version config page -->
+    <string name="versions_low_end_title">One-tap low-end profile</string>
+    <string name="versions_low_end_summary">Writes low video settings into this version\'s options.txt and drops the launcher resolution to 80 percent. The file is backed up first, so you can put it back from here.</string>
+    <string name="versions_low_end_apply">Apply the low-end profile</string>
+    <string name="versions_low_end_restore">Put options.txt back</string>
+    <string name="versions_low_end_applied">Low-end profile applied: %1$d video settings written to options.txt, launcher resolution now 80 percent.</string>
+    <string name="versions_low_end_failed">Could not write options.txt. Check that the game folder is writable.</string>
+    <string name="versions_low_end_restored">options.txt is back to what it was before the profile.</string>
+    <string name="versions_low_end_restore_failed">Could not restore options.txt from the backup.</string>
     <string name="versions_config_version_settings">Version-Specific Settings</string>
     <!-- Section header for game-specific settings on the version config page -->
     <string name="versions_config_game_settings">Game-Specific Settings</string>

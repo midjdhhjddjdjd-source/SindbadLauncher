@@ -742,6 +742,14 @@
     <string name="versions_overview_logs_folder">مجلد السجلات</string>
     <string name="versions_overview_crash_report_folder">مجلد تقارير الأعطال</string>
     <string name="versions_overview_log">سجل التشغيل</string>
+    <string name="versions_low_end_title">ملف الأداء المنخفض بضغطة</string>
+    <string name="versions_low_end_summary">يكتب إعدادات رسم خفيفة في options.txt لهذا الإصدار، وينزّل دقة العرض في المشغّل إلى 80 بالمئة. الملف يُنسخ احتياطياً أولاً، وتقدر ترجّعه من هنا.</string>
+    <string name="versions_low_end_apply">طبّق ملف الأداء المنخفض</string>
+    <string name="versions_low_end_restore">رجّع options.txt</string>
+    <string name="versions_low_end_applied">تم تطبيق ملف الأداء المنخفض: كُتبت %1$d إعدادات في options.txt، ودقة العرض صارت 80 بالمئة.</string>
+    <string name="versions_low_end_failed">ما قدرنا نكتب options.txt. تأكد أن مجلد اللعبة قابل للكتابة.</string>
+    <string name="versions_low_end_restored">رجع options.txt مثل ما كان قبل الملف.</string>
+    <string name="versions_low_end_restore_failed">ما قدرنا نرجّع options.txt من النسخة الاحتياطية.</string>
     <string name="versions_config_version_settings">إعدادات خاصة بالإصدار</string>
     <string name="versions_config_game_settings">إعدادات خاصة باللعبة</string>
     <string name="versions_config_support_settings">إعدادات دعم إضافية</string>
