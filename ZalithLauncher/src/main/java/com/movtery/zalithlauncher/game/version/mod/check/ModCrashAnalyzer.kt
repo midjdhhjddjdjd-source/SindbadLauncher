@@ -170,8 +170,13 @@ object ModCrashAnalyzer {
      * 把模组改名停用，不删文件，用户想恢复把后缀去掉就行
      * @return 是否改名成功
      */
-    fun disable(jar: File): Boolean {
-        if (!jar.isFile) return false
+    fun disable(jar: File): Boolean = disableAndGetTarget(jar) != null
+
+    /**
+     * 同 [disable]，但把改名之后的文件返回：撤销要用它才知道改回了什么
+     */
+    fun disableAndGetTarget(jar: File): File? {
+        if (!jar.isFile) return null
         var target = File(jar.parentFile, jar.name + ".disabled")
         if (target.exists()) {
             target = File(jar.parentFile, jar.name + ".disabled-" + System.currentTimeMillis())
@@ -179,6 +184,7 @@ object ModCrashAnalyzer {
         return runCatching { jar.renameTo(target) }
             .onFailure { Logger.error(TAG, "Could not disable ${jar.name}", it) }
             .getOrDefault(false)
+            .let { if (it) target else null }
     }
 
     private fun isErrorLine(line: String): Boolean {

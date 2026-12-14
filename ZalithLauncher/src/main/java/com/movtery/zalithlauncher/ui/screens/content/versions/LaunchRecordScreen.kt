@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.diagnostics.Decision
 import com.movtery.zalithlauncher.game.diagnostics.DecisionEvaluator
+import com.movtery.zalithlauncher.game.diagnostics.DecisionApplier
 import com.movtery.zalithlauncher.game.diagnostics.DecisionStore
 import com.movtery.zalithlauncher.game.diagnostics.LaunchRecord
 import com.movtery.zalithlauncher.game.version.installed.Version
@@ -136,6 +137,10 @@ fun LaunchRecordScreen(
                 DecisionsCard(
                     modifier = Modifier.animated(ctx),
                     decisions = decisions,
+                    onUndo = { decision ->
+                        DecisionApplier.undo(context, version, decision)
+                        revision++
+                    },
                     onRelease = { key ->
                         DecisionStore.release(context, key, version.getVersionName())
                         revision++
@@ -219,6 +224,7 @@ private fun SuggestionCard(
 private fun DecisionsCard(
     modifier: Modifier = Modifier,
     decisions: List<Decision>,
+    onUndo: (Decision) -> Unit,
     onRelease: (String) -> Unit
 ) {
     VersionChunkBackground(
@@ -273,6 +279,15 @@ private fun DecisionsCard(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (decision.state == Decision.State.APPLIED) {
+                                //一按就回到改之前的值，并且把这个设置交给用户
+                                OutlinedButton(
+                                    modifier = Modifier.padding(top = 4.dp),
+                                    onClick = { onUndo(decision) }
+                                ) {
+                                    Text(text = stringResource(R.string.launch_records_decision_undo))
+                                }
+                            }
                             if (decision.state == Decision.State.DISMISSED) {
                                 //锁上就得能解开，否则这个设置就永远没人管了
                                 OutlinedButton(

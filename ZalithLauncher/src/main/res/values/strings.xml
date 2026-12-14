@@ -3377,4 +3377,5 @@
     <string name="launch_records_reason_charging">The slow launches were while charging or while the phone was hot, so they do not count.</string>
     <string name="launch_records_reason_owned">The settings that could help are ones you set yourself, so they were left alone.</string>
     <string name="launch_records_reason_floor">Resolution is already at its lowest step and the low-end profile is already applied.</string>
+    <string name="launch_records_decision_undo">Undo this change</string>
 </resources>

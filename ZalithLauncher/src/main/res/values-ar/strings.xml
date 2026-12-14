@@ -1755,4 +1755,5 @@
     <string name="launch_records_reason_charging">التشغيلات البطيئة كانت وإنت بتشحن أو الموبايل سخن، فمش بتتحسب.</string>
     <string name="launch_records_reason_owned">الإعدادات اللي كانت هتساعد إنت اللي ظبطتها، فاتسابت زي ما هي.</string>
     <string name="launch_records_reason_floor">دقة الرسم وصلت لآخر درجة، وإعدادات الجهاز الضعيف متطبقة أصلاً.</string>
+    <string name="launch_records_decision_undo">ارجّع التغيير ده</string>
 </resources>
