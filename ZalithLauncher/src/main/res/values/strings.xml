@@ -3458,7 +3458,7 @@
     <string name="coop_mods_include">Include a mod fingerprint in the invite</string>
     <string name="coop_mods_preview">Will send: %1$d mods, fingerprint %2$s. No names, no file names, no paths.</string>
     <string name="coop_mods_unreadable">Mod metadata could not be read, so the invite carries no mod fingerprint.</string>
-    <string name="coop_mods_same">The mod IDs and versions detected here match the host's.</string>
-    <string name="coop_mods_different">Your mod set differs from the host's. This cannot tell you which mods differ.</string>
+    <string name="coop_mods_same">Detected mod IDs and versions match those of the host.</string>
+    <string name="coop_mods_different">Detected mod IDs or versions differ from those of the host. This cannot tell you which mods differ.</string>
     <string name="coop_mods_unknown">Mods were not compared: the invite carries no mod fingerprint.</string>
 </resources>
