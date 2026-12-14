@@ -2173,6 +2173,9 @@
     <!-- Description of the gyroscope invert Y axis switch -->
     <string name="settings_control_gyroscope_invert_y_summary">When enabled, rotating the device up or down will control the camera in the opposite direction</string>
     <!-- Title of the gamepad control master switch in Gamepad settings; also in the in-game menu -->
+    <string name="settings_gamepad_diagnostics_title">Controller diagnostics</string>
+    <string name="settings_gamepad_diagnostics_summary">Which input path is active and which controllers the system reports. Tap the arrow to refresh.</string>
+    <string name="settings_gamepad_diagnostics_refresh">Refresh</string>
     <string name="settings_gamepad_title">Gamepad Control</string>
     <!-- Description of the gamepad control master switch in Gamepad settings -->
     <string name="settings_gamepad_summary">Enable or disable gamepad control. If another device is mistakenly recognized as a gamepad, please turn off this option.</string>

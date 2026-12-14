@@ -1116,6 +1116,9 @@
     <string name="settings_control_gyroscope_invert_x_summary">عند التفعيل، تدوير الجهاز يميناً أو يساراً يحرّك الكاميرا في الاتجاه المعاكس</string>
     <string name="settings_control_gyroscope_invert_y_title">عكس المحور Y</string>
     <string name="settings_control_gyroscope_invert_y_summary">عند التفعيل، تدوير الجهاز أعلى أو أسفل يحرّك الكاميرا في الاتجاه المعاكس</string>
+    <string name="settings_gamepad_diagnostics_title">تشخيص اليدات</string>
+    <string name="settings_gamepad_diagnostics_summary">أي مسار إدخال شغّال، وأي يدات يشوفها النظام. اضغط السهم للتحديث.</string>
+    <string name="settings_gamepad_diagnostics_refresh">تحديث</string>
     <string name="settings_gamepad_title">التحكم بيد التحكم</string>
     <string name="settings_gamepad_summary">تفعيل أو تعطيل التحكم بيد التحكم. إذا اعتُبر جهاز آخر بالخطأ يد تحكم، فأوقف هذا الخيار.</string>
     <string name="settings_gamepad_input_mode_title">وضع إدخال يد التحكم</string>

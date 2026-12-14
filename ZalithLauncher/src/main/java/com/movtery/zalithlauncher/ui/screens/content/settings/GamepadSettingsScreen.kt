@@ -20,6 +20,7 @@ package com.movtery.zalithlauncher.ui.screens.content.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,10 +42,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.game.sdl.SdlBridge
 import com.movtery.zalithlauncher.setting.ControlSettings
 import com.movtery.zalithlauncher.setting.enums.GamepadInputMode
 import com.movtery.zalithlauncher.setting.unit.floatRange
@@ -66,6 +69,7 @@ import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.CardPosition
+import com.movtery.zalithlauncher.ui.components.TitleAndSummary
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.IntSliderSettingsCard
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.ListSettingsCard
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.SettingsCard
@@ -178,6 +182,14 @@ BaseScreen(
             contentPadding = PaddingValues(12.dp),
             isVisible = isVisible
         ) {
+            animatedItem { ctx ->
+                ControllerDiagnosticsCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animated(ctx)
+                )
+            }
+
             animatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier
@@ -582,6 +594,52 @@ private fun CreateNewConfigOperation(
                     onDeleteCurrent()
                     onChange(CreateNewConfigOperation.None)
                 }
+            )
+        }
+    }
+}
+
+/**
+ * 手柄诊断卡片：说清楚现在走哪条输入路径，以及系统里能看到哪些手柄。
+ * 手机上没法自己复现手柄问题，这一块就是给用户照着念的。
+ */
+@Composable
+private fun ControllerDiagnosticsCard(
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var lines by remember { mutableStateOf(SdlBridge.diagnostics(context)) }
+
+    SettingsCard(
+        modifier = modifier,
+        position = CardPosition.Single
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(all = 16.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TitleAndSummary(
+                    modifier = Modifier.weight(1f),
+                    title = stringResource(R.string.settings_gamepad_diagnostics_title),
+                    summary = stringResource(R.string.settings_gamepad_diagnostics_summary)
+                )
+                IconButton(
+                    onClick = { lines = SdlBridge.diagnostics(context) }
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_refresh),
+                        contentDescription = stringResource(R.string.settings_gamepad_diagnostics_refresh)
+                    )
+                }
+            }
+            Text(
+                modifier = Modifier.padding(top = 8.dp),
+                text = lines.joinToString("\n"),
+                style = MaterialTheme.typography.labelSmall
             )
         }
     }

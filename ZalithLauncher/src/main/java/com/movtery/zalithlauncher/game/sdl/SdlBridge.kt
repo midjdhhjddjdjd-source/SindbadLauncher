@@ -150,6 +150,42 @@ object SdlBridge {
         }
     }
 
+    /**
+     * 手柄诊断信息：当前走哪条输入路径、SDL 是否已启用、系统里能看到哪些手柄。
+     *
+     * 两条路都存在：游戏要了 SDL 集成时走 SDL（模组能看见手柄），否则走 GLFW 映射。
+     * 手机上没法自己试手柄，所以把这两件事摆到设置里，出问题时报一句就能定位。
+     */
+    @JvmStatic
+    fun diagnostics(context: Context): List<String> {
+        val lines = mutableListOf<String>()
+        val path = when {
+            sdlEnabled && sdlInitialized -> "SDL (visible to mods)"
+            sdlInitialized -> "SDL requested, not active"
+            else -> "GLFW mapping (game did not request SDL)"
+        }
+        lines.add("Input path: $path")
+        lines.add("SDL: enabled=$sdlEnabled initialized=$sdlInitialized hid=${if (hidAcquired) "yes" else "no"}")
+
+        val gamepads = runCatching {
+            val inputManager = context.getSystemService(InputManager::class.java)
+            inputManager?.inputDeviceIds
+                ?.mapNotNull { InputDevice.getDevice(it) }
+                ?.filter { it.isGamepadDevice() }
+                ?: emptyList()
+        }.getOrElse { emptyList() }
+
+        if (gamepads.isEmpty()) {
+            lines.add("Controllers: none detected")
+        } else {
+            lines.add("Controllers: ${gamepads.size}")
+            gamepads.forEach { device ->
+                lines.add("  ${device.name} (${device.descriptor})")
+            }
+        }
+        return lines
+    }
+
     @JvmStatic
     @Synchronized
     fun markSdlInitialized(): Boolean {
