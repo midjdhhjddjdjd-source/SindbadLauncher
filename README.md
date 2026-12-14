@@ -24,9 +24,7 @@ Sindbad Launcher is a fork of [Zalith Launcher 2](https://github.com/ZalithLaunc
 - **Backup and restore** of settings, accounts, skins and capes.
 - **A Rust fingerprint path** for mod hashing (SHA-1 and CurseForge's MurmurHash2) with the original Kotlin implementation kept as a fallback and a parity test in CI.
 - **Horizon**, an experimental second engine (MIT), available on arm64 from Settings. The Java launch path is unchanged and remains the default.
-- **Per-version resolution scale**, so a heavy modpack can render lower without dragging the vanilla instance next to it down with it.
-
-Work in progress on the `4.0-foundation` branch: per-launch performance and crash records, a version screen that shows them, and a decision layer that may only suggest changes — never apply them — until it is approved. Nothing in a shipped build changes a setting by itself.
+Work in progress on the `4.0-foundation` branch, not in a release yet: per-version resolution scale (so a heavy modpack can render lower without dragging the vanilla instance next to it down), per-launch performance and crash records, a version screen that shows them, and a decision layer that may only suggest changes — never apply them — until it is approved. Nothing in a shipped build changes a setting by itself.
 
 ## Install
 
