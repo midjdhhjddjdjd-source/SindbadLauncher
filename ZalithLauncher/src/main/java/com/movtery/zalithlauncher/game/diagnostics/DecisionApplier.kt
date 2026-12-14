@@ -50,7 +50,7 @@ object DecisionApplier {
         val versionName = version.getVersionName()
         val config = version.getVersionConfig()
 
-        val applied: Pair<String, String>? = when (suggestion) {
+        val applied: Pair<String, String> = when (suggestion) {
             is DecisionEvaluator.Suggestion.RaiseMemory -> {
                 val from = config.ramAllocation
                 config.ramAllocation = suggestion.proposedMb
