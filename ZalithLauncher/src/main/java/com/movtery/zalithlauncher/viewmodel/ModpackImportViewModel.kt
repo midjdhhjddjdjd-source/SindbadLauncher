@@ -263,6 +263,12 @@ fun ModpackImportOperation(
                                 Text(text = stringResource(R.string.import_modpack_not_supported_formats))
                                 AllSupportPackDisplay(modifier = Modifier.fillMaxWidth())
                             }
+                            UnsupportedPackReason.UnsafePath -> Text(text = stringResource(R.string.import_modpack_reject_unsafe_path))
+                            UnsupportedPackReason.UnsupportedLoader -> Text(text = stringResource(R.string.import_modpack_reject_loader))
+                            UnsupportedPackReason.MissingGameVersion -> Text(text = stringResource(R.string.import_modpack_reject_no_version))
+                            UnsupportedPackReason.UnsupportedFormatVersion -> Text(text = stringResource(R.string.import_modpack_reject_format_version))
+                            UnsupportedPackReason.NotMinecraft -> Text(text = stringResource(R.string.import_modpack_reject_not_minecraft))
+                            UnsupportedPackReason.NoDownloadUrl -> Text(text = stringResource(R.string.import_modpack_reject_no_url))
                         }
                     }
                 },

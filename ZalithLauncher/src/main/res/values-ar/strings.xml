@@ -1807,4 +1807,10 @@
     <string name="coop_could_not_connect">تعذّر الوصول إلى هذه الغرفة. تحقق من الرمز ومن أن المضيف ما زال يستضيف.</string>
     <string name="coop_leave">اخرج من الغرفة</string>
     <string name="coop_needs_terracotta">شغّل الشبكة الافتراضية من إعدادات اللعب الجماعي أولًا؛ الغرفة تعمل عليها.</string>
+    <string name="import_modpack_reject_unsafe_path">يحاول هذا المودباك الكتابة خارج مجلد النسخة، لذلك تم رفضه.</string>
+    <string name="import_modpack_reject_loader">يحتاج هذا المودباك إلى محمّل مودات لا يستطيع المشغّل تثبيته.</string>
+    <string name="import_modpack_reject_no_version">لا يحدد هذا المودباك إصدار ماينكرافت الذي يحتاجه.</string>
+    <string name="import_modpack_reject_format_version">يستخدم هذا المودباك إصدار صيغة لا يفهمه المشغّل.</string>
+    <string name="import_modpack_reject_not_minecraft">هذا المودباك ليس لماينكرافت.</string>
+    <string name="import_modpack_reject_no_url">لا يحتوي هذا المودباك على عنوان تنزيل آمن لملفاته.</string>
 </resources>

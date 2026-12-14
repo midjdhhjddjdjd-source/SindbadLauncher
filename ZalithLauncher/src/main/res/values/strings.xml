@@ -3429,4 +3429,10 @@
     <string name="coop_could_not_connect">Could not reach that room. Check the code and that the host is still hosting.</string>
     <string name="coop_leave">Leave the room</string>
     <string name="coop_needs_terracotta">Turn on the virtual LAN in multiplayer settings first; the room runs on it.</string>
+    <string name="import_modpack_reject_unsafe_path">This modpack tries to write outside the instance folder, so it was rejected.</string>
+    <string name="import_modpack_reject_loader">This modpack needs a mod loader the launcher cannot install.</string>
+    <string name="import_modpack_reject_no_version">This modpack does not say which Minecraft version it needs.</string>
+    <string name="import_modpack_reject_format_version">This modpack uses a format version the launcher does not understand.</string>
+    <string name="import_modpack_reject_not_minecraft">This modpack is not for Minecraft.</string>
+    <string name="import_modpack_reject_no_url">This modpack lists no secure download address for its files.</string>
 </resources>
