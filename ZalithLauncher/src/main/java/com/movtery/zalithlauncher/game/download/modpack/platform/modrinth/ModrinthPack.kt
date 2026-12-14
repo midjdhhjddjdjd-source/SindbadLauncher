@@ -69,14 +69,21 @@ class ModrinthPack(
             )
         }
 
+        // 清单得说清楚是哪个 Minecraft 版本，不然装出来的实例没有可启动的目标
+        if (manifest.dependencies["minecraft"].isNullOrBlank()) {
+            throw PackNotSupportedException(UnsupportedPackReason.MissingGameVersion)
+        }
+
         //获取加载器信息
         val loaders = manifest.dependencies.entries.mapNotNull { (id, version) ->
             when (id) {
+                "minecraft" -> null
                 "forge" -> ModLoader.FORGE to version
                 "neoforge" -> ModLoader.NEOFORGE to version
                 "fabric-loader" -> ModLoader.FABRIC to version
                 "quilt-loader" -> ModLoader.QUILT to version
-                else -> null
+                // 点了一个我们不认识的依赖：与其装出一个缺加载器的实例，不如现在拒绝
+                else -> throw PackNotSupportedException(UnsupportedPackReason.UnsupportedLoader)
             }
         }
 

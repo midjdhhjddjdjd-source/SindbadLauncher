@@ -47,5 +47,16 @@ enum class UnsupportedPackReason(
      * 清单里有指向实例目录之外的路径。
      * 这不是格式问题，是有人写了一个会往外写文件的包，所以整包拒绝。
      */
-    UnsafePath("The modpack tries to write outside the instance folder.")
+    UnsafePath("The modpack tries to write outside the instance folder."),
+
+    /**
+     * 清单点了一个我们装不上的加载器（或者一个根本不是加载器的依赖）。
+     * 装下去的结果是一个缺了加载器的实例，启动就崩，还不如在这里说清楚。
+     */
+    UnsupportedLoader("The modpack needs a mod loader this launcher cannot install."),
+
+    /**
+     * 清单没说自己要哪个 Minecraft 版本。
+     */
+    MissingGameVersion("The modpack does not say which Minecraft version it needs.")
 }
