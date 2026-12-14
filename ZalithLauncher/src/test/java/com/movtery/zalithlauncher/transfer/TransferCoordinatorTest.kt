@@ -18,7 +18,6 @@
 
 package com.movtery.zalithlauncher.transfer
 
-import com.movtery.zalithlauncher.transfer.mrpack.MrPackInstaller
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertTrue
 import org.junit.Test
@@ -84,34 +83,13 @@ class TransferCoordinatorTest {
     fun aFolderZipIsRecognisedAndImported() {
         val home = versionsHome()
         val pack = zipOf("MyPack.zip", mapOf("mods/a.jar" to "a", "options.txt" to "b"))
-        val result = TransferCoordinator.importFrom(pack, home, MrPackInstaller.Source { _, _ -> false })
+        val result = TransferCoordinator.importFrom(pack, home)
         assertTrue(result is TransferCoordinator.Outcome.Imported)
         val imported = result as TransferCoordinator.Outcome.Imported
         assertTrue(File(home, imported.name + "/mods/a.jar").exists())
         assertEquals(2, imported.files)
         assertTrue(imported.markerMissing)
         assertEquals("b", File(home, imported.name + "/options.txt").readText())
-    }
-
-    @Test
-    fun anMrPackIsRecognisedByItsExtension() {
-        val home = versionsHome()
-        val notAPack = File.createTempFile("broken-", ".mrpack")
-        notAPack.deleteOnExit()
-        notAPack.writeText("not a zip")
-        val result = TransferCoordinator.importFrom(notAPack, home, MrPackInstaller.Source { _, _ -> false })
-        assertTrue(result is TransferCoordinator.Outcome.Failed)
-        assertEquals(
-            "transfer_error_unreadable",
-            (result as TransferCoordinator.Outcome.Failed).messageKey
-        )
-    }
-
-    @Test
-    fun everyRefusalHasItsOwnMessageKey() {
-        assertEquals("transfer_error_unsafe_path", TransferCoordinator.keyFor(com.movtery.zalithlauncher.transfer.mrpack.MrPackRules.Problem.UNSAFE_PATH))
-        assertEquals("transfer_error_unsupported_loader", TransferCoordinator.keyFor(com.movtery.zalithlauncher.transfer.mrpack.MrPackRules.Problem.UNSUPPORTED_LOADER))
-        assertEquals("transfer_error_unreadable", TransferCoordinator.keyFor(null))
     }
 
     @Test
@@ -128,7 +106,7 @@ class TransferCoordinatorTest {
         val exported = TransferCoordinator.exportInstance(instance, out, marker)
         assertTrue(exported is TransferCoordinator.Outcome.Exported)
 
-        val back = TransferCoordinator.importFrom(out, home, MrPackInstaller.Source { _, _ -> false })
+        val back = TransferCoordinator.importFrom(out, home)
         assertTrue(back is TransferCoordinator.Outcome.Imported)
         // 源实例还在，所以导入的那个拿到了 "(2)"
         assertEquals("Source (2)", (back as TransferCoordinator.Outcome.Imported).name)

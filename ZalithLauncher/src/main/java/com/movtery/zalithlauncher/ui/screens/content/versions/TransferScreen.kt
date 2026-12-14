@@ -46,7 +46,6 @@ import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.context.copyLocalFile
 import com.movtery.zalithlauncher.context.writeLocalFile
 import com.movtery.zalithlauncher.game.version.installed.Version
-import com.movtery.zalithlauncher.transfer.HttpSource
 import com.movtery.zalithlauncher.transfer.TransferCoordinator
 import com.movtery.zalithlauncher.transfer.instance.InstanceFolderTransfer
 import com.movtery.zalithlauncher.ui.base.BaseScreen
@@ -127,7 +126,7 @@ fun TransferScreen(
                     val temp = File(context.cacheDir, "transfer-import-${System.currentTimeMillis()}-$pickedName")
                     context.copyLocalFile(uri, temp)
                     val versionsHome = File(version.getVersionsFolder())
-                    val result = TransferCoordinator.importFrom(temp, versionsHome, HttpSource)
+                    val result = TransferCoordinator.importFrom(temp, versionsHome)
                     temp.delete()
                     result
                 }.onFailure {

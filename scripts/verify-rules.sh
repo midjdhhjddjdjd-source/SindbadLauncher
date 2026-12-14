@@ -67,8 +67,6 @@ RULES=(
   "$SRC/main/java/com/movtery/zalithlauncher/game/coop/CoopSession.kt"
   "$SRC/main/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackManifest.kt"
   "$SRC/main/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackRules.kt"
-  "$SRC/main/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackReader.kt"
-  "$SRC/main/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackInstaller.kt"
   "$SRC/main/java/com/movtery/zalithlauncher/transfer/instance/InstanceFolderTransfer.kt"
   "$SRC/main/java/com/movtery/zalithlauncher/transfer/TransferCoordinator.kt"
   "$SRC/main/java/com/movtery/zalithlauncher/importer/SharedContentPlan.kt"
@@ -77,8 +75,6 @@ RULES=(
 TESTS=(
   "$SRC/test/java/com/movtery/zalithlauncher/game/coop/CoopInviteTest.kt"
   "$SRC/test/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackRulesTest.kt"
-  "$SRC/test/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackReaderTest.kt"
-  "$SRC/test/java/com/movtery/zalithlauncher/transfer/mrpack/MrPackInstallerTest.kt"
   "$SRC/test/java/com/movtery/zalithlauncher/transfer/instance/InstanceFolderTransferTest.kt"
   "$SRC/test/java/com/movtery/zalithlauncher/transfer/TransferCoordinatorTest.kt"
   "$SRC/test/java/com/movtery/zalithlauncher/importer/SharedContentPlanTest.kt"
@@ -99,8 +95,6 @@ java -cp "$TOOLS/out:$TOOLS/testout:$TOOLS/kotlinc/lib/kotlin-stdlib.jar:$LIBS" 
   com.movtery.zalithlauncher.game.coop.CoopInviteTest \
   com.movtery.zalithlauncher.game.coop.CoopSessionTest \
   com.movtery.zalithlauncher.transfer.mrpack.MrPackRulesTest \
-  com.movtery.zalithlauncher.transfer.mrpack.MrPackReaderTest \
-  com.movtery.zalithlauncher.transfer.mrpack.MrPackInstallerTest \
   com.movtery.zalithlauncher.transfer.instance.InstanceFolderTransferTest \
   com.movtery.zalithlauncher.transfer.TransferCoordinatorTest \
   com.movtery.zalithlauncher.importer.SharedContentPlanTest
