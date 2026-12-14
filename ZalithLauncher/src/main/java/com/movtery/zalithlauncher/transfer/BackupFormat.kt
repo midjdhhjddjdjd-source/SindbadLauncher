@@ -112,6 +112,12 @@ data class AccountSnapshot(
     val xUid: String? = null,
     val otherBaseUrl: String? = null,
     val otherAccount: String? = null,
+    /**
+     * authlib-injector 账号存的密码。
+     *
+     * 少了它，备份再恢复回来的账号就登不上了：设置页里那个密码框会变空。
+     */
+    val otherPassword: String? = null,
     val accountType: String? = null,
     val skinModelType: String = SkinModelType.NONE.name
 )
@@ -141,6 +147,7 @@ fun Account.toSnapshot(): AccountSnapshot = AccountSnapshot(
     xUid = xUid,
     otherBaseUrl = otherBaseUrl,
     otherAccount = otherAccount,
+    otherPassword = otherPassword,
     accountType = accountType,
     skinModelType = skinModelType.name
 )
@@ -156,6 +163,7 @@ fun AccountSnapshot.toAccount(): Account = Account(
     xUid = xUid,
     otherBaseUrl = otherBaseUrl,
     otherAccount = otherAccount,
+    otherPassword = otherPassword,
     accountType = accountType,
     skinModelType = SkinModelType.values().firstOrNull { it.name == skinModelType } ?: SkinModelType.NONE
 )

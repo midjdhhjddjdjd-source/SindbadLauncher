@@ -21,11 +21,17 @@ package com.movtery.zalithlauncher.utils.file
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jackhuang.hmcl.util.DigestUtils
+import org.junit.Ignore
 import org.junit.Test
 import java.io.File
 
 class FileTest {
 
+    @Ignore(
+        "Reads a hardcoded path from the author's Windows machine "
+            + "(F:\\Download\\geckolib-forge-1.21.8-5.2.2.jar). It cannot pass anywhere else; "
+            + "the fixture it needs is not in the repository."
+    )
     @Test
     fun testCalculateFileSha1() {
         val file = File("F:\\Download\\geckolib-forge-1.21.8-5.2.2.jar")

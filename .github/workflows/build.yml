@@ -82,7 +82,19 @@ jobs:
       - name: Build with runtimes downloaded on demand (arm64)
         run: |
           chmod +x gradlew
-          ./gradlew ZalithLauncher:assembleDebug -Darch=arm64 -Pruntime_mode=download
+          # 和五架构那边一样重试：插件解析抽风时一次就红，整条流水线白跑
+          for attempt in 1 2 3; do
+            if ./gradlew ZalithLauncher:assembleDebug -Darch=arm64 -Pruntime_mode=download; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Build failed after 3 attempts"
+              exit 1
+            fi
+            echo "Attempt $attempt failed, stopping the daemon and retrying in 60 seconds"
+            ./gradlew --stop || true
+            sleep 60
+          done
 
       - name: Report the size difference
         run: |
@@ -177,8 +189,10 @@ jobs:
           chmod +x gradlew
           # 整个单元测试集，不再挑着跑：一个没人跑的测试集比没有更糟，
           # 因为它看起来像覆盖率。跑挂了也要把结果留下来，供下一次核对
+          set +e
           FMHASH_LIB="$PWD/rust/fmhash/target/release/libfmhash.so" \
-            ./gradlew ZalithLauncher:testDebugUnitTest --continue || true
+            ./gradlew ZalithLauncher:testDebugUnitTest --continue
+          status=$?
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
           total = fail = err = skip = 0
@@ -200,6 +214,8 @@ jobs:
           for name in bad[:80]:
               print(" -", name)
           PY
+          # 先留下列表再判红：失败的样子和失败本身一样重要
+          exit $status
 
       - name: Build APK for ${{ matrix.arch }}
         run: |

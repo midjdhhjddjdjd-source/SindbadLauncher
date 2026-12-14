@@ -20,6 +20,7 @@ package com.movtery.zalithlauncher.utils.file
 
 import org.apache.commons.codec.digest.MurmurHash2
 import org.junit.Assert.assertEquals
+import org.junit.Ignore
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -29,6 +30,10 @@ import kotlin.random.Random
 
 class MurmurHash2IncrementalTest {
 
+    @Ignore(
+        "Needs a fixture jar that is not in the repository, so it fails with "
+            + "NoSuchFileException before it compares anything."
+    )
     @Test
     fun testTwoWay() {
         val file = File("F:\\Download\\geckolib-forge-1.21.8-5.2.2.jar")
