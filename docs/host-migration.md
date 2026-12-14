@@ -200,3 +200,18 @@ person who will hold them (already the case for the bundle and the source snapsh
 download host is acceptable, an upload there gives a link that survives the account. That last one is
 his decision, not a default: anyone with the link can download the file, and some hosts cannot delete
 it afterwards. It should be a deliberate choice, made once, with that said out loud.
+
+### The scripts that make it real
+
+- `scripts/make-lean-tree.sh <dest> [ref]` writes a source-only tree. It does not carry its own list
+  of what to exclude: it reads `binaries.sha256`, so the tree and the manifest cannot drift apart.
+  The first version of this script had a hand-written exclude list and left 29 binary files in the
+  tree while the manifest still called them missing, which is exactly the failure this avoids.
+- `binaries.sha256` is the manifest: 136 files, 530 MB, one line of `sha256  path` each.
+- `scripts/fetch-binaries.sh <base-url>` downloads each missing file and verifies it, and
+  `--check` verifies without downloading. A wrong hash is a hard failure: the script exits non-zero
+  and says "do not build on this tree". Tested against a local file:// source: fetch, check, tamper
+  (exit 1, mismatch named), and repair all behave.
+
+Measured today: the lean tree is **50 MB**, not 26 MB, because `assets/app_runtime` (22 MB) stays in
+git until a build proves it regenerates. 26 MB is what it becomes once that is proven.
