@@ -140,6 +140,8 @@ private fun ErrorScreenLandscape(
                 CrashType.LAUNCHER_CRASH -> stringResource(R.string.crash_launcher_title, BuildKeys.LAUNCHER_NAME)
                 //游戏运行崩溃了，大概和启动器关系不大，仅展示应用标题
                 CrashType.GAME_CRASH -> BuildKeys.LAUNCHER_NAME
+                //能定位到模组的崩溃同样不是启动器的问题
+                CrashType.MOD_CRASH -> BuildKeys.LAUNCHER_NAME
             }
             Box(
                 modifier = Modifier
