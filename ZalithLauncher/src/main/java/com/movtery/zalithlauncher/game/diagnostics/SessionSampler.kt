@@ -21,8 +21,8 @@ package com.movtery.zalithlauncher.game.diagnostics
 import android.app.ActivityManager
 import android.content.Context
 import android.os.SystemClock
-import com.movtery.zalithlauncher.bridge.CallbackBridge
 import com.movtery.zalithlauncher.utils.logging.Logger
+import org.lwjgl.glfw.CallbackBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
