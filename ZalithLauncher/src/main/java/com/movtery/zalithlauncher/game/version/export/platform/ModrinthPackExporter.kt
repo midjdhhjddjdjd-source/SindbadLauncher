@@ -33,6 +33,7 @@ import com.movtery.zalithlauncher.game.version.export.AbstractExporter
 import com.movtery.zalithlauncher.game.version.export.ExportInfo
 import com.movtery.zalithlauncher.game.version.export.PackType
 import com.movtery.zalithlauncher.game.version.installed.Version
+import com.movtery.zalithlauncher.transfer.mrpack.MrPackWriter
 import com.movtery.zalithlauncher.game.version.mod.enabledMod
 import com.movtery.zalithlauncher.game.version.mod.isDisabled
 import com.movtery.zalithlauncher.ui.androidText
@@ -189,12 +190,19 @@ class ModrinthPackExporter: AbstractExporter(
                                 version.fixedFileUrl() ?: return@async null
                             }
 
+                            // 清单里的下载地址只能是格式规范列出的那几个主机。
+                            // CurseForge 的地址（edge.forgecdn.net 之类）不在其中，
+                            // 写进去导入方要么整包拒绝，要么去一个不受信任的地方拿文件。
+                            // 所以查还是照查，但只有允许的主机才进 files[]；
+                            // 只剩 CurseForge 地址的模组，下面会因为不在清单里而被放进
+                            // client-overrides，跟着包一起走，不需要联网。
                             val links = listOfNotNull(
                                 modrinthDeferred,
                                 curseForgeDeferred.takeIf { packCurseForge }
-                            ).awaitAll().filterNotNull().takeIf {
-                                it.isNotEmpty()
-                            } ?: return@runCatching false
+                            ).awaitAll().filterNotNull()
+                                .filter { MrPackWriter.isAllowedDownload(it) }
+                                .takeIf { it.isNotEmpty() }
+                                ?: return@runCatching false
 
                             val resourceFile = ModrinthManifest.ManifestFile(
                                 path = relativePath(
