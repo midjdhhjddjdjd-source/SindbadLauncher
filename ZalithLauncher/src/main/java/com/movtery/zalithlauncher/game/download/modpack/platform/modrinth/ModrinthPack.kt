@@ -25,6 +25,9 @@ import com.movtery.zalithlauncher.game.download.addon.platform.mcim.mapMCIMMirro
 import com.movtery.zalithlauncher.game.download.modpack.install.ModFile
 import com.movtery.zalithlauncher.game.download.modpack.install.ModPackInfo
 import com.movtery.zalithlauncher.game.download.modpack.install.ModPackInfoTask
+import com.movtery.zalithlauncher.game.download.modpack.install.PackNotSupportedException
+import com.movtery.zalithlauncher.game.download.modpack.install.UnsupportedPackReason
+import com.movtery.zalithlauncher.transfer.mrpack.MrPackRules
 import com.movtery.zalithlauncher.game.download.modpack.platform.PackPlatform
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.file.copyDirectoryContents
@@ -53,6 +56,12 @@ class ModrinthPack(
         val files = manifest.files.mapNotNull { manifestFile ->
             //客户端不支持
             if (manifestFile.env?.client == "unsupported") return@mapNotNull null
+            // 清单里的路径会被直接当成本地文件路径用，所以先过一遍安全检查：
+            // 一个写着 ../../ 的包不该能把文件写到实例目录外面去。
+            // 这里整包拒绝而不是跳过单个文件，因为这不是格式瑕疵，是有人在试探。
+            if (!MrPackRules.isSafePath(manifestFile.path)) {
+                throw PackNotSupportedException(UnsupportedPackReason.UnsafePath)
+            }
             ModFile(
                 outputFile = File(targetFolder, manifestFile.path),
                 downloadUrls = manifestFile.downloads.mapMCIMMirrorUrls(),

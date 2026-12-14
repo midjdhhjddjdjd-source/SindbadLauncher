@@ -41,5 +41,11 @@ enum class UnsupportedPackReason(
     /**
      * 不支持的整合包格式
      */
-    UnsupportedFormat("The modpack format is not supported.")
+    UnsupportedFormat("The modpack format is not supported."),
+
+    /**
+     * 清单里有指向实例目录之外的路径。
+     * 这不是格式问题，是有人写了一个会往外写文件的包，所以整包拒绝。
+     */
+    UnsafePath("The modpack tries to write outside the instance folder.")
 }
