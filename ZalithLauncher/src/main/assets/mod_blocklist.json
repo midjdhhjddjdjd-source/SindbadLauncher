@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "note": "Mods that are known to fail on Android. Matching is a case-insensitive substring of the file name. Nothing here blocks a launch: the launcher warns and the person can go ahead.",
+  "mods": [
+    {
+      "match": "optifine",
+      "title": "OptiFine",
+      "reason": "desktop_gl"
+    },
+    {
+      "match": "sodium",
+      "title": "Sodium",
+      "reason": "desktop_gl"
+    },
+    {
+      "match": "iris",
+      "title": "Iris Shaders",
+      "reason": "desktop_gl"
+    },
+    {
+      "match": "embeddium",
+      "title": "Embeddium",
+      "reason": "desktop_gl"
+    },
+    {
+      "match": "rubidium",
+      "title": "Rubidium",
+      "reason": "desktop_gl"
+    },
+    {
+      "match": "oculus",
+      "title": "Oculus",
+      "reason": "desktop_gl"
+    },
+    {
+      "match": "nvidium",
+      "title": "Nvidium",
+      "reason": "nvidia_only"
+    }
+  ]
+}

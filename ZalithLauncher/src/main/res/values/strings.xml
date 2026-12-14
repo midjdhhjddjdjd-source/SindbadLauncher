@@ -1444,6 +1444,11 @@
     <!-- Button on the version overview page to share the running log; also the log screen title -->
     <string name="versions_overview_log">Running Log</string>
     <!-- Section header for version-specific settings on the version config page -->
+    <string name="mods_check_title">These mods may not run on this phone</string>
+    <string name="mods_check_reason_desktop_gl">%1$s needs a desktop OpenGL driver that Android phones do not have. It may work under Zink, but expect a black screen or a crash.</string>
+    <string name="mods_check_reason_nvidia_only">%1$s only works on an NVIDIA graphics card.</string>
+    <string name="mods_check_reason_vr_only">%1$s needs a VR headset.</string>
+    <string name="mods_check_wrong_abi">%1$s ships native libraries for %2$s, which this phone cannot load.</string>
     <string name="versions_low_end_title">One-tap low-end profile</string>
     <string name="versions_low_end_summary">Writes low video settings into this version\'s options.txt and drops the launcher resolution to 80 percent. The file is backed up first, so you can put it back from here.</string>
     <string name="versions_low_end_apply">Apply the low-end profile</string>

@@ -69,6 +69,7 @@ import com.movtery.zalithlauncher.game.plugin.renderer.RendererPluginManager
 import com.movtery.zalithlauncher.game.renderer.RendererInterface
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.version.installed.Version
+import com.movtery.zalithlauncher.game.version.mod.check.ModCompatibilityCheck
 import com.movtery.zalithlauncher.game.version.installed.utils.isBiggerVer
 import com.movtery.zalithlauncher.game.version.installed.utils.isLowerVer
 import com.movtery.zalithlauncher.setting.LauncherSettings
@@ -138,6 +139,12 @@ sealed interface LaunchGameOperation {
     /** 当前渲染器不支持选中版本，等待用户选择是否忽略风险继续启动 */
     data class UnsupportedRenderer(
         val renderer: RendererInterface,
+        val version: Version
+    ) : LaunchGameOperation
+
+    /** 启动前检查发现模组在这台手机上跑不起来，等待用户决定 */
+    data class IncompatibleMods(
+        val findings: List<ModCompatibilityCheck.Finding>,
         val version: Version
     ) : LaunchGameOperation
 
@@ -254,6 +261,32 @@ fun LaunchGameOperation(
                 },
                 onDismiss = {
                     launchGameViewModel.dismissUnsupportedRenderer()
+                }
+            )
+        }
+        is LaunchGameOperation.IncompatibleMods -> {
+            val lines = operation.findings.map { finding ->
+                when (finding.kind) {
+                    ModCompatibilityCheck.Kind.BLOCKED -> stringResource(
+                        modReasonText(finding.reason),
+                        finding.title
+                    )
+                    ModCompatibilityCheck.Kind.WRONG_ABI -> stringResource(
+                        R.string.mods_check_wrong_abi,
+                        finding.title,
+                        finding.detail ?: ""
+                    )
+                }
+            }.joinToString("\n\n")
+            SimpleAlertDialog(
+                title = stringResource(R.string.mods_check_title),
+                text = lines,
+                confirmText = stringResource(R.string.generic_anyway),
+                onConfirm = {
+                    launchGameViewModel.confirmIncompatibleMods()
+                },
+                onDismiss = {
+                    launchGameViewModel.dismissIncompatibleMods()
                 }
             )
         }
@@ -650,4 +683,14 @@ private fun BackgroundImage(
         // 背景会被捕获并模糊，硬件位图无法参与软件层处理
         allowHardware = false,
     )
+}
+
+/**
+ * 黑名单理由键转字符串资源
+ */
+@androidx.annotation.StringRes
+private fun modReasonText(reason: String?): Int = when (reason) {
+    "nvidia_only" -> R.string.mods_check_reason_nvidia_only
+    "vr_only" -> R.string.mods_check_reason_vr_only
+    else -> R.string.mods_check_reason_desktop_gl
 }

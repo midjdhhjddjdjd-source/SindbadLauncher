@@ -742,6 +742,11 @@
     <string name="versions_overview_logs_folder">مجلد السجلات</string>
     <string name="versions_overview_crash_report_folder">مجلد تقارير الأعطال</string>
     <string name="versions_overview_log">سجل التشغيل</string>
+    <string name="mods_check_title">هذي المودات ممكن ما تشتغل على هذا الهاتف</string>
+    <string name="mods_check_reason_desktop_gl">%1$s يحتاج تعريف OpenGL مكتبي، وما يتوفر في هواتف أندرويد. ممكن يشتغل مع Zink، لكن توقّع شاشة سوداء أو انهيار.</string>
+    <string name="mods_check_reason_nvidia_only">%1$s يشتغل فقط على كرت رسومات NVIDIA.</string>
+    <string name="mods_check_reason_vr_only">%1$s يحتاج نظارة واقع افتراضي.</string>
+    <string name="mods_check_wrong_abi">%1$s فيه مكتبات أصلية مبنية لـ %2$s، وهذا الهاتف ما يقدر يشغّلها.</string>
     <string name="versions_low_end_title">ملف الأداء المنخفض بضغطة</string>
     <string name="versions_low_end_summary">يكتب إعدادات رسم خفيفة في options.txt لهذا الإصدار، وينزّل دقة العرض في المشغّل إلى 80 بالمئة. الملف يُنسخ احتياطياً أولاً، وتقدر ترجّعه من هنا.</string>
     <string name="versions_low_end_apply">طبّق ملف الأداء المنخفض</string>

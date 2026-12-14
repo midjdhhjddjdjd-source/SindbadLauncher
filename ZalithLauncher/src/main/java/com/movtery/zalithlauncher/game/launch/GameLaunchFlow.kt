@@ -45,6 +45,7 @@ import com.movtery.zalithlauncher.game.version.download.DownloadMode
 import com.movtery.zalithlauncher.game.version.download.MinecraftDownloader
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionFolders
+import com.movtery.zalithlauncher.game.version.mod.check.ModCompatibilityCheck
 import com.movtery.zalithlauncher.game.version.installed.VersionInfoParser
 import com.movtery.zalithlauncher.game.version.installed.hasVulkanBackend
 import com.movtery.zalithlauncher.game.version.installed.utils.isBiggerVer
@@ -78,6 +79,8 @@ private class LaunchCheckFailed(
 /** 用户在渲染器不兼容确认框选择取消时抛出 */
 private class LaunchRendererDeclined : RuntimeException("Launch declined at renderer compatibility check")
 
+private class LaunchModsDeclined : RuntimeException("Launch declined at mod compatibility check")
+
 
 /**
  * 游戏启动器
@@ -92,6 +95,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
      * @param skipAccountRefresh 跳过启动前的账号校验，直接使用现有凭据
      * @param ensureVulkanSupported 校验设备 Vulkan 能力，不满足时挂起展示检测流程
      * @param onRendererUnsupported 挂起展示渲染器不兼容确认框，返回是否忽略风险继续启动
+     * @param onModsIncompatible 挂起展示模组兼容性提示，返回是否忽略继续启动
      * @param onRendererDeclined 用户在渲染器不兼容确认框选择取消
      */
     fun launch(
@@ -101,6 +105,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
         exitActivity: () -> Unit,
         ensureVulkanSupported: suspend (String?, VulkanCheckRequest) -> Boolean = { _, _ -> true },
         onRendererUnsupported: suspend (RendererInterface, Version) -> Boolean = { _, _ -> true },
+        onModsIncompatible: suspend (List<ModCompatibilityCheck.Finding>, Version) -> Boolean = { _, _ -> true },
         onRendererDeclined: () -> Unit = {},
         onReloginRequired: (Account) -> Unit = {},
         onRefreshFailed: (Account, Throwable) -> Unit = { _, _ -> },
@@ -135,6 +140,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
                             exitActivity = exitActivity,
                             ensureVulkanSupported = ensureVulkanSupported,
                             onRendererUnsupported = onRendererUnsupported,
+                            onModsIncompatible = onModsIncompatible,
                             onError = handleError
                         )
                     )
@@ -146,6 +152,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
                     is LaunchReloginRequired -> onReloginRequired(th.account)
                     is LaunchCheckFailed -> onRefreshFailed(th.account, th.cause ?: th)
                     is LaunchRendererDeclined -> onRendererDeclined()
+                    is LaunchModsDeclined -> onRendererDeclined()
                     else -> handleError(
                         ErrorViewModel.ThrowableMessage(
                             title = androidText(R.string.generic_error),
@@ -172,6 +179,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
         exitActivity: () -> Unit,
         ensureVulkanSupported: suspend (String?, VulkanCheckRequest) -> Boolean,
         onRendererUnsupported: suspend (RendererInterface, Version) -> Boolean,
+        onModsIncompatible: suspend (List<ModCompatibilityCheck.Finding>, Version) -> Boolean,
         onError: (ErrorViewModel.ThrowableMessage) -> Unit
     ): TaskFlowExecutor.TaskPhase {
         //检查是否联网，根据这个条件决定是否校验账号
@@ -216,6 +224,10 @@ class GameLaunchFlow(scope: CoroutineScope) {
                 dispatcher = Dispatchers.IO
             ) { task ->
                 val patchedManifest = checkMods(version)
+                val modFindings = ModCompatibilityCheck.check(context, version)
+                if (modFindings.isNotEmpty() && !onModsIncompatible(modFindings, version)) {
+                    throw LaunchModsDeclined()
+                }
                 checkRendererSupport(
                     version = version,
                     ensureVulkanSupported = ensureVulkanSupported,

@@ -25,6 +25,7 @@ import com.movtery.zalithlauncher.game.launch.GameLaunchFlow
 import com.movtery.zalithlauncher.game.renderer.RendererInterface
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import com.movtery.zalithlauncher.game.version.mod.check.ModCompatibilityCheck
 import com.movtery.zalithlauncher.ui.screens.content.elements.LaunchGameOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.QuickPlay
 import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
@@ -51,6 +52,9 @@ class LaunchGameViewModel : ViewModel() {
     /** 渲染器不兼容确认框的挂起续接 */
     private var rendererUnsupportedCont: Continuation<Boolean>? = null
 
+    /** 模组兼容性提示框的挂起续接 */
+    private var modsIncompatibleCont: Continuation<Boolean>? = null
+
     fun start(
         activity: Activity,
         version: Version,
@@ -68,6 +72,7 @@ class LaunchGameViewModel : ViewModel() {
                     exitActivity = exitActivity,
                     ensureVulkanSupported = ensureVulkanSupported,
                     onRendererUnsupported = ::waitForRendererConfirmation,
+                    onModsIncompatible = ::waitForModsConfirmation,
                     onRendererDeclined = ::cancel,
                     onError = { message ->
                         submitError(message)
@@ -181,6 +186,37 @@ class LaunchGameViewModel : ViewModel() {
                 updateOperation(LaunchGameOperation.None)
             }
         }
+    }
+
+    /**
+     * 挂起展示模组兼容性提示框，等待用户选择
+     * @return 用户选择忽略继续启动时为 `true`
+     */
+    suspend fun waitForModsConfirmation(
+        findings: List<ModCompatibilityCheck.Finding>,
+        version: Version
+    ): Boolean {
+        return suspendCancellableCoroutine { continuation ->
+            modsIncompatibleCont = continuation
+            updateOperation(LaunchGameOperation.IncompatibleMods(findings, version))
+
+            continuation.invokeOnCancellation {
+                modsIncompatibleCont = null
+                updateOperation(LaunchGameOperation.None)
+            }
+        }
+    }
+
+    /** 用户在模组提示框选择忽略继续启动 */
+    fun confirmIncompatibleMods() = resumeModsIncompatible(true)
+
+    /** 用户在模组提示框选择取消，中止启动 */
+    fun dismissIncompatibleMods() = resumeModsIncompatible(false)
+
+    private fun resumeModsIncompatible(result: Boolean) {
+        modsIncompatibleCont?.resume(result)
+        modsIncompatibleCont = null
+        updateOperation(LaunchGameOperation.None)
     }
 
     /** 用户在渲染器不兼容确认框选择忽略风险，继续启动 */
