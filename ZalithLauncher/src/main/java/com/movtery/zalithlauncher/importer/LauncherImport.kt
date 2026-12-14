@@ -24,6 +24,8 @@ import androidx.documentfile.provider.DocumentFile
 import com.movtery.zalithlauncher.database.AppDatabase
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
+import com.movtery.layer_controller.utils.saveToFile
+import com.movtery.zalithlauncher.game.imports.control.FclControlConverter
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.logging.Logger
 import kotlinx.coroutines.Dispatchers
@@ -216,10 +218,10 @@ object LauncherImport {
     // ---- 控制布局 ----
 
     /**
-     * 只接管已经是本启动器格式的布局文件；FCL 和 Pojav 的布局要先做控件映射，
-     * 见 README 里 2.0 的说明，这里先把它们计入 skipped 而不是塞一个坏文件进去。
+     * 本启动器格式的布局直接复制；FCL 的控制器 JSON 走 [FclControlConverter] 转换后再存。
+     * Pojav 的布局格式还没接，遇到会记进 skipped，不会塞一个坏文件进去。
      */
-    private fun importLayouts(context: Context, root: DocumentFile, skipped: MutableList<String>): Int {
+    private suspend fun importLayouts(context: Context, root: DocumentFile, skipped: MutableList<String>): Int {
         val dir = root.findFile("control_layouts") ?: return 0
         if (!PathManager.DIR_CONTROL_LAYOUTS.exists()) PathManager.DIR_CONTROL_LAYOUTS.mkdirs()
         var copied = 0
@@ -233,7 +235,32 @@ object LauncherImport {
                 obj.containsKey("editorVersion") && obj.containsKey("layers")
             }.getOrDefault(false)
             if (!looksLikeOurs) {
-                skipped.add("layout $name (not a Sindbad or Zalith layout)")
+                //FCL 的控制器 JSON 转成启动器的布局
+                val converted = runCatching {
+                    FclControlConverter.convert(
+                        json = text,
+                        fallbackName = name.removeSuffix(".json"),
+                        screenWidthDp = context.resources.configuration.screenWidthDp,
+                        screenHeightDp = context.resources.configuration.screenHeightDp
+                    )
+                }.getOrNull()
+
+                if (converted == null || converted.buttonCount == 0) {
+                    skipped.add("layout $name (not a Sindbad, Zalith or FCL layout)")
+                    return@forEach
+                }
+
+                runCatching {
+                    val target = File(PathManager.DIR_CONTROL_LAYOUTS, FclControlConverter.newFileName())
+                    converted.layout.saveToFile(target)
+                    copied++
+                    if (converted.skippedKeycodes > 0) {
+                        Logger.warning(
+                            TAG,
+                            "Converted FCL layout $name, skipped ${converted.skippedKeycodes} unknown keycode(s)"
+                        )
+                    }
+                }.onFailure { Logger.error(TAG, "Could not convert FCL layout $name", it) }
                 return@forEach
             }
             runCatching {
