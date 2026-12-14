@@ -108,6 +108,8 @@ import com.movtery.zalithlauncher.game.launch.JvmLaunchInfo
 import com.movtery.zalithlauncher.game.launch.JvmLauncher
 import com.movtery.zalithlauncher.game.launch.LaunchConfig
 import com.movtery.zalithlauncher.game.launch.Launcher
+import com.movtery.zalithlauncher.game.diagnostics.LaunchRecord
+import com.movtery.zalithlauncher.game.diagnostics.SessionSampler
 import com.movtery.zalithlauncher.game.discord.DiscordPresence
 import com.movtery.zalithlauncher.game.recorder.ScreenRecorder
 import com.movtery.zalithlauncher.game.launch.handler.AbstractHandler
@@ -712,8 +714,24 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         }
     }
 
+    /** 本局启动记录的 id，崩溃后下一次启动靠它认出这一局没收尾 */
+    private var launchRecordId: String? = null
+    private var launchRecordClosed = false
+
     private fun onSessionReady(layout: VMOperation.Layout) {
         refreshTaskDescription()
+        //先把这一局记下来（标记为进行中），再开始采样；进程被杀也留得下记录
+        runCatching {
+            launchRecordId = LaunchRecord.begin(
+                context = this,
+                versionName = layout.session.activityTitle,
+                renderer = Renderers.getCurrentRenderer().getUniqueIdentifier(),
+                logPath = layout.session.launcher.getLogFile().absolutePath
+            )
+            SessionSampler.start(this)
+        }.onFailure {
+            Logger.warning("VMActivity", "Could not start the launch record", it)
+        }
         //把正在玩的版本显示到 Discord 上（默认关闭，设置里打开才生效）
         DiscordPresence.start(
             this,
@@ -734,10 +752,26 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_HOVERED, nativeWindowHovered)
     }
 
+    /**
+     * 收尾本局记录：停采样，把采样汇总和退出码写进去
+     */
+    private fun closeLaunchRecord(exitCode: Int?, isSignal: Boolean?) {
+        if (launchRecordClosed) return
+        launchRecordClosed = true
+        val id = launchRecordId ?: return
+        lifecycleScope.launch {
+            val summary = runCatching { SessionSampler.stop() }.getOrNull()
+            withContext(Dispatchers.IO) {
+                LaunchRecord.finish(this@VMActivity, id, exitCode, isSignal, summary)
+            }
+        }
+    }
+
     private fun onLauncherExit(exitCode: Int, isSignal: Boolean) {
         //游戏都退了就别再录了
         ScreenRecorder.stop(this)
         DiscordPresence.stop()
+        closeLaunchRecord(exitCode, isSignal)
         stopAllService()
         if (exitCode != 0) {
             val session = vmViewModel.currentLayout?.session
@@ -935,6 +969,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     override fun onDestroy() {
         ScreenRecorder.stop(this)
         DiscordPresence.stop()
+        //没有走正常退出流程也要收尾，否则这一局会被下一次启动当成崩溃
+        closeLaunchRecord(null, null)
         cancelPendingSurfaceLaunch()
         availableSurfaceTexture = null
         surfaceGeneration++

@@ -5,6 +5,8 @@ on:
     branches:
       # main 只做镜像，构建跟着工作分支走，避免一次推送跑两遍五架构
       - 'release-dual-apk'
+      # 4.0 的工作分支，同样需要一次五架构构建来验证
+      - '4.0-foundation'
   workflow_dispatch:
 
 jobs:
