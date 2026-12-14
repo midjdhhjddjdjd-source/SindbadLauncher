@@ -1840,9 +1840,9 @@
     <string name="coop_mods_different">مجموعة المودات عندك مختلفة عن اللي عند المضيف. ده مش بيقولك أنهي مود مختلف.</string>
     <string name="coop_mods_unknown">المودات ما اتقارنتش: الدعوة مش شايلة بصمة مودات.</string>
     <string name="import_guide_title">النقل من سندباد 4.0</string>
-    <string name="import_guide_step1">١. تختار إيه: مجلد اللانشر الأساسي، اللي جواه مجلد versions. مش عالم واحد، ومش مجلد نسخة واحدة، ومش ملف تصدير .zip.</string>
-    <string name="import_guide_step2">٢. فين 4.0 بيخزنه: Android/data/com.sindbad.launcher.app/files، أو المسار المخصص لو كنت ظابطه. أندرويد ١١ وأحدث بيمنع التطبيقات التانية تقرا Android/data، فانسخ المجلد ده بمدير ملفات يقدر يوصله واختار النسخة.</string>
-    <string name="import_guide_step3">٣. سيب التطبيق القديم متثبت لحد ما عوالمك تفتح هنا. المجلد اللي تختاره بيتقرأ بس، وأي حاجة موجودة هنا مش بتتغيّر.</string>
+    <string name="import_guide_step1">١. اللانشر كله (حسابات ونسخ وعوالم): اضغط تحت واختار مجلد 4.0 الأساسي، اللي جواه مجلد versions. عالم واحد أو مجلد حفظات واحد: في 4.0 افتح مدير ملفات النسخة، اختاره، اعمل تصدير، واختار مجلد تقدر توصله.</string>
+    <string name="import_guide_step2">٢. 4.0 بيخزن المجلد ده في Android/data/com.sindbad.launcher/files، أو مسار مخصص لو كنت ظابطه. أندرويد ١١ وأحدث بيمنع التطبيقات التانية تقرا Android/data، فانسخ المجلدات بره الأول؛ تصدير مدير الملفات في 4.0 بينسخ المجلدات لمجلد تختاره.</string>
+    <string name="import_guide_step3">٣. بعدها هات العالم جوه نسخة هنا من مدير الملفات: استيراد مجلد، واختار Keep Both لو سأل، عشان أي حاجة موجودة هنا متتغيّرش. سيب التطبيق القديم متثبت لحد ما عوالمك تفتح هنا.</string>
     <string name="import_summary_copied">اتنقل: %1$d حساب، %2$d نسخة، %3$d عالم، %4$d تخطيط تحكم، %5$d ملف مشترك.</string>
     <string name="import_summary_skipped">اتساب زي ما هو لأنه موجود هنا: %1$d</string>
     <string name="import_summary_failed">ما اتنقلش: %1$d</string>

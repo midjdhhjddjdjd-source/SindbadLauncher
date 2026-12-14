@@ -3462,9 +3462,9 @@
     <string name="coop_mods_different">Detected mod IDs or versions differ from those of the host. This cannot tell you which mods differ.</string>
     <string name="coop_mods_unknown">Mods were not compared: the invite carries no mod fingerprint.</string>
     <string name="import_guide_title">Moving from Sindbad 4.0</string>
-    <string name="import_guide_step1">1. What to pick: the launcher root folder, the one holding your versions folder. Not a single world, not one version folder, and not a .zip export.</string>
-    <string name="import_guide_step2">2. Where 4.0 keeps it: Android/data/com.sindbad.launcher.app/files, or the custom path if you set one. Android 11 and newer stops other apps from reading Android/data, so copy that folder out with a file manager that can reach it and pick the copy.</string>
-    <string name="import_guide_step3">3. Keep the old app installed until your worlds open here. The folder you pick is only read, and nothing already here is overwritten.</string>
+    <string name="import_guide_step1">1. Whole launcher (accounts, versions, worlds): tap below and pick the 4.0 launcher root, the folder that holds your versions folder. One world or one saves folder: in 4.0 open the version file manager, select it, Export, and choose a folder you can reach.</string>
+    <string name="import_guide_step2">2. Where 4.0 keeps that root: Android/data/com.sindbad.launcher/files, or a custom path you set. Android 11 and newer stops other apps from reading Android/data, so copy the folders out first; the 4.0 file manager Export copies folders into a folder you pick.</string>
+    <string name="import_guide_step3">3. Then bring a world into a version here with the file manager Import Directory, and pick Keep Both if it asks, so nothing already here is replaced. Keep the old app installed until your worlds open here.</string>
     <string name="import_summary_copied">Copied: %1$d accounts, %2$d versions, %3$d worlds, %4$d layouts, %5$d shared files.</string>
     <string name="import_summary_skipped">Left alone, already here: %1$d</string>
     <string name="import_summary_failed">Could not be copied: %1$d</string>
