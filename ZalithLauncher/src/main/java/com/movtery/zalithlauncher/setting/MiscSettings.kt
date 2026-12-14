@@ -49,6 +49,13 @@ object MiscSettings : SettingsRegistry() {
     val enableTerracotta = boolSetting("enableTerracotta", false)
 
     /**
+     * 是否把正在玩的版本显示到 Discord 状态上
+     *
+     * 默认关闭，只有装了 Discord 手机版并且这个开关打开才会生效。
+     */
+    val discordPresence = boolSetting("discordPresence", false)
+
+    /**
      * 是否使用自定义 EasyTier 服务器节点
      */
     val enableTerracottaNodes = boolSetting("enableTerracottaNodes", false)

@@ -108,6 +108,7 @@ import com.movtery.zalithlauncher.game.launch.JvmLaunchInfo
 import com.movtery.zalithlauncher.game.launch.JvmLauncher
 import com.movtery.zalithlauncher.game.launch.LaunchConfig
 import com.movtery.zalithlauncher.game.launch.Launcher
+import com.movtery.zalithlauncher.game.discord.DiscordPresence
 import com.movtery.zalithlauncher.game.recorder.ScreenRecorder
 import com.movtery.zalithlauncher.game.launch.handler.AbstractHandler
 import com.movtery.zalithlauncher.game.launch.handler.GameHandler
@@ -713,6 +714,12 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
     private fun onSessionReady(layout: VMOperation.Layout) {
         refreshTaskDescription()
+        //把正在玩的版本显示到 Discord 上（默认关闭，设置里打开才生效）
+        DiscordPresence.start(
+            this,
+            details = layout.session.activityTitle,
+            state = null
+        )
         applyNativeWindowState()
         //首次 onResume 可能发生在 Loading 期间，此时需要补齐 Handler 的恢复回调
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -730,6 +737,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     private fun onLauncherExit(exitCode: Int, isSignal: Boolean) {
         //游戏都退了就别再录了
         ScreenRecorder.stop(this)
+        DiscordPresence.stop()
         stopAllService()
         if (exitCode != 0) {
             val session = vmViewModel.currentLayout?.session
@@ -926,6 +934,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
     override fun onDestroy() {
         ScreenRecorder.stop(this)
+        DiscordPresence.stop()
         cancelPendingSurfaceLaunch()
         availableSurfaceTexture = null
         surfaceGeneration++

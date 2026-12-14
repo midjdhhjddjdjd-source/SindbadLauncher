@@ -24,6 +24,17 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS"/>
 
+    <!-- Discord 状态：需要能看见手机上的 Discord 应用，才能判断装没装、并绑定它的 RPC 服务 -->
+    <queries>
+        <package android:name="com.discord" />
+        <package android:name="com.discord.phoenix" />
+        <package android:name="app.revenge" />
+        <package android:name="cocobo1.pupu.app" />
+        <intent>
+            <action android:name="com.discord.socialsdk.rpc.IDiscordRpcService" />
+        </intent>
+    </queries>
+
     <application
         android:name=".ZLApplication"
         android:dataExtractionRules="@xml/data_extraction_rules"

@@ -1197,6 +1197,8 @@
     <string name="settings_launcher_language">اللغة</string>
     <string name="settings_launcher_full_screen_title">وضع ملء الشاشة</string>
     <string name="settings_launcher_full_screen_summary">جعل صفحات المشغّل بملء الشاشة مع تجاهل المناطق الآمنة مثل النوتش والثقوب</string>
+    <string name="settings_launcher_discord_presence_title">إظهار ما ألعبه على ديسكورد</string>
+    <string name="settings_launcher_discord_presence_summary">يعرض الإصدار الذي تشغله في حالة ديسكورد. هذا يتحدث مع تطبيق ديسكورد على هاتفك وليس مع أدوات ديسكورد الرسمية، لذلك إذا غيّرت ديسكورد شيئاً فقد يتوقف عن العمل حتى يُحدَّث المشغل. يحتاج تثبيت ديسكورد وتسجيل الدخول فيه.</string>
     <string name="settings_launcher_animate_speed_title">سرعة الحركة</string>
     <string name="settings_launcher_animate_speed_summary">اضبط مُضاعِف سرعة الحركة العام</string>
     <string name="settings_launcher_swap_anim_enabled_title">تفعيل حركة الانتقال بين الصفحات</string>

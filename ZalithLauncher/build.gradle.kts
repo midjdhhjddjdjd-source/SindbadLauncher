@@ -584,6 +584,8 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    //Discord 状态：纯 Kotlin，通过手机上的 Discord 应用通信，MIT 许可，版本钉死到具体提交
+    implementation("com.github.Nightdavisao:antisocialcord-kt:72297fce13")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)

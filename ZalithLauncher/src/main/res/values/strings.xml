@@ -2320,6 +2320,8 @@
     <string name="settings_launcher_full_screen_title">Fullscreen Mode</string>
     <!-- Description of the fullscreen setting in Launcher settings -->
     <string name="settings_launcher_full_screen_summary">Make the launcher pages fullscreen, ignoring safe areas like notches and punch-holes</string>
+    <string name="settings_launcher_discord_presence_title">Show what I am playing on Discord</string>
+    <string name="settings_launcher_discord_presence_summary">Shows the version you are running in your Discord status. This talks to the Discord app on your phone, not to Discord official tools, so if Discord changes something it can stop working until the launcher catches up. Needs Discord installed and signed in.</string>
     <!-- Title of the animation speed slider in Launcher settings -->
     <string name="settings_launcher_animate_speed_title">Animation Speed</string>
     <!-- Description of the animation speed setting in Launcher settings -->

@@ -74,7 +74,9 @@ import com.movtery.zalithlauncher.contract.MediaPickerContract
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.game.discord.DiscordPresence
 import com.movtery.zalithlauncher.setting.LauncherSettings
+import com.movtery.zalithlauncher.setting.MiscSettings
 import com.movtery.zalithlauncher.setting.enums.AppLanguage
 import com.movtery.zalithlauncher.setting.enums.BackgroundBlur
 import com.movtery.zalithlauncher.setting.enums.DarkMode
@@ -140,6 +142,10 @@ fun LauncherSettingsScreen(
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
 ) {
     val context = LocalContext.current
+    //装了 Discord 并且这条构建带上了应用 ID，才显示这个开关
+    val showDiscordPresence = remember {
+        DiscordPresence.isConfigured && DiscordPresence.isDiscordInstalled(context)
+    }
 
     BaseScreen(
         Triple(key, mainScreenKey, false),
@@ -227,11 +233,22 @@ fun LauncherSettingsScreen(
 
                     SwitchSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
-                        position = CardPosition.Bottom,
+                        position = if (showDiscordPresence) CardPosition.Middle else CardPosition.Bottom,
                         unit = LauncherSettings.launcherFullScreen,
                         title = stringResource(R.string.settings_launcher_full_screen_title),
                         summary = stringResource(R.string.settings_launcher_full_screen_summary)
                     )
+
+                    //只有装了 Discord、并且这条构建配置好了应用 ID，这一项才出现
+                    if (showDiscordPresence) {
+                        SwitchSettingsCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            position = CardPosition.Bottom,
+                            unit = MiscSettings.discordPresence,
+                            title = stringResource(R.string.settings_launcher_discord_presence_title),
+                            summary = stringResource(R.string.settings_launcher_discord_presence_summary)
+                        )
+                    }
                 }
             }
 
