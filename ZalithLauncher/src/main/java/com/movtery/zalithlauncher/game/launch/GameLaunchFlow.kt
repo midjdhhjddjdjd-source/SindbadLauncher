@@ -310,6 +310,8 @@ class GameLaunchFlow(scope: CoroutineScope) {
             password = account.otherPassword!!
         )
         if (!helper.validateOrRefresh(context, account)) {
+            //密码不保存，所以没法替用户静默重登，交给重新登录对话框
+            if (account.otherPassword.isNullOrBlank()) throw LaunchReloginRequired(account)
             helper.passwordLogin(context, account)
         }
     }

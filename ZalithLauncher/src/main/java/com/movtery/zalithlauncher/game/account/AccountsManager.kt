@@ -96,6 +96,13 @@ object AccountsManager {
 
     private suspend fun suspendReloadAccounts() {
         val loadedAccounts = accountDao.getAllAccounts()
+        //老版本把外置账号的密码存在库里，这里一次性抹掉，之后也不再写
+        loadedAccounts.filter { !it.otherPassword.isNullOrEmpty() }.forEach { account ->
+            account.otherPassword = ""
+            runCatching { accountDao.saveAccount(account) }.onFailure {
+                Logger.warning(TAG, "Could not clear a stored auth-server password", it)
+            }
+        }
         _accounts.clear()
         _accounts.addAll(loadedAccounts)
 

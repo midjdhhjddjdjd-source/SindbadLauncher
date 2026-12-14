@@ -105,7 +105,8 @@ class AuthServerHelper(
             this.clientToken = authResult.clientToken
             this.otherBaseUrl = baseUrl
             this.otherAccount = email
-            this.otherPassword = password
+            //密码不落盘：登录后只留会话凭据，需要重新登录时再问一次
+            this.otherPassword = ""
             this.accountType = serverName
             this.username = userName
             this.profileId = profileId

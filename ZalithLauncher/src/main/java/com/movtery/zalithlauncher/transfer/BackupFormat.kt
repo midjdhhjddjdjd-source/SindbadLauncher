@@ -112,7 +112,6 @@ data class AccountSnapshot(
     val xUid: String? = null,
     val otherBaseUrl: String? = null,
     val otherAccount: String? = null,
-    val otherPassword: String? = null,
     val accountType: String? = null,
     val skinModelType: String = SkinModelType.NONE.name
 )
@@ -142,7 +141,6 @@ fun Account.toSnapshot(): AccountSnapshot = AccountSnapshot(
     xUid = xUid,
     otherBaseUrl = otherBaseUrl,
     otherAccount = otherAccount,
-    otherPassword = otherPassword,
     accountType = accountType,
     skinModelType = skinModelType.name
 )
@@ -158,7 +156,6 @@ fun AccountSnapshot.toAccount(): Account = Account(
     xUid = xUid,
     otherBaseUrl = otherBaseUrl,
     otherAccount = otherAccount,
-    otherPassword = otherPassword,
     accountType = accountType,
     skinModelType = SkinModelType.values().firstOrNull { it.name == skinModelType } ?: SkinModelType.NONE
 )
