@@ -1,110 +1,70 @@
-# Zalith Launcher 2
-![Downloads](https://img.shields.io/github/downloads/ZalithLauncher/ZalithLauncher2/total)
-[![Sponsor](https://img.shields.io/badge/sponsor-30363D?logo=GitHub-Sponsors)](https://afdian.com/a/MovTery)
+# Sindbad Launcher
 
-[English](README_EN_US.md) | [繁體中文](README_ZH_TW.md)
+An independent Android launcher for **Minecraft: Java Edition**, built for phones that were never meant to run it.
 
+Sindbad Launcher is a fork of [Zalith Launcher 2](https://github.com/ZalithLauncher/ZalithLauncher2) by MovTery and contributors, which is where the launcher core, the UI framework and most of the code come from. This repository is the Sindbad build: it keeps upstream's engine work and adds the things described below. See [NOTICE.md](NOTICE.md) for exactly what this fork changes and for the third-party components it adds.
 
-> [!IMPORTANT]
-> 该项目与 [ZalithLauncher](https://github.com/ZalithLauncher/ZalithLauncher) 属于两个完全不同的项目  
+**Download:** [latest release](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/latest)
 
-**Zalith Launcher 2** 是一个全新设计、面向 **Android 设备** 的 [Minecraft: Java Edition](https://www.minecraft.net/) 启动器。项目使用 [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher/tree/v3_openjdk/app_pojavlauncher/src/main/jni) 作为启动核心，采用 **Jetpack Compose** 与 **Material Design 3** 构建现代化 UI 体验。  
-我们目前正在搭建自己的官方网站 [zalithlauncher.cn](https://zalithlauncher.cn)  
-此外，我们已注意到有第三方使用“Zalith Launcher”名称搭建了一个看似官方的网站。请注意：**该网站并非我们创建**，其通过冒用名义并植入广告牟利。我们对此类行为**不参与、不认可、不信任**。  
-请务必提高警惕，**谨防个人隐私信息泄露**！
+## What it does
 
+- Runs Minecraft: Java Edition on Android, using [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)'s launch core the same way upstream does.
+- Installs and manages several versions side by side, with mods, resource packs, shaders, worlds and servers per version.
+- Downloads game files, mod loaders, mods, packs and Java runtimes from inside the app.
 
-## 🌐 语言与翻译支持
+## What this fork adds
 
-我们正在使用 Weblate 平台翻译 Zalith Launcher 2，欢迎您前往我们的 [Weblate 项目](https://hosted.weblate.org/projects/zalithlauncher2) 参与翻译！  
-感谢每一位语言贡献者的支持，让 Zalith Launcher 2 更加多语、更加全球化！
+- **Arabic UI.** The launcher's own screens are translated and reviewed in Arabic, not machine-translated, and Arabic is treated as a first-class language rather than a fallback.
+- **A profile for 3 GB phones.** A low-end video profile applied once on first launch, plus a per-version low-end button that rewrites that version's `options.txt` with a backup you can restore in one tap.
+- **Java runtimes downloaded on demand.** The light builds fetch the runtime the first time you need it, with resume: a dropped connection continues where it stopped instead of starting the 23–37 MB pack over, and the partial file is validated (length, magic bytes, source) before it is unpacked.
+- **Crash analysis that names the mod.** When a launch dies, the launcher reads the crash report and the log, matches what the exception names against your mods folder, and tells you which mod it was instead of showing a wall of log.
+- **Screen recorder.** Start and stop from the in-game menu, with a foreground service so recording survives the game window.
+- **Local capes** for offline and ely.by accounts, picked from your phone's gallery. Microsoft accounts keep their Mojang cape.
+- **Export out of the sandbox.** Send single files or a whole folder from the file manager to a folder you choose in the system file picker.
+- **Backup and restore** of settings, accounts, skins and capes.
+- **A Rust fingerprint path** for mod hashing (SHA-1 and CurseForge's MurmurHash2) with the original Kotlin implementation kept as a fallback and a parity test in CI.
+- **Horizon**, an experimental second engine (MIT), available on arm64 from Settings. The Java launch path is unchanged and remains the default.
+- **Per-version resolution scale**, so a heavy modpack can render lower without dragging the vanilla instance next to it down with it.
 
+Work in progress on the `4.0-foundation` branch: per-launch performance and crash records, a version screen that shows them, and a decision layer that may only suggest changes — never apply them — until it is approved. Nothing in a shipped build changes a setting by itself.
 
+## Install
 
+1. Open the [latest release](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/latest).
+2. Pick the APK for your phone's CPU architecture — `arm64` covers almost every phone made since 2017, `armeabi-v7a` is for older 32-bit devices, `x86`/`x86_64` for emulators and x86 tablets, `universal` if you do not want to think about it.
+3. Pick **light** or **offline**:
+   - **light** is smaller and downloads the Java runtime when you first need it. Needs a network connection once.
+   - **offline** carries the runtimes inside the APK and works with no connection at all. It is much bigger.
+4. Install it. You will need to allow installs from your browser or file manager the first time.
 
-## 📦 构建方式（开发者）
+The APK is signed with the Sindbad release key. It installs alongside upstream Zalith Launcher 2 — different package name (`com.sindbad.launcher`), different app.
 
-> 以下内容适用于希望参与开发或自行构建应用的用户。
+**Tested on:** itel A70, Android 13 Go, 3 GB RAM. If it runs there, it runs on most things.
 
-### 环境要求
+## Requirements
 
-* Android Studio Bumblebee 以上
-* Android SDK：
-    * **最低 API**：26
-    * **目标 API**：35
-* JDK 11
+- Android 8.0 (API 26) or newer
+- A 64-bit ARM device is strongly recommended; 32-bit works but Minecraft will be slow
+- A Minecraft: Java Edition account (Microsoft), or an offline/ely.by account for offline play
 
-### 构建步骤
+## Build it yourself
+
+You need JDK 21, the Android SDK with NDK 27, and Rust for the native parts.
 
 ```bash
-git clone git@github.com:ZalithLauncher/ZalithLauncher2.git
-# 使用 Android Studio 打开项目并进行构建
+git clone https://github.com/midjdhhjddjdjd-source/SindbadLauncher.git
+cd SindbadLauncher
+./gradlew :ZalithLauncher:assembleDebug
 ```
 
+The release APKs for all five architectures are built by the `Build CI` workflow on `release-dual-apk`, and published by `Fork Release`.
 
+## Licence
 
+GNU General Public License v3.0 — see [LICENSE](LICENSE). Sindbad Launcher is a modified version of Zalith Launcher 2 and is distributed under the same licence, with the additional terms of section 7 honoured: it carries a different name, a different application id, a notice that it has been modified, and the attribution in [NOTICE.md](NOTICE.md).
 
-## 📜 License
+## Not official, not affiliated
 
-本项目代码遵循 **[GPL-3.0 license](LICENSE)** 开源协议。
+Sindbad Launcher is not affiliated with, endorsed by or supported by the Zalith Launcher 2 project, Mojang Studios or Microsoft. Minecraft is a trademark of Mojang Synergies AB. You need to own a copy of Minecraft: Java Edition to play it. This launcher does not download the game for you and does not include it.
 
-### 附加条款 (依据 GPLv3 开源协议第七条)  
-
-1. 当你分发该程序的修改版本时，你必须以合理方式修改该程序的名称或版本号，以示其与原始版本不同。(依据 [GPLv3, 7(c)](https://github.com/ZalithLauncher/ZalithLauncher2/blob/969827b/LICENSE#L372-L374))
-   - 修改版本 **不得在名称中包含原程序名称 “ZalithLauncher” 或其缩写 “ZL”，也不得使用与官方名称相近、可能导致混淆的名称**。
-   - 所有修改版本 **必须在程序启动页面或主界面中以明显方式标注其为“非官方修改版”**。
-   - 该程序的应用名称可在 [gradle.properties](./ZalithLauncher/gradle.properties) 中修改。
-
-2. 你不得移除该程序所显示的版权声明。(依据 [GPLv3, 7(b)](https://github.com/ZalithLauncher/ZalithLauncher2/blob/969827b/LICENSE#L368-L370))
-
-3. 《用户协议》与《隐私政策》为本项目专有法律文件，**不属于 GPL-3.0 授权范围**：它们仅随官方构建分发，修改版本不得捆绑、复制或仿冒这些文件；未包含这些文件的构建将在启动时跳过协议同意页面。
-
-## 引用开源项目
-
-本软件使用以下开源库:
-
-| Library                               | Copyright                                                                                                     | License              | Official Link                                                                    |
-|---------------------------------------|---------------------------------------------------------------------------------------------------------------|----------------------|----------------------------------------------------------------------------------|
-| androidx-appcompat                    | Copyright © The Android Open Source Project                                                                   | Apache 2.0           | [链接↗](https://developer.android.com/jetpack/androidx/releases/appcompat)         |
-| androidx-constraintlayout-compose     | Copyright © The Android Open Source Project                                                                   | Apache 2.0           | [链接↗](https://developer.android.com/develop/ui/compose/layouts/constraintlayout) |
-| androidx-webkit                       | Copyright © The Android Open Source Project                                                                   | Apache 2.0           | [链接↗](https://developer.android.com/jetpack/androidx/releases/webkit)            |
-| ANGLE                                 | Copyright 2018 The ANGLE Project Authors                                                                      | BSD 3-Clause License | [链接↗](http://angleproject.org/)                                                  |
-| Apache Commons Codec                  | -                                                                                                             | Apache 2.0           | [链接↗](https://commons.apache.org/proper/commons-codec)                           |
-| Apache Commons Compress               | -                                                                                                             | Apache 2.0           | [链接↗](https://commons.apache.org/proper/commons-compress)                        |
-| Apache Commons IO                     | -                                                                                                             | Apache 2.0           | [链接↗](https://commons.apache.org/proper/commons-io)                              |
-| ByteHook                              | Copyright © 2020-2024 ByteDance, Inc.                                                                         | MIT License          | [链接↗](https://github.com/bytedance/bhook)                                        |
-| BuildKeys                             | Copyright © 2026 MovTery                                                                                      | Aoache 2.0           | [链接↗](https://github.com/MovTery/BuildKeys)                                      |
-| Coil Compose                          | Copyright © 2025 Coil Contributors                                                                            | Apache 2.0           | [链接↗](https://github.com/coil-kt/coil)                                           |
-| Coil Gifs                             | Copyright © 2025 Coil Contributors                                                                            | Apache 2.0           | [链接↗](https://github.com/coil-kt/coil)                                           |
-| Coil SVG                              | Copyright © 2025 Coil Contributors                                                                            | Apache 2.0           | [链接↗](https://github.com/coil-kt/coil)                                           |
-| Fishnet                               | Copyright © 2025 Kyant                                                                                        | Apache 2.0           | [链接↗](https://github.com/Kyant0/Fishnet)                                         |
-| gl4es_extra_extra                     | Copyright © 2016-2018 Sebastien Chevalier; Copyright (c) 2013-2016 Ryan Hileman                               | MIT License          | [链接↗](https://github.com/PojavLauncherTeam/gl4es_extra_extra)                    |
-| Gson                                  | Copyright © 2008 Google Inc.                                                                                  | Apache 2.0           | [链接↗](https://github.com/google/gson)                                            |
-| kotlinx.coroutines                    | Copyright © 2000-2020 JetBrains s.r.o.                                                                        | Apache 2.0           | [链接↗](https://github.com/Kotlin/kotlinx.coroutines)                              |
-| ktor-client-content-negotiation       | Copyright © 2000-2023 JetBrains s.r.o.                                                                        | Apache 2.0           | [链接↗](https://ktor.io)                                                           |
-| ktor-client-core                      | Copyright © 2000-2023 JetBrains s.r.o.                                                                        | Apache 2.0           | [链接↗](https://ktor.io)                                                           |
-| ktor-client-okhttp                    | Copyright © 2000-2023 JetBrains s.r.o.                                                                        | Apache 2.0           | [链接↗](https://ktor.io)                                                           |
-| ktor-http                             | Copyright © 2000-2023 JetBrains s.r.o.                                                                        | Apache 2.0           | [链接↗](https://ktor.io)                                                           |
-| ktor-serialization-kotlinx-json       | Copyright © 2000-2023 JetBrains s.r.o.                                                                        | Apache 2.0           | [链接↗](https://ktor.io)                                                           |
-| LWJGL - Lightweight Java Game Library | Copyright © 2012-present Lightweight Java Game Library All rights reserved.                                   | BSD 3-Clause License | [链接↗](https://github.com/LWJGL/lwjgl3)                                           |
-| material-color-utilities              | Copyright 2021 Google LLC                                                                                     | Apache 2.0           | [链接↗](https://github.com/material-foundation/material-color-utilities)           |
-| Maven Artifact                        | Copyright © The Apache Software Foundation                                                                    | Apache 2.0           | [链接↗](https://github.com/apache/maven/tree/maven-3.9.9/maven-artifact)           |
-| Media3                                | Copyright © The Android Open Source Project                                                                   | Apache 2.0           | [链接↗](https://developer.android.com/jetpack/androidx/releases/media3)            |
-| Mesa                                  | Copyright © The Mesa Authors                                                                                  | MIT License          | [链接↗](https://mesa3d.org/)                                                       |
-| MobileGlues                           | Copyright © 2025-2026 MobileGL-Dev                                                                           | LGPL-2.1 License     | [链接↗](https://github.com/MobileGL-Dev/MobileGlues)                         |
-| MMKV                                  | Copyright © 2018 THL A29 Limited, a Tencent company.                                                          | BSD 3-Clause License | [链接↗](https://github.com/Tencent/MMKV)                                           |
-| Navigation 3                          | Copyright © The Android Open Source Project                                                                   | Apache 2.0           | [链接↗](https://developer.android.com/jetpack/androidx/releases/navigation3)       |
-| NG-GL4ES                              | Copyright © 2016-2018 Sebastien Chevalier; Copyright © 2013-2016 Ryan Hileman; Copyright (c) 2025-2026 BZLZHH | MIT License          | [链接↗](https://github.com/BZLZHH/NG-GL4ES)                                        |
-| OkHttp                                | Copyright © 2019 Square, Inc.                                                                                 | Apache 2.0           | [链接↗](https://github.com/square/okhttp)                                          |
-| Okio                                  | Copyright © 2013 Square, Inc.                                                                                 | Apache 2.0           | [链接↗](https://square.github.io/okio/)                                            |
-| OpenNBT                               | Copyright © 2013-2021 Steveice10.                                                                             | MIT License          | [链接↗](https://github.com/GeyserMC/OpenNBT)                                       |
-| Process Phoenix                       | Copyright © 2015 Jake Wharton                                                                                 | Apache 2.0           | [链接↗](https://github.com/JakeWharton/ProcessPhoenix)                             |
-| proxy-client-android                  | -                                                                                                             | LGPL-3.0 License     | [链接↗](https://github.com/TouchController/TouchController)                        |
-| Reorderable                           | Copyright © 2023 Calvin Liang                                                                                 | Apache 2.0           | [链接↗](https://github.com/Calvin-LL/Reorderable)                                  |
-| sdl2-compat                           | Copyright (C) 2026 Sam Lantinga <slouken@libsdl.org>                                                          | Zlib License         | [链接↗](https://github.com/libsdl-org/sdl2-compat)                                 |
-| SDL3                                  | Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>                                                     | Zlib License         | [链接↗](https://github.com/libsdl-org/SDL)                                         |
-| SimpleFPEWrapper                      | Copyright © 2026 MobileGL-Dev                                                                                | LGPL-3.0 License     | [链接↗](https://github.com/MobileGL-Dev/SimpleFPEWrapper)                    |
-| sora-editor                           | Copyright (C) 2020-2026  Rosemoe                                                                              | LGPL-2.1 License     | [链接↗](https://github.com/Rosemoe/sora-editor)                                    |
-| StringFog                             | Copyright © 2016-2023, Megatron King                                                                          | Apache 2.0           | [链接↗](https://github.com/MegatronKing/StringFog)                                 |
-| tm4e (TextMate for Eclipse)           | Copyright © Eclipse Foundation                                                                                | EPL-2.0 License      | [链接↗](https://github.com/eclipse-tm4e/tm4e)                                      |
-| XZ for Java                           | Copyright © The XZ for Java authors and contributors                                                          | 0BSD License         | [链接↗](https://tukaani.org/xz/java.html)                                          |
+The upstream project this is forked from is at [ZalithLauncher/ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2). Bug reports about this build belong here, not there.
