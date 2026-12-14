@@ -114,7 +114,7 @@ Measured at the tip, not estimated:
 | `ZalithLauncher/libs` (`*.aar`) | 111 MB | input: prebuilt, consumed by `fileTree("libs")` |
 | `Terracotta/src/main/jniLibs` | 31 MB | input: prebuilt `.so` |
 | `LWJGL/*/libs` | 24 MB | input: vendored jars; this tree patches LWJGL, so not a plain Maven substitution |
-| `ZalithLauncher/src/main/assets/app_runtime` | 22 MB | output: the LWJGL `.aar` carries `assets/app_runtime/`, so this is regenerated |
+| `ZalithLauncher/src/main/assets/app_runtime` | 22 MB | generated: `LWJGL/3.3.3` and `LWJGL/3.4.1` set their jar `destinationDirectory` to this path. Evidence only, not proven by a build; see below |
 
 Lean tree with all of the above excluded: **26 MB**. Full working tree: 579 MB. `.git`: 967 MB.
 
@@ -125,6 +125,18 @@ Lean tree with all of the above excluded: **26 MB**. Full working tree: 579 MB. 
 - `git clone --filter=blob:none`: the checkout still fetches every blob, so the transfer is the same
   and only `.git` is smaller. Not a route to a small repository.
 - Full history (919 MB bundle): needed only for archaeology, not for building.
+
+### The `app_runtime` directory, and why it stays in git for now
+
+The build scripts do write it: `LWJGL/3.3.3/build.gradle.kts:55` and `LWJGL/3.4.1/build.gradle.kts:52`
+both set the merged-modules jar `destinationDirectory` to
+`ZalithLauncher/src/main/assets/app_runtime/lwjgl/<version>`, and the directory holds nothing but
+those jars, 9 MB for 3.3.3 and 13 MB for 3.4.1, with no natives in it. So it is a build output that
+was committed back into the source tree.
+
+That is evidence, not proof: nobody has run the build with the directory removed and watched it come
+back, and no compiler here can settle it. **It stays in git** until a host build demonstrates that
+it regenerates. Removing it is worth 22 MB and not worth a build that fails on a missing jar.
 
 ### What taking the binaries out of git costs
 
@@ -139,6 +151,9 @@ Lean tree with all of the above excluded: **26 MB**. Full working tree: 579 MB. 
   good runner it is a minute or two; on a bad one it is a retried job.
 - The offline build must fail loudly if the runtime fetch fails. Quietly producing a light APK and
   labelling it offline is worse than a red build.
+- Every fetched artifact carries a **pinned checksum in the repository**, and the build verifies it
+  before using the file. A successful download is not evidence of the right bytes; the reason to move
+  these files out of git is that we stop trusting whatever arrives, so the fetch step has to prove it.
 
 ### Order of operations
 
