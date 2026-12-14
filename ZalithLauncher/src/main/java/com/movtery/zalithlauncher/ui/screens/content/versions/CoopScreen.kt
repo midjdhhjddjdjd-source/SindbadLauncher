@@ -356,6 +356,12 @@ private fun CompatibilityHint(report: CoopCompatibility.Report) {
                 Text(text, style = MaterialTheme.typography.labelSmall, color = color)
             }
         }
+        // 版本和加载器对得上，不代表模组对得上：邀请里没有模组信息，这一点要明说
+        Text(
+            stringResource(R.string.coop_compat_mods_not_checked),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         if (report.level == CoopCompatibility.Level.MISMATCH || report.level == CoopCompatibility.Level.NOTE) {
             Text(
                 stringResource(R.string.coop_compat_only_a_hint),

@@ -69,4 +69,49 @@ class LowMemoryAdviceTest {
         // 2100 MB 总内存：2100 - 1024 = 1076 < 1536，建议取 1076
         assertEquals(1076, LowMemoryAdvice.advise(2100.0, false, 1500).suggestedMaxMb)
     }
+
+    @Test
+    fun aSavedValueAboveThePhonesLimitIsReportedAsClampedAndTheSavedValueIsKept() {
+        val n = LowMemoryAdvice.notice(2816.0, false, savedMb = 3000, maxAllowedMb = 2016)
+        assertEquals(3000, n.savedMb)
+        assertEquals(2016, n.effectiveMb)
+        assertEquals(true, n.clamped)
+    }
+
+    @Test
+    fun aSavedValueWithinTheLimitIsNotClamped() {
+        val n = LowMemoryAdvice.notice(2816.0, false, savedMb = 1200, maxAllowedMb = 2016)
+        assertEquals(1200, n.effectiveMb)
+        assertEquals(false, n.clamped)
+        assertEquals(false, n.hasSomethingToSay)
+    }
+
+    @Test
+    fun theSuggestionAndTheEffectiveValueAreReportedSeparately() {
+        val n = LowMemoryAdvice.notice(2816.0, false, savedMb = 2000, maxAllowedMb = 2016)
+        assertEquals(2000, n.effectiveMb)
+        assertEquals(1536, n.suggestedMaxMb)
+        assertEquals(true, n.aboveSuggestion)
+        assertEquals(false, n.clamped)
+    }
+
+    @Test
+    fun theClampAndTheSuggestionCanBothApplyAndNeitherChangesTheSavedValue() {
+        val n = LowMemoryAdvice.notice(2816.0, false, savedMb = 3000, maxAllowedMb = 2016)
+        assertEquals(true, n.clamped)
+        assertEquals(true, n.aboveSuggestion)
+        assertEquals(3000, n.savedMb)
+    }
+
+    @Test
+    fun noSavedValueMeansNothingToSay() {
+        val n = LowMemoryAdvice.notice(2816.0, false, savedMb = null, maxAllowedMb = 2016)
+        assertNull(n.effectiveMb)
+        assertEquals(false, n.hasSomethingToSay)
+    }
+
+    @Test
+    fun aRoomierPhoneWithinItsLimitHasNothingToSay() {
+        assertEquals(false, LowMemoryAdvice.notice(4096.0, false, savedMb = 3000, maxAllowedMb = 3072).hasSomethingToSay)
+    }
 }

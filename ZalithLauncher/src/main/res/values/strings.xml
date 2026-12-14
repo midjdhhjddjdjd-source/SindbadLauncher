@@ -3452,4 +3452,7 @@
     <string name="coop_compat_loader_version">The host\'s loader version is %1$s and yours is %2$s. This often works, but not always.</string>
     <string name="coop_compat_extra_loader">The host plays without a mod loader and this version uses %1$s. This usually works unless your mods change how the game connects.</string>
     <string name="coop_compat_only_a_hint">This is only a hint. Nothing was changed or installed, and you can still join.</string>
+    <string name="ram_notice_clamped">Saved: %1$d MB. In use: %2$d MB, because that is the most this phone allows. Your saved value is unchanged.</string>
+    <string name="ram_notice_suggestion">Suggested for this phone: up to %1$d MB. In use: %2$d MB. Android may close the game when memory runs short. Nothing was changed.</string>
+    <string name="coop_compat_mods_not_checked">Mods are not checked. Matching mods are your job for now: the invite does not list them.</string>
 </resources>

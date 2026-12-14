@@ -57,6 +57,37 @@ object LowMemoryAdvice {
     )
 
     /**
+     * 界面要显示的三个数：保存的值、实际生效的值、建议线。三个分开说，不混在一起。
+     *
+     * @property savedMb 用户保存的值（原样，没被改）；没设过为 null
+     * @property effectiveMb 启动时实际用的值：保存的值不超过这台手机的上限就是它自己，超过就是上限（现有规则，这里只是把它说出来）
+     * @property clamped 实际生效的值比保存的值小
+     * @property suggestedMaxMb 建议线（只是建议）；没有为 null
+     * @property aboveSuggestion 生效的值高于建议线
+     */
+    data class Notice(
+        val savedMb: Int?,
+        val effectiveMb: Int?,
+        val clamped: Boolean,
+        val suggestedMaxMb: Int?,
+        val aboveSuggestion: Boolean
+    ) {
+        /** 有什么值得告诉用户的 */
+        val hasSomethingToSay: Boolean get() = clamped || aboveSuggestion
+    }
+
+    /**
+     * @param maxAllowedMb 现有规则算出来的上限（[getMaxMemoryForSettings] 的结果）；不改它，只用它判断有没有被截
+     */
+    fun notice(totalRamMb: Double, is32Bit: Boolean, savedMb: Int?, maxAllowedMb: Int): Notice {
+        val effective = savedMb?.let { min(it, maxAllowedMb) }
+        val clamped = savedMb != null && effective != null && effective < savedMb
+        val suggested = advise(totalRamMb, is32Bit, null).suggestedMaxMb
+        val above = suggested != null && effective != null && effective > suggested
+        return Notice(savedMb, effective, clamped, suggested, above)
+    }
+
+    /**
      * @param totalRamMb 安卓报告的总内存
      * @param userAllocationMb 用户自己设的分配值；没设过传 null（用的是默认值，不提示）
      */
