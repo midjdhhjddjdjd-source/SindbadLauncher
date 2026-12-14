@@ -27,7 +27,7 @@ import com.movtery.zalithlauncher.filemanager.logic.task.RunResult
 import com.movtery.zalithlauncher.filemanager.logic.task.TaskKind
 import com.movtery.zalithlauncher.filemanager.logic.task.TaskManager
 import com.movtery.zalithlauncher.filemanager.os.FmLog
-import com.movtery.zalithlauncher.filemanager.ui.FmSnackbar
+import com.movtery.zalithlauncher.filemanager.viewmodel.FmSnackbar
 import com.movtery.zalithlauncher.filemanager.viewmodel.DialogIntent
 import com.movtery.zalithlauncher.filemanager.viewmodel.FmStateStore
 import kotlinx.coroutines.CoroutineScope
@@ -118,9 +118,9 @@ class ExportController(
             when (result) {
                 is RunResult.Ok -> {
                     val message = if (failed == 0) {
-                        store.stringResolver(R.string.fm_export_done, copied)
+                        context.getString(R.string.fm_export_done, copied)
                     } else {
-                        store.stringResolver(R.string.fm_export_partial, copied, failed)
+                        context.getString(R.string.fm_export_partial, copied, failed)
                     }
                     store.emitSnackbar(FmSnackbar(message))
                 }
