@@ -168,4 +168,45 @@ class SindbadReleaseTest {
         assertTrue(SindbadRelease.shouldNotify(50000, r, 50000))
         assertTrue(SindbadRelease.shouldNotify(50000, r, null))
     }
+
+    @Test
+    fun aLinkInTheNotesBecomesPlainText() {
+        assertEquals(
+            "See the release page for details.",
+            SindbadRelease.plainNotes("See the [release page](https://evil.invalid/x) for details.")
+        )
+    }
+
+    @Test
+    fun anImageInTheNotesIsDroppedEntirely() {
+        assertEquals(
+            "before  after",
+            SindbadRelease.plainNotes("before ![shot](https://evil.invalid/a.png) after")
+        )
+    }
+
+    @Test
+    fun anAutolinkLosesItsAngles() {
+        assertEquals(
+            "notes at https://example.invalid/x end",
+            SindbadRelease.plainNotes("notes at <https://example.invalid/x> end")
+        )
+    }
+
+    @Test
+    fun notesWithoutLinksAreUnchanged() {
+        val plain = "## Fixed\n- heap hint shows the real value\n"
+        assertEquals(plain, SindbadRelease.plainNotes(plain))
+    }
+
+    @Test
+    fun aBrokenLinkIsLeftAsTextInsteadOfSwallowingTheRest() {
+        val broken = "see [this](unclosed"
+        assertEquals(broken, SindbadRelease.plainNotes(broken))
+    }
+
+    @Test
+    fun onlyTheLabelOfAMarkdownLinkSurvivesEvenWhenItIsLast() {
+        assertEquals("docs", SindbadRelease.plainNotes("[docs](https://evil.invalid/x)"))
+    }
 }

@@ -98,6 +98,59 @@ object SindbadRelease {
     }
 
     /**
+     * 发布说明只作为文字显示：远端内容不能自己带来跳转目标。
+     *
+     * - `[文字](地址)` 变成 `文字`
+     * - `![说明](地址)` 整段去掉（也不去加载远端图片）
+     * - `<地址>` 变成裸文字
+     *
+     * 界面上唯一的跳转是按钮给的那个、已经校验过的官方发布页。
+     */
+    fun plainNotes(notes: String): String {
+        if (notes.isEmpty()) return notes
+        val sb = StringBuilder(notes.length)
+        var i = 0
+        while (i < notes.length) {
+            val c = notes[i]
+            if (c == '!' && i + 1 < notes.length && notes[i + 1] == '[') {
+                val close = notes.indexOf(']', i + 2)
+                if (close > 0 && close + 1 < notes.length && notes[close + 1] == '(') {
+                    val end = notes.indexOf(')', close + 2)
+                    if (end > 0) {
+                        i = end + 1
+                        continue
+                    }
+                }
+            }
+            if (c == '[') {
+                val close = notes.indexOf(']', i + 1)
+                if (close > 0 && close + 1 < notes.length && notes[close + 1] == '(') {
+                    val end = notes.indexOf(')', close + 2)
+                    if (end > 0) {
+                        sb.append(notes, i + 1, close)
+                        i = end + 1
+                        continue
+                    }
+                }
+            }
+            if (c == '<') {
+                val close = notes.indexOf('>', i + 1)
+                if (close > 0) {
+                    val inner = notes.substring(i + 1, close)
+                    if (inner.startsWith("http://") || inner.startsWith("https://") || inner.contains('@')) {
+                        sb.append(inner)
+                        i = close + 1
+                        continue
+                    }
+                }
+            }
+            sb.append(c)
+            i++
+        }
+        return sb.toString()
+    }
+
+    /**
      * 是否要告诉用户有新版本。用户忽略过的版本不再弹（与旧行为一致）。
      */
     fun shouldNotify(installedCode: Int, release: Release, ignoredCode: Int?): Boolean {

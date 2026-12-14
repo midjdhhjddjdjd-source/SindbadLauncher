@@ -79,15 +79,16 @@ fun SindbadUpgradeDialog(
     } else {
         stringResource(R.string.upgrade_version_create_at, dateText)
     }
+    val notes = remember(release.notes) { SindbadRelease.plainNotes(release.notes) }
     val markdownBody = buildString {
         append(versionLine)
         if (dateLine != null) {
             append("  \n")
             append(dateLine)
         }
-        if (release.notes.isNotBlank()) {
+        if (notes.isNotBlank()) {
             append("  \n\n")
-            append(release.notes)
+            append(notes)
         }
     }
 
@@ -130,8 +131,8 @@ fun SindbadUpgradeDialog(
                     CompositionLocalProvider(
                         LocalUriHandler provides object : UriHandler {
                             override fun openUri(uri: String) {
-                                //发布说明里可能有链接，一律交给系统浏览器
-                                onOpenReleasePage(uri)
+                                //发布说明只作为文字显示：远端内容不能自己带来跳转目标，
+                                //唯一能打开的地址是下面按钮给的那个已校验的发布页
                             }
                         }
                     ) {
