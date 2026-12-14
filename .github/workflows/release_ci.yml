@@ -1,9 +1,9 @@
 name: Android CI
 
 on:
-  release:
-    types:
-      - published
+  # 发布走 fork_release.yml（light + offline 两个包），这里只保留手动触发，
+  # 免得发布一个 release 就自动再跑一遍上游的流水线
+  workflow_dispatch:
 
 permissions:
   contents: write

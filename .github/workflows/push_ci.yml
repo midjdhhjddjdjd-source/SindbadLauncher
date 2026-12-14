@@ -3,7 +3,8 @@ name: Build CI
 on:
   push:
     branches:
-      - '**'
+      - 'main'
+      - 'release-dual-apk'
   workflow_dispatch:
 
 jobs:

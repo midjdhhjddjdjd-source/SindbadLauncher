@@ -55,7 +55,14 @@ const val URL_PROJECT: String = "https://github.com/ZalithLauncher/ZalithLaunche
 /**
  * 按需下载的 Java 运行时包（由 jre_bundles 工作流发布）
  */
-const val URL_JRE_BUNDLES: String = "https://github.com/midjdhhjddjdjd-source/ZalithLauncher2/releases/download/jre-runtimes"
+val URL_JRE_BUNDLES: String = "https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/download/jre-runtimes"
+
+/**
+ * 运行时包的备用地址：同一批包还留在旧仓库上，主地址取不到时按顺序再试。
+ */
+val URL_JRE_BUNDLES_FALLBACKS: List<String> = listOf(
+    "https://github.com/midjdhhjddjdjd-source/ZalithLauncher2/releases/download/jre-runtimes"
+)
 const val URL_PROJECT_INFO: String = "https://api.github.com/repos/ZalithLauncher/Zalith-Info/contents"
 const val URL_PROJECT_INFO_GITEE: String = "https://gitee.com/movtery/Zalith-Info/raw/main"
 const val URL_PROJECT_INFO_MIAWA: String = "https://repo.miawa.cn/zalith-info"

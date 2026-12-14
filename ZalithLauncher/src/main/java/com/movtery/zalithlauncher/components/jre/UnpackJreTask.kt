@@ -28,6 +28,7 @@ import com.movtery.zalithlauncher.components.AbstractUnpackTask
 import com.movtery.zalithlauncher.components.InstallableItem
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.path.URL_JRE_BUNDLES
+import com.movtery.zalithlauncher.path.URL_JRE_BUNDLES_FALLBACKS
 import com.movtery.zalithlauncher.utils.device.Architecture
 import com.movtery.zalithlauncher.utils.file.readString
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -158,9 +159,9 @@ class UnpackJreTask(
 
     private suspend fun downloadAndInstall(archPack: String, universal: File, platform: File) {
         updateMessage(context.getString(R.string.unpack_screen_downloading_runtime, jre.jreName))
-        download("$URL_JRE_BUNDLES/${jre.jreName}-universal.tar.xz", universal)
+        download("${jre.jreName}-universal.tar.xz", universal)
         updateMessage(context.getString(R.string.unpack_screen_downloading_runtime, jre.jreName))
-        download("$URL_JRE_BUNDLES/${jre.jreName}-$archPack", platform)
+        download("${jre.jreName}-$archPack", platform)
 
         try {
             universal.inputStream().use { universalStream ->
@@ -182,7 +183,26 @@ class UnpackJreTask(
         }
     }
 
-    private fun download(url: String, target: File) {
+    /**
+     * 先试主地址，失败再按顺序试备用地址；全部失败才算这次下载失败。
+     */
+    private fun download(fileName: String, target: File) {
+        var lastError: Exception? = null
+        for (base in listOf(URL_JRE_BUNDLES) + URL_JRE_BUNDLES_FALLBACKS) {
+            val url = "$base/$fileName"
+            try {
+                downloadFrom(url, target)
+                return
+            } catch (e: Exception) {
+                Logger.warning(TAG, "Runtime download failed from $url, trying the next source", e)
+                lastError = e
+                target.delete()
+            }
+        }
+        throw RuntimeDownloadException(jre.jreName, fileName, lastError)
+    }
+
+    private fun downloadFrom(url: String, target: File) {
         try {
             val connection = URI(url).toURL().openConnection()
             connection.connectTimeout = 30_000
@@ -199,7 +219,7 @@ class UnpackJreTask(
             Logger.info(TAG, "Downloaded ${target.name} (${target.length()} bytes)")
         } catch (e: Exception) {
             Logger.error(TAG, "Runtime download failed: ${jre.jreName} $url", e)
-            throw RuntimeDownloadException(jre.jreName, url, e)
+            throw e
         }
     }
 }
