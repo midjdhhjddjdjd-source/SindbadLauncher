@@ -35,10 +35,21 @@ import com.movtery.zalithlauncher.utils.logging.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.URI
 
 private const val TAG = "UnpackJreTask"
+
+/** 服务器不支持请求的 Range（本地文件已经不小于服务器上的文件） */
+private const val HTTP_RANGE_NOT_SATISFIABLE = 416
+
+/** 手动跟随重定向的跳数上限，跟随时需要保留 Range 请求头 */
+private const val MAX_REDIRECTS = 5
+
+/** xz 容器魔数，用来在解包前确认下载到的确实是压缩包 */
+private val XZ_MAGIC = byteArrayOf(0xFD.toByte(), 0x37, 0x7A, 0x58, 0x5A, 0x00)
 
 /**
  * 安装内置 Java 运行时。
@@ -59,7 +70,7 @@ class UnpackJreTask(
     init {
         runCatching {
             assetManager = context.assets
-            launcherRuntimeVersion = assetManager.open(jre.jrePath + "/version").readString()
+            launcherRuntimeVersion = assetManager.open(jre.jrePath + "/version").readString().trim()
             if (!isJreArchSupported()) {
                 //当前设备架构不支持使用这个环境
                 isCheckFailed = true
@@ -144,16 +155,23 @@ class UnpackJreTask(
     private suspend fun installFromDownload() = withContext(Dispatchers.IO) {
         val archPack = getRuntimeByArch()
         val cacheDir = File(context.cacheDir, "jre-download").apply { mkdirs() }
-        val universal = File(cacheDir, "${jre.jreName}-universal.tar.xz")
-        val platform = File(cacheDir, "${jre.jreName}-$archPack")
+        //文件名带上运行时版本：升级运行时之后不会接着续传旧版本的残留数据
+        val prefix = "${jre.jreName}-$launcherRuntimeVersion"
+        val universal = File(cacheDir, "$prefix-universal.tar.xz")
+        val platform = File(cacheDir, "$prefix-$archPack")
 
-        try {
-            downloadAndInstall(archPack, universal, platform)
-        } catch (e: Throwable) {
-            //下载失败别把半截文件留给下一次重试
-            universal.delete()
-            platform.delete()
-            throw e
+        //下载失败时保留已下载的部分，重试可以从断点继续，所以只清理其他版本的残留
+        clearStaleDownloads(cacheDir, prefix)
+        downloadAndInstall(archPack, universal, platform)
+    }
+
+    /** 清理同一运行时其他版本留下的下载缓存 */
+    private fun clearStaleDownloads(cacheDir: File, keepPrefix: String) {
+        val ownPrefix = "${jre.jreName}-"
+        cacheDir.listFiles()?.forEach { file ->
+            if (file.name.startsWith(ownPrefix) && !file.name.startsWith(keepPrefix)) {
+                file.delete()
+            }
         }
     }
 
@@ -163,28 +181,29 @@ class UnpackJreTask(
         updateMessage(context.getString(R.string.unpack_screen_downloading_runtime, jre.jreName))
         download("${jre.jreName}-$archPack", platform)
 
-        try {
-            universal.inputStream().use { universalStream ->
-                platform.inputStream().use { platformStream ->
-                    RuntimesManager.installRuntimeBinPack(
-                        universalFileInputStream = universalStream,
-                        platformBinsInputStream = platformStream,
-                        name = jre.jreName,
-                        binPackVersion = launcherRuntimeVersion,
-                        updateProgress = { textRes, textArgs ->
-                            updateMessage(context.getString(textRes, *textArgs))
-                        }
-                    )
-                }
+        universal.inputStream().use { universalStream ->
+            platform.inputStream().use { platformStream ->
+                RuntimesManager.installRuntimeBinPack(
+                    universalFileInputStream = universalStream,
+                    platformBinsInputStream = platformStream,
+                    name = jre.jreName,
+                    binPackVersion = launcherRuntimeVersion,
+                    updateProgress = { textRes, textArgs ->
+                        updateMessage(context.getString(textRes, *textArgs))
+                    }
+                )
             }
-        } finally {
-            universal.delete()
-            platform.delete()
         }
+        //解包成功后才清理缓存；下载或解包失败时保留文件，下次安装可以接着续传
+        universal.delete()
+        platform.delete()
     }
 
     /**
      * 先试主地址，失败再按顺序试备用地址；全部失败才算这次下载失败。
+     *
+     * 已经下载的部分留在缓存目录：网络中断或应用被系统杀掉之后重试会从断点继续，
+     * 而不是把整个包重新下载一遍（Internal-21 两个包合计约 22.7 MB，Internal-25 约 37.4 MB）。
      */
     private fun download(fileName: String, target: File) {
         var lastError: Exception? = null
@@ -196,30 +215,131 @@ class UnpackJreTask(
             } catch (e: Exception) {
                 Logger.warning(TAG, "Runtime download failed from $url, trying the next source", e)
                 lastError = e
-                target.delete()
             }
         }
         throw RuntimeDownloadException(jre.jreName, fileName, lastError)
     }
 
+    /** 未完成的下载会把它来自哪个地址记在旁边的 .source 文件里 */
+    private fun File.resumeMarker(): File = File(parentFile, "$name.source")
+
+    /**
+     * 决定这次能不能续传：
+     * 只有残留文件来自同一个地址时才续传，换源就丢掉残留从零开始，避免把两个来源的数据拼在一起。
+     */
+    private fun prepareResume(url: String, target: File): Long {
+        val marker = target.resumeMarker()
+        val previous = if (marker.isFile) runCatching { marker.readText() }.getOrNull() else null
+        if (previous != url) {
+            target.delete()
+            runCatching {
+                marker.parentFile?.mkdirs()
+                marker.writeText(url)
+            }
+            return 0L
+        }
+        return if (target.isFile) target.length() else 0L
+    }
+
+    /**
+     * 从单个地址下载，支持断点续传。
+     * 重定向手动跟随，否则跳转后 Range 请求头可能丢失，续传就退化成整包重下。
+     */
     private fun downloadFrom(url: String, target: File) {
-        try {
-            val connection = URI(url).toURL().openConnection()
-            connection.connectTimeout = 30_000
-            connection.readTimeout = 60_000
-            val expected = connection.contentLengthLong
-            connection.getInputStream().use { input ->
-                target.outputStream().use { output ->
-                    val copied = input.copyTo(output, bufferSize = 64 * 1024)
-                    if (expected > 0 && copied != expected) {
-                        throw IOException("Short download: $copied of $expected bytes from $url")
+        prepareResume(url, target)
+        var restarted = false
+        while (true) {
+            val resumedFrom = if (target.isFile) target.length() else 0L
+            var currentUri = URI(url).toURL()
+            var connection: HttpURLConnection? = null
+            try {
+                var code = -1
+                var redirects = 0
+                while (true) {
+                    val conn = currentUri.openConnection() as HttpURLConnection
+                    connection = conn
+                    conn.connectTimeout = 30_000
+                    conn.readTimeout = 60_000
+                    conn.instanceFollowRedirects = false
+                    if (resumedFrom > 0) {
+                        conn.setRequestProperty("Range", "bytes=$resumedFrom-")
+                    }
+                    code = conn.responseCode
+                    val location = conn.getHeaderField("Location")
+                    if (code in 300..308 && !location.isNullOrBlank() && redirects < MAX_REDIRECTS) {
+                        redirects++
+                        currentUri = currentUri.toURI().resolve(location).toURL()
+                        conn.disconnect()
+                        continue
+                    }
+                    break
+                }
+                val conn = connection ?: throw IOException("No connection for $url")
+
+                if (resumedFrom > 0 && code == HTTP_RANGE_NOT_SATISFIABLE) {
+                    val total = conn.getHeaderField("Content-Range")
+                        ?.substringAfterLast('/')?.trim()?.toLongOrNull()
+                    if (total != null && total == resumedFrom) {
+                        //本地文件已经和服务器上的一样大，直接当作下载完成
+                        checkXzArchive(target, url)
+                        target.resumeMarker().delete()
+                        Logger.info(TAG, "${target.name} is already complete (${target.length()} bytes)")
+                        return
+                    }
+                    if (restarted || !target.delete()) {
+                        throw IOException("HTTP $code from $url")
+                    }
+                    //本地残留和服务器上的文件对不上，丢掉重来一次
+                    restarted = true
+                    continue
+                }
+
+                val append = resumedFrom > 0 && code == HttpURLConnection.HTTP_PARTIAL
+                if (append) {
+                    val rangeStart = conn.getHeaderField("Content-Range")
+                        ?.substringAfter("bytes ", "")?.substringBefore('-')?.trim()?.toLongOrNull()
+                    if (rangeStart != resumedFrom) {
+                        //服务器给出的分段起点和本地文件对不上，丢掉重新下载
+                        if (restarted || !target.delete()) {
+                            throw IOException("Mismatched resume range from $url")
+                        }
+                        restarted = true
+                        continue
                     }
                 }
+                if (!append && code != HttpURLConnection.HTTP_OK) {
+                    throw IOException("HTTP $code from $url")
+                }
+                val expected = conn.contentLengthLong
+                val total = if (append) resumedFrom + expected else expected
+                conn.inputStream.use { input ->
+                    FileOutputStream(target, append).use { output ->
+                        input.copyTo(output, bufferSize = 64 * 1024)
+                    }
+                }
+                if (total > 0 && target.length() != total) {
+                    throw IOException("Short download: ${target.length()} of $total bytes from $url")
+                }
+                checkXzArchive(target, url)
+                target.resumeMarker().delete()
+                Logger.info(TAG, "Downloaded ${target.name} (${target.length()} bytes, resumed from $resumedFrom)")
+                return
+            } catch (e: Exception) {
+                Logger.error(TAG, "Runtime download failed: ${jre.jreName} $url", e)
+                throw e
+            } finally {
+                connection?.disconnect()
             }
-            Logger.info(TAG, "Downloaded ${target.name} (${target.length()} bytes)")
-        } catch (e: Exception) {
-            Logger.error(TAG, "Runtime download failed: ${jre.jreName} $url", e)
-            throw e
+        }
+    }
+
+    /** 确认下载到的是 xz 包，避免把错误页面或损坏的文件交给解包流程 */
+    private fun checkXzArchive(file: File, url: String) {
+        val header = ByteArray(XZ_MAGIC.size)
+        val read = file.inputStream().use { it.read(header) }
+        if (read != header.size || !header.contentEquals(XZ_MAGIC)) {
+            file.delete()
+            throw IOException("Downloaded file is not an xz archive: $url")
         }
     }
 }
