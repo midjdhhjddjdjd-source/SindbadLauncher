@@ -23,11 +23,13 @@ import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServer
 import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
@@ -143,8 +145,16 @@ class BackupFormatTest {
         assertArrayEquals(byteArrayOf(1), skins["known"])
     }
 
+    /**
+     * 密码不进备份，这是故意的。
+     *
+     * authlib 账号的密码只在内存里活着：载入账号时会被清空（见 AccountsManager），
+     * 启动时看到空密码就要求重新登录（见 GameLaunchFlow 的 LaunchReloginRequired）。
+     * 所以备份包里不能有它，恢复回来的账号也不能有它，其余身份信息必须完整。
+     * 这条测试钉的是这个行为，不是“密码能活下来”。
+     */
     @Test
-    fun accountSurvivesRoundTripThroughSnapshot() {
+    fun aRestoredAuthlibAccountComesBackWithoutItsPassword() {
         val account = Account(
             uniqueUUID = "11111111-2222-3333-4444-555555555555",
             accessToken = "access",
@@ -161,7 +171,23 @@ class BackupFormatTest {
             skinModelType = SkinModelType.STEVE
         )
         val snapshot = account.toSnapshot()
-        assertEquals(account, snapshot.toAccount())
+        val restored = snapshot.toAccount()
+
+        //恢复出来的账号没有密码：空密码就是“这一局启动前得重新登录”的状态
+        assertNull(restored.otherPassword)
+
+        //而且密码根本没进备份文件本身
+        val json = Json.encodeToString(AccountSnapshot.serializer(), snapshot)
+        assertFalse("备份文件里不该出现密码", json.contains("secret"))
+
+        //其余身份信息一个都不能少，否则恢复出来的账号连服务器都找不到
+        assertEquals(account.uniqueUUID, restored.uniqueUUID)
+        assertEquals(account.username, restored.username)
+        assertEquals(account.otherBaseUrl, restored.otherBaseUrl)
+        assertEquals(account.otherAccount, restored.otherAccount)
+        assertEquals(account.accountType, restored.accountType)
+        assertEquals(account.profileId, restored.profileId)
+        assertEquals(account.refreshToken, restored.refreshToken)
 
         //皮肤模型写的是名字，未知名字退回 NONE 而不是崩掉
         assertEquals(SkinModelType.NONE, snapshot.copy(skinModelType = "SOMETHING_ELSE").toAccount().skinModelType)
