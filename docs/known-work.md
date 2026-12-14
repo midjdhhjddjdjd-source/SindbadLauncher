@@ -83,6 +83,9 @@ content lives entirely in `overrides` is something real tools produce, and refus
 working packs to satisfy a sentence with no user harm behind it. Import accepts it; export will not
 create one.
 
-**One asymmetry worth knowing:** sha512 is written and required to exist, but only sha1 is verified on
-download, because that is what `ModDownloader` checks. Verifying both would be cheap to add and is not
-done here because it changes download behaviour on a path that cannot be compiled in this environment.
+**One asymmetry worth knowing, and the first task after the first green build:** sha512 is written and
+required to exist, but only sha1 is verified on download, because that is what `ModDownloader` checks.
+The manifest already carries the sha512, so checking it costs nothing and closes a gap that exists only
+because the downloader predates the rule. It is not done here because it changes download behaviour on
+a path that cannot be compiled in this environment - but it goes ahead of the import collapse, not
+behind it.
