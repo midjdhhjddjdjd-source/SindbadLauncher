@@ -518,8 +518,33 @@ android {
     sourceSets["main"].jniLibs.srcDir(fmhashJniLibs.get().asFile.apply { mkdirs() })
 }
 
+// 瘦仓库里不含 vendored 二进制：JRE 运行时、预编译 .so、.aar 和 LWJGL jar 都在
+// binaries.sha256 里，由 scripts/fetch-binaries.sh 取回并校验。缺了就直接让构建失败，
+// 并且说清楚缺多少、怎么补——一个悄悄少了 .so 的构建，报出来的错会指向别处。
+val vendoredBinariesManifest = rootProject.file("binaries.sha256")
+val verifyVendoredBinaries = tasks.register("verifyVendoredBinaries") {
+    group = "verification"
+    description = "Fails when the vendored binaries listed in binaries.sha256 are not in the tree."
+    onlyIf { vendoredBinariesManifest.isFile }
+    doLast {
+        val missing = vendoredBinariesManifest.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .mapNotNull { line -> line.split(Regex("\\s+"), limit = 2).getOrNull(1) }
+            .filter { path -> !rootProject.file(path).isFile }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "Missing ${missing.size} vendored binaries this tree expects (binaries.sha256).\n" +
+                    "Run scripts/fetch-binaries.sh <base-url> to fetch and verify them.\n" +
+                    "First missing: " + missing.take(5).joinToString(", ")
+            )
+        }
+    }
+}
+
 tasks.named("preBuild") {
     dependsOn(cargoBuildFmHash)
+    dependsOn(verifyVendoredBinaries)
 }
 
 // ---- Horizon-Android 引擎（MIT，实验性第二引擎）----

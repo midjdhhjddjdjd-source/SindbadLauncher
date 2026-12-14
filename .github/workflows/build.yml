@@ -196,6 +196,19 @@ jobs:
           test -f "$ndk/source.properties"
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
 
+      - name: Fetch vendored binaries when the tree does not carry them
+        # 瘦仓库只有源码，二进制在 binaries.sha256 里。设了 BINARIES_BASE_URL 就按清单
+        # 取回并逐个校验；没设就只校验已有的，缺一个都让构建停在这里，
+        # 而不是让它带着缺文件继续跑到某个看不懂的链接错误。
+        if: hashFiles('binaries.sha256') != ''
+        run: |
+          chmod +x scripts/fetch-binaries.sh
+          if [ -n "${{ vars.BINARIES_BASE_URL }}" ]; then
+            scripts/fetch-binaries.sh "${{ vars.BINARIES_BASE_URL }}"
+          else
+            scripts/fetch-binaries.sh --check
+          fi
+
       - name: Unit tests (host)
         if: matrix.arch == inputs.test_on && inputs.runtime_mode == 'bundled'
         timeout-minutes: 25
