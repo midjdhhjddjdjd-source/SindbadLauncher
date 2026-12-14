@@ -46,6 +46,7 @@ import com.movtery.zalithlauncher.game.account.wardrobe.SkinType
 import com.movtery.zalithlauncher.game.account.wardrobe.capeLocalRes
 import com.movtery.zalithlauncher.game.account.wardrobe.isSlimModel
 import com.movtery.zalithlauncher.game.account.wardrobe.isValid
+import com.movtery.zalithlauncher.game.account.wardrobe.validateCapeFile
 import com.movtery.zalithlauncher.game.account.wardrobe.validateSkinFile
 import com.movtery.zalithlauncher.game.account.yggdrasil.PlayerProfile
 import com.movtery.zalithlauncher.game.account.yggdrasil.cacheAllCapes
@@ -142,6 +143,15 @@ sealed interface AccountManageIntent {
         val account: Account,
         val cape: PlayerProfile.Cape
     ) : AccountManageIntent
+
+    /** 用户为自己的账号选了一张本地披风图片 */
+    data class OnCapePicked(val uri: Uri) : AccountManageIntent
+
+    /** 把本地披风图片写进账号 */
+    data class ApplyLocalCape(val account: Account, val file: File) : AccountManageIntent
+
+    /** 清除账号的本地披风 */
+    data class ResetLocalCape(val account: Account) : AccountManageIntent
 
     /** 创建新的离线账号 */
     data class CreateLocalAccount(val userName: String, val userUUID: String?) :
@@ -347,6 +357,9 @@ class AccountManageViewModel @AssistedInject constructor(
             is AccountManageIntent.UploadMicrosoftSkin -> uploadMicrosoftSkin(intent)
             is AccountManageIntent.FetchMicrosoftCapes -> fetchMicrosoftCapes(intent.account)
             is AccountManageIntent.ApplyMicrosoftCape -> applyMicrosoftCape(intent)
+            is AccountManageIntent.OnCapePicked -> onCapePicked(intent)
+            is AccountManageIntent.ApplyLocalCape -> applyLocalCape(intent)
+            is AccountManageIntent.ResetLocalCape -> resetLocalCape(intent)
             is AccountManageIntent.CreateLocalAccount -> createLocalAccount(
                 intent.userName,
                 intent.userUUID
@@ -422,6 +435,85 @@ class AccountManageViewModel @AssistedInject constructor(
 
             _accountSkinDialogState.update {
                 it.copy(importingSkin = false)
+            }
+        }
+    }
+
+    /**
+     * 选了本地披风图片：先校验是不是披风尺寸，再放进待确认状态
+     */
+    private fun onCapePicked(intent: AccountManageIntent.OnCapePicked) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cacheFile = File(
+                PathManager.DIR_IMAGE_CACHE,
+                "cape_pick_${UUID.randomUUID()}.png"
+            )
+
+            runCatching {
+                context.copyLocalFile(intent.uri, cacheFile)
+                validateCapeFile(cacheFile)
+            }.onSuccess { valid ->
+                if (!valid) {
+                    cacheFile.delete()
+                    emitError(
+                        androidText(R.string.generic_warning),
+                        androidText(R.string.account_change_cape_invalid)
+                    )
+                    return@onSuccess
+                }
+                _accountSkinDialogState.update {
+                    it.copy(pendingCapeData = ChangeCape.LocalCape(cacheFile))
+                }
+            }.onFailure { th ->
+                if (th is CancellationException) throw th
+                cacheFile.delete()
+                emitError(
+                    androidText(R.string.generic_warning),
+                    androidText(th.getMessageOrToString())
+                )
+            }
+        }
+    }
+
+    /**
+     * 把本地披风写进账号，只在本机生效，不上传任何服务器
+     */
+    private fun applyLocalCape(intent: AccountManageIntent.ApplyLocalCape) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val account = intent.account
+            runCatching {
+                intent.file.copyTo(account.getCapeFile(), overwrite = true)
+            }.onSuccess {
+                AccountsManager.refreshWardrobe()
+                emitToast(androidText(R.string.account_change_cape_local_saved))
+            }.onFailure { th ->
+                if (th is CancellationException) throw th
+                emitError(
+                    androidText(R.string.generic_warning),
+                    androidText(th.getMessageOrToString())
+                )
+            }
+        }
+    }
+
+    /**
+     * 清掉本地披风
+     */
+    private fun resetLocalCape(intent: AccountManageIntent.ResetLocalCape) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val file = intent.account.getCapeFile()
+                if (file.exists()) file.delete()
+            }.onSuccess {
+                AccountsManager.refreshWardrobe()
+                _accountSkinDialogState.update { it.copy(pendingCapeData = ChangeCape.None) }
+                emitToast(androidText(R.string.account_change_cape_removed))
+            }.onFailure { th ->
+                if (th is CancellationException) throw th
+                emitError(
+                    androidText(R.string.generic_warning),
+                    androidText(th.getMessageOrToString())
+                )
             }
         }
     }

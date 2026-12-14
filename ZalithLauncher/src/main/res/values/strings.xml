@@ -1066,6 +1066,11 @@
     <string name="account_change_skin_update_toast">Skin uploaded successfully. If there are no changes, please refresh your account after some time</string>
     <!-- Item in the wardrobe dialog that opens the cape selection, Microsoft accounts only -->
     <string name="account_change_cape">Change Cape</string>
+    <string name="account_change_cape_local">Use my own cape</string>
+    <string name="account_change_cape_remove">Remove cape</string>
+    <string name="account_change_cape_invalid">That image is not a cape. A cape is twice as wide as it is tall, for example 64 by 32 pixels.</string>
+    <string name="account_change_cape_local_saved">Cape saved on this phone</string>
+    <string name="account_change_cape_removed">Cape removed</string>
     <!-- Title of the wardrobe item while the cape list is being fetched -->
     <string name="account_change_cape_fetch_all">Fetching all capes</string>
     <!-- Title of the error shown when fetching the cape list fails -->

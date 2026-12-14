@@ -556,6 +556,11 @@
     <string name="account_change_skin_update_local">تحديث المظهر المحلي</string>
     <string name="account_change_skin_update_toast">تم رفع المظهر بنجاح. إذا لم تظهر التغييرات، يرجى تحديث حسابك بعد فترة.</string>
     <string name="account_change_cape">تغيير الوشاح</string>
+    <string name="account_change_cape_local">استخدام عباءة خاصة بي</string>
+    <string name="account_change_cape_remove">إزالة العباءة</string>
+    <string name="account_change_cape_invalid">هذه الصورة ليست عباءة. العباءة عرضها ضعف ارتفاعها، مثل 64 في 32 بكسل.</string>
+    <string name="account_change_cape_local_saved">تم حفظ العباءة على هذا الهاتف</string>
+    <string name="account_change_cape_removed">تمت إزالة العباءة</string>
     <string name="account_change_cape_fetch_all">جارِ جلب جميع الأوشحة</string>
     <string name="account_change_cape_fetch_all_failed">فشل جلب الأوشحة</string>
     <string name="account_change_cape_cache_all">جارِ تخزين جميع الأوشحة</string>

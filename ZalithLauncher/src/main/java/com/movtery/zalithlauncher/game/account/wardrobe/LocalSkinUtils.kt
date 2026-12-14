@@ -93,6 +93,21 @@ suspend fun validateSkinFile(skinFile: File): SkinType {
 }
 
 /**
+ * 检查披风图片是否能用。
+ *
+ * Minecraft 的披风贴图是 64x32，比例必须是 2:1；为了兼容高清贴图，
+ * 只要宽度是高度的两倍且不小于 32 像素就接受，其余一律拒绝。
+ */
+suspend fun validateCapeFile(capeFile: File): Boolean = withContext(Dispatchers.IO) {
+    val options = BitmapFactory.Options()
+    options.inJustDecodeBounds = true
+    BitmapFactory.decodeFile(capeFile.absolutePath, options)
+    val width = options.outWidth
+    val height = options.outHeight
+    width >= 32 && height > 0 && width == height * 2
+}
+
+/**
  * 是否为双层皮肤：64x64
  */
 fun BitmapFactory.Options.isDualLayerSkin(): Boolean {

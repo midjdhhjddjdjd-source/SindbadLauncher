@@ -1399,6 +1399,18 @@ sealed interface ChangeCape {
     data class ChangeCapeData(
         val cape: PlayerProfile.Cape
     ) : ChangeCape
+
+    /**
+     * 本地披风图片：离线账号和第三方验证服务器账号没有微软披风列表，只能用自己带的图
+     */
+    data class LocalCape(
+        val cacheFile: File
+    ) : ChangeCape
+
+    /**
+     * 清除本地披风
+     */
+    data object ResetCape : ChangeCape
 }
 
 @Composable
@@ -1415,7 +1427,10 @@ fun ChangeSkinDialog(
     onResetSkin: () -> Unit,
     onApplySkin: (File, SkinModelType) -> Unit,
     onApplyCape: (PlayerProfile.Cape) -> Unit,
-    onFetchCapes: () -> Unit
+    onFetchCapes: () -> Unit,
+    onCapePicked: (Uri) -> Unit,
+    onApplyLocalCape: (File) -> Unit,
+    onResetCape: () -> Unit
 ) {
     var showCapeSelector by remember { mutableStateOf(false) }
 
@@ -1439,8 +1454,23 @@ fun ChangeSkinDialog(
     }
 
     // 加载披风
-    val previewCape by produceState<ByteArray?>(null, currentCapeToLoad, availableCapes) {
-        if (!account.isMicrosoftAccount()) return@produceState
+    val previewCape by produceState<ByteArray?>(null, currentCapeToLoad, availableCapes, capeState) {
+        if (!account.isMicrosoftAccount()) {
+            //离线与第三方账号只看本地披风文件
+            value = withContext(Dispatchers.IO) {
+                val file = when (capeState) {
+                    is ChangeCape.LocalCape -> capeState.cacheFile
+                    ChangeCape.ResetCape -> null
+                    else -> account.getCapeFile()
+                }
+                file?.takeIf { it.exists() }?.let { cape ->
+                    runCatching {
+                        cape.inputStream().use { it.readBytes() }
+                    }.getOrNull()
+                }
+            }
+            return@produceState
+        }
 
         value = withContext(Dispatchers.IO) {
             if (currentCapeToLoad != EmptyCape) {
@@ -1467,6 +1497,11 @@ fun ChangeSkinDialog(
     val skinPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             uri?.let(onSkinPicked)
+        }
+
+    val capePicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            uri?.let(onCapePicked)
         }
 
     // 皮肤状态变化时重载预览皮肤
@@ -1653,6 +1688,37 @@ fun ChangeSkinDialog(
                                     },
                                     enabled = !isFetchingCapes
                                 )
+                            } else {
+                                //离线与第三方账号：用自己手机里的披风图片
+                                InfoLayoutTextItem(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    title = stringResource(R.string.account_change_cape_local),
+                                    icon = {
+                                        Icon(
+                                            modifier = Modifier.size(22.dp),
+                                            painter = painterResource(R.drawable.ic_styler),
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = {
+                                        capePicker.launch(arrayOf("image/*"))
+                                    }
+                                )
+
+                                if (account.getCapeFile().exists() && capeState != ChangeCape.ResetCape) {
+                                    InfoLayoutTextItem(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        title = stringResource(R.string.account_change_cape_remove),
+                                        icon = {
+                                            Icon(
+                                                modifier = Modifier.size(22.dp),
+                                                painter = painterResource(R.drawable.ic_restart_alt),
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = onResetCape
+                                    )
+                                }
                             }
 
                             //离线账号重置皮肤
@@ -1702,8 +1768,11 @@ fun ChangeSkinDialog(
                                     ChangeSkin.None -> {}
                                 }
 
-                                if (capeState is ChangeCape.ChangeCapeData) {
-                                    onApplyCape(capeState.cape)
+                                when (capeState) {
+                                    is ChangeCape.ChangeCapeData -> onApplyCape(capeState.cape)
+                                    is ChangeCape.LocalCape -> onApplyLocalCape(capeState.cacheFile)
+                                    ChangeCape.ResetCape -> onResetCape()
+                                    ChangeCape.None -> {}
                                 }
 
                                 onDismissRequest()

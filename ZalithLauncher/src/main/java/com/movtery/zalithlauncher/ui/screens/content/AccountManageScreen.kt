@@ -786,6 +786,15 @@ private fun AccountSkinOperation(
                 onFetchCapes = {
                     actions.onIntent(AccountManageIntent.FetchMicrosoftCapes(account))
                 },
+                onCapePicked = { uri ->
+                    actions.onIntent(AccountManageIntent.OnCapePicked(uri))
+                },
+                onApplyLocalCape = { file ->
+                    actions.onIntent(AccountManageIntent.ApplyLocalCape(account, file))
+                },
+                onResetCape = {
+                    actions.onIntent(AccountManageIntent.ResetLocalCape(account))
+                },
                 onApplySkin = { file, model ->
                     actions.onIntent(AccountManageIntent.ApplySkin(account, file, model))
                 },
