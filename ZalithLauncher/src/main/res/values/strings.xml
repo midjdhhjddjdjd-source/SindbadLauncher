@@ -3345,4 +3345,25 @@
     <string name="import_in_progress">Copying…</string>
     <string name="unpack_screen_downloading_runtime">Downloading %1$s…</string>
     <string name="unpack_screen_runtime_download_failed">Couldn\'t download the Java runtime %1$s. Check your connection, then tap Retry.</string>
+    <string name="launch_records_title">Launch records</string>
+    <string name="launch_records_records_title">Launches</string>
+    <string name="launch_records_empty">No launches recorded for this version yet. Play it once and the record appears here.</string>
+    <string name="launch_records_suggestion_title">Suggestion</string>
+    <string name="launch_records_suggestion_none">Nothing to suggest. The records do not point at one cause.</string>
+    <string name="launch_records_suggestion_note">Nothing has been changed. This build never changes a setting by itself.</string>
+    <string name="launch_records_suggestion_disable_mod">Disable %1$s for this version: the crash log names it.</string>
+    <string name="launch_records_suggestion_raise_memory">Raise memory for this version from %1$d MB to %2$d MB: the last %3$d launches averaged %4$d fps with the app at its ceiling.</string>
+    <string name="launch_records_suggestion_low_end">Apply the low-end profile to this version: the last %1$d launches averaged %2$d fps, worst 5%% at %3$d.</string>
+    <string name="launch_records_suggestion_dismiss">Don\'t suggest this again</string>
+    <string name="launch_records_decisions_title">Decisions</string>
+    <string name="launch_records_decisions_empty">Nothing has been decided for this version.</string>
+    <string name="launch_records_decision_applied">Changed by the launcher</string>
+    <string name="launch_records_decision_dismissed">Dismissed by you</string>
+    <string name="launch_records_line_fps">Average %1$d fps, worst 5%% %2$d, minimum %3$d, %4$d s under 20 fps</string>
+    <string name="launch_records_line_memory">Peak %1$d MB, system low %2$d MB, %3$d low-memory signals</string>
+    <string name="launch_records_line_duration">%1$d min, %2$d samples</string>
+    <string name="launch_records_no_summary">No performance summary: this launch ended before sampling started.</string>
+    <string name="launch_records_crash_badge">Did not finish</string>
+    <string name="launch_records_view_tail">View log tail</string>
+    <string name="launch_records_tail_title">Last lines of that launch</string>
 </resources>

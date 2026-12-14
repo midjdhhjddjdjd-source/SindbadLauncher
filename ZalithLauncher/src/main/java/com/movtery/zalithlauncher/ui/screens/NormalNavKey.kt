@@ -161,6 +161,10 @@ sealed interface NormalNavKey : TitledNavKey {
         @Serializable data object ServerList : Versions {
             @Contextual override val title: AndroidStringText = androidText(R.string.servers_list)
         }
+        /** 启动记录屏幕 */
+        @Serializable data object LaunchRecords : Versions {
+            @Contextual override val title: AndroidStringText = androidText(R.string.launch_records_title)
+        }
     }
 
     /** 导出整合包屏幕 */

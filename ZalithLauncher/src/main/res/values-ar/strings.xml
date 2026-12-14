@@ -1723,4 +1723,25 @@
     <string name="import_in_progress">جاري النسخ…</string>
     <string name="unpack_screen_downloading_runtime">جاري تنزيل %1$s…</string>
     <string name="unpack_screen_runtime_download_failed">تعذّر تنزيل بيئة Java %1$s. تحقّق من الاتصال ثم اضغط إعادة المحاولة.</string>
+    <string name="launch_records_title">سجل التشغيل</string>
+    <string name="launch_records_records_title">التشغيلات</string>
+    <string name="launch_records_empty">لسه مفيش تشغيل متسجّل للنسخة دي. شغّلها مرة وهتلاقي السجل هنا.</string>
+    <string name="launch_records_suggestion_title">اقتراح</string>
+    <string name="launch_records_suggestion_none">مفيش اقتراح. السجلات مش بتشاور على سبب واحد.</string>
+    <string name="launch_records_suggestion_note">مفيش أي حاجة اتغيّرت. البيلد ده مش بيغيّر أي إعداد لوحده.</string>
+    <string name="launch_records_suggestion_disable_mod">تعطيل %1$s للنسخة دي: سجل الكراش بيسمّيه.</string>
+    <string name="launch_records_suggestion_raise_memory">زيادة رام النسخة دي من %1$d ميجا لـ%2$d ميجا: آخر %3$d تشغيلات متوسطهم %4$d فريم والتطبيق كان على آخره.</string>
+    <string name="launch_records_suggestion_low_end">تطبيق إعدادات الجهاز الضعيف على النسخة دي: آخر %1$d تشغيلات متوسطهم %2$d فريم، وأسوأ 5%% عند %3$d.</string>
+    <string name="launch_records_suggestion_dismiss">متقترحهاش تاني</string>
+    <string name="launch_records_decisions_title">القرارات</string>
+    <string name="launch_records_decisions_empty">مفيش قرارات على النسخة دي.</string>
+    <string name="launch_records_decision_applied">اللانشر غيّرها</string>
+    <string name="launch_records_decision_dismissed">إنت رفضتها</string>
+    <string name="launch_records_line_fps">متوسط %1$d فريم، أسوأ 5%% %2$d، أقل %3$d، %4$d ثانية تحت 20 فريم</string>
+    <string name="launch_records_line_memory">أعلى استهلاك %1$d ميجا، أقل رام متاح %2$d ميجا، %3$d تنبيه ذاكرة</string>
+    <string name="launch_records_line_duration">%1$d دقيقة، %2$d قراءة</string>
+    <string name="launch_records_no_summary">مفيش ملخص أداء: التشغيلة دي خلصت قبل ما القراءات تبدأ.</string>
+    <string name="launch_records_crash_badge">ماخلصتش</string>
+    <string name="launch_records_view_tail">شوف آخر اللوج</string>
+    <string name="launch_records_tail_title">آخر سطور التشغيلة دي</string>
 </resources>
