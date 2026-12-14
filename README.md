@@ -45,6 +45,16 @@ The APK is signed with the Sindbad release key. It installs alongside upstream Z
 - A 64-bit ARM device is strongly recommended; 32-bit works but Minecraft will be slow
 - A Minecraft: Java Edition account (Microsoft), or an offline/ely.by account for offline play
 
+## Before you add a feature here
+
+Search for what already does it. This codebase is a fork of a complete launcher, and the thing you are
+about to write very often exists already: an exporter, an importer, a downloader, a settings screen.
+Two duplicate implementations were written into it in a single afternoon - a mrpack writer beside the
+existing exporter, and a modpack import path beside `ModpackImporter` - and both times the existing
+code was better than the new one, because it was the code that had actually been run.
+
+`grep` for the format name, the file extension and the user-facing verb before opening a new file.
+
 ## Build it yourself
 
 You need JDK 21, the Android SDK with NDK 27, and Rust for the native parts.

@@ -29,37 +29,35 @@ someone who already has accounts.
 
 Until there is a device path to verify it, the column stays. It holds nothing.
 
-## Two modpack import paths, and which one should survive
+## Two modpack import paths: collapse them after a green build
 
-**State:** the project already imports local `.mrpack` files through `ModpackImporter` →
-unzip → `PackParser` (CurseForge, Modrinth, MultiMC, MCBBS) → `ModPackInstaller`. During the 5.0
-transfer work I added a second path beside it: `MrPackReader` + `MrPackInstaller` + `TransferCoordinator`
-+ `TransferScreen`. Both can end up installing a pack from a file the user picked.
+**Which ships today:** `ModpackImporter` (unzip → `PackParser` for CurseForge, Modrinth, MultiMC and
+MCBBS → `ModPackInstaller`). This is the path the app runs when a user opens a `.mrpack`, and it is
+the only one that has ever been built or tested on a device.
 
-This is the same mistake as the duplicate writer, caught later: two implementations of one job drift,
-and the drift is invisible until one of them is fixed and the other is not. The writer was deleted for
-that reason (`11b97d62f`); the importer was not, because the two paths are not equal in what they
-protect.
+**Which is tested but not wired:** `MrPackReader` + `MrPackInstaller` + `TransferCoordinator` +
+`TransferScreen`, added during the 5.0 transfer work. It has a format-version check, a loader check,
+path safety on both the manifest and the extracted overrides, sha1 and sha512 verification of every
+downloaded file, staging in a sibling directory with a rename only on success, and a refusal to touch
+an existing instance - all covered by `scripts/verify-rules.sh` (68 tests, green). It also has the
+Android-side screen around it, which is unproven.
 
-**What the new path has that the old one may not:** a format-version check, a loader-support check, a
-path-safety check on both the manifest and the extracted overrides, hash verification of every
-downloaded file against both sha1 and sha512, staging in a sibling directory with a rename only on
-success, and a refusal to touch an existing instance. Every one of those has a test, and the rules
-layer compiles and passes them outside CI (`scripts/verify-rules.sh`, 68 tests).
+**Why it was not collapsed on sight:** the two do not protect the same things, and deleting the path
+whose rules are tested in favour of one that cannot be compiled here is tidying that can cost someone
+an instance.
 
-**What the old path has that the new one does not:** four pack formats, integration with the task-flow
-UI, mirror handling, mobile-data confirmation, and it is the path the app already ships and the one
-`ModpackImporter` drives.
+**The collapse, in this exact order, once a build exists:**
 
-**Recommended resolution, in order of preference:**
+1. Apply `MrPackRules.check(...)` inside `ModrinthPackParser` before anything is extracted, so the
+   existing path inherits the format-version, loader, path-safety and hash rules. Its `Problem` enum
+   already has one message key per refusal (`transfer_error_*` in `strings.xml`).
+2. Fold the staging and hash behaviour into `ModPackInstaller`: download into a sibling
+   `<version>.installing` directory, verify each file, rename only when the whole pack is ready, and
+   name the files that failed rather than failing with a bare exception.
+3. Delete `TransferCoordinator` and `TransferScreen` (and the nav key and category entry that point at
+   them), keeping the folder-zip export/import, which nothing else in the project does.
+4. Run `scripts/verify-rules.sh` and the unit suite; the mrpack tests should move to whichever classes
+   survive rather than being deleted with the duplicates.
 
-1. Keep one path: `ModpackImporter`, with `MrPackRules` applied as a gate inside `ModrinthPackParser`
-   before anything is extracted, and `MrPackInstaller`'s staging and hash rules folded into
-   `ModPackInstaller`. Delete `TransferCoordinator` and `TransferScreen`. This keeps the verified
-   rules and removes the duplication, but it is an Android-side change that cannot be compiled here.
-2. Keep both but make the new one the only path reachable from the transfer screen and mark the old
-   one's Modrinth parser as the one to retire. Honest, but it leaves two implementations in the tree.
-
-Not decided here, because it changes shipped behaviour and cannot be verified without a build. The
-rules themselves are not in question: `MrPackRules` is already used by the exporter and has the test
-that names the CurseForge address that shipped broken.
+The rules are not in question: `MrPackRules` is already used by the exporter and carries the test that
+names the CurseForge address that shipped broken in 4.0.0.
