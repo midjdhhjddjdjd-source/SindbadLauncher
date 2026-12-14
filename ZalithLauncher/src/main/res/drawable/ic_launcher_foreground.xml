@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sindbad Launcher icon: a compass rose, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#F2E9D8"
+        android:fillType="evenOdd"
+        android:pathData="M54,12a42,42 0 1,1 -0.01,0z M54,20a34,34 0 1,0 0.01,0z" />
+    <path
+        android:fillColor="#F2E9D8"
+        android:pathData="M54,24L61,51L54,84L47,51Z" />
+    <path
+        android:fillColor="#E8A33D"
+        android:pathData="M54,84L61,57L54,60L47,57Z" />
+    <path
+        android:fillColor="#F2E9D8"
+        android:pathData="M24,54L51,47L84,54L51,61Z" />
+</vector>

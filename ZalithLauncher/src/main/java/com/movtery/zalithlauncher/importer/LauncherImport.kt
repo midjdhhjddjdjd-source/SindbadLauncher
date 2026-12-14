@@ -1,0 +1,262 @@
+/*
+ * Sindbad Launcher
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
+ */
+
+package com.movtery.zalithlauncher.importer
+
+import android.content.Context
+import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
+import com.movtery.zalithlauncher.database.AppDatabase
+import com.movtery.zalithlauncher.game.account.Account
+import com.movtery.zalithlauncher.game.account.AccountsManager
+import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+
+private const val TAG = "LauncherImport"
+
+/**
+ * 从别的启动器导入数据。
+ *
+ * 只读用户通过系统文件选择器交给我们的目录（Android 13 上没法直接读别的应用的目录），
+ * 所以这里全程走 SAF，不申请存储权限。
+ */
+object LauncherImport {
+
+    /**
+     * @param accounts 导入的账号数
+     * @param instances 复制过来的版本目录名
+     * @param worlds 复制过来的存档数
+     * @param layouts 复制过来的控制布局数
+     * @param skipped 没能导入的项目，附原因
+     */
+    data class Result(
+        val accounts: Int = 0,
+        val instances: List<String> = emptyList(),
+        val worlds: Int = 0,
+        val layouts: Int = 0,
+        val skipped: List<String> = emptyList()
+    ) {
+        val total: Int get() = accounts + instances.size + worlds + layouts
+    }
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    suspend fun importFrom(context: Context, treeUri: Uri): Result = withContext(Dispatchers.IO) {
+        val root = DocumentFile.fromTreeUri(context, treeUri)
+            ?: return@withContext Result(skipped = listOf("Could not open the selected folder"))
+
+        val skipped = mutableListOf<String>()
+        val accounts = importAccounts(context, root, skipped)
+        val gameDir = findChildRecursively(root, "versions")?.parentFile
+        val instances = gameDir?.let { copyInstances(context, it, skipped) } ?: emptyList()
+        val worlds = gameDir?.let { copyWorlds(context, it, skipped) } ?: 0
+        val layouts = importLayouts(context, root, skipped)
+
+        if (accounts > 0) {
+            AccountsManager.reloadAccounts()
+            AccountsManager.refreshWardrobe()
+        }
+
+        Result(
+            accounts = accounts,
+            instances = instances,
+            worlds = worlds,
+            layouts = layouts,
+            skipped = skipped
+        )
+    }
+
+    // ---- 账号 ----
+
+    private suspend fun importAccounts(context: Context, root: DocumentFile, skipped: MutableList<String>): Int {
+        val file = findChildRecursively(root, "accounts.json") ?: run {
+            skipped.add("accounts.json")
+            return 0
+        }
+        val text = runCatching {
+            context.contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() }
+        }.getOrNull() ?: run {
+            skipped.add("accounts.json (unreadable)")
+            return 0
+        }
+
+        val entries = runCatching { parseAccounts(text) }.getOrElse {
+            skipped.add("accounts.json (unexpected format)")
+            return 0
+        }
+
+        val dao = AppDatabase.getInstance(context).accountDao()
+        val existing = dao.getAllAccounts().map { it.uniqueUUID }.toSet()
+        var imported = 0
+        entries.forEach { account ->
+            runCatching {
+                dao.saveAccount(account)
+                imported++
+            }.onFailure { Logger.error(TAG, "Could not save imported account", it) }
+        }
+        Logger.info(TAG, "Imported $imported accounts, ${existing.size} were already present")
+        return imported
+    }
+
+    /**
+     * Pojav、FCL、Amethyst 都把这个文件写成账号数组；有的版本外面再包一层对象。
+     */
+    private fun parseAccounts(text: String): List<Account> {
+        val element = json.parseToJsonElement(text)
+        val array: JsonArray = when (element) {
+            is JsonArray -> element
+            is JsonObject -> (element["accounts"] as? JsonArray) ?: JsonArray(emptyList())
+            else -> JsonArray(emptyList())
+        }
+        return array.mapNotNull { item ->
+            val obj = item as? JsonObject ?: return@mapNotNull null
+            fun str(key: String): String? = obj[key]?.jsonPrimitive?.contentOrNullSafe()
+            val username = str("username") ?: str("name") ?: return@mapNotNull null
+            val microsoft = obj["isMicrosoft"]?.jsonPrimitive?.booleanOrNull ?: false
+            Account(
+                accessToken = str("accessToken") ?: "0",
+                clientToken = str("clientToken") ?: "0",
+                username = username,
+                profileId = str("profileId") ?: str("uuid") ?: "",
+                refreshToken = str("msaRefreshToken") ?: str("refreshToken") ?: "0",
+                xUid = str("xuid") ?: str("xUid"),
+                accountType = when {
+                    microsoft -> "microsoft"
+                    str("otherBaseUrl") != null -> "authlib-injector"
+                    else -> "offline"
+                }
+            )
+        }
+    }
+
+    // ---- 版本与存档 ----
+
+    private fun copyInstances(context: Context, gameDir: DocumentFile, skipped: MutableList<String>): List<String> {
+        val versions = gameDir.findFile("versions") ?: return emptyList()
+        val target = File(PathManager.DIR_GAME, "versions")
+        val copied = mutableListOf<String>()
+        versions.listFiles().forEach { version ->
+            if (!version.isDirectory) return@forEach
+            val dest = File(target, version.name ?: return@forEach)
+            if (dest.exists()) {
+                skipped.add("version ${version.name} (already installed)")
+                return@forEach
+            }
+            runCatching {
+                copyTree(context, version, dest)
+                copied.add(version.name ?: "")
+            }.onFailure {
+                dest.deleteRecursively()
+                skipped.add("version ${version.name} (copy failed)")
+                Logger.error(TAG, "Could not copy ${version.name}", it)
+            }
+        }
+        return copied
+    }
+
+    private fun copyWorlds(context: Context, gameDir: DocumentFile, skipped: MutableList<String>): Int {
+        val saves = gameDir.findFile("saves") ?: return 0
+        val target = File(PathManager.DIR_GAME, "saves")
+        var copied = 0
+        saves.listFiles().forEach { world ->
+            if (!world.isDirectory) return@forEach
+            val dest = File(target, world.name ?: return@forEach)
+            if (dest.exists()) {
+                skipped.add("world ${world.name} (already there)")
+                return@forEach
+            }
+            runCatching {
+                copyTree(context, world, dest)
+                copied++
+            }.onFailure {
+                dest.deleteRecursively()
+                skipped.add("world ${world.name} (copy failed)")
+                Logger.error(TAG, "Could not copy world ${world.name}", it)
+            }
+        }
+        return copied
+    }
+
+    private fun copyTree(context: Context, source: DocumentFile, target: File) {
+        if (source.isDirectory) {
+            if (!target.exists() && !target.mkdirs()) throw IllegalStateException("mkdirs failed: $target")
+            source.listFiles().forEach { child -> copyTree(context, child, File(target, child.name ?: return@forEach)) }
+        } else {
+            val parent = target.parentFile
+            if (parent != null && !parent.exists()) parent.mkdirs()
+            context.contentResolver.openInputStream(source.uri)?.use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("cannot read ${source.uri}")
+        }
+    }
+
+    // ---- 控制布局 ----
+
+    /**
+     * 只接管已经是本启动器格式的布局文件；FCL 和 Pojav 的布局要先做控件映射，
+     * 见 README 里 2.0 的说明，这里先把它们计入 skipped 而不是塞一个坏文件进去。
+     */
+    private fun importLayouts(context: Context, root: DocumentFile, skipped: MutableList<String>): Int {
+        val dir = root.findFile("control_layouts") ?: return 0
+        if (!PathManager.DIR_CONTROL_LAYOUTS.exists()) PathManager.DIR_CONTROL_LAYOUTS.mkdirs()
+        var copied = 0
+        dir.listFiles().filter { it.name?.endsWith(".json") == true }.forEach { file ->
+            val name = file.name ?: return@forEach
+            val text = runCatching {
+                context.contentResolver.openInputStream(file.uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull() ?: return@forEach
+            val looksLikeOurs = runCatching {
+                val obj = json.parseToJsonElement(text) as? JsonObject ?: return@runCatching false
+                obj.containsKey("editorVersion") && obj.containsKey("layers")
+            }.getOrDefault(false)
+            if (!looksLikeOurs) {
+                skipped.add("layout $name (not a Sindbad or Zalith layout)")
+                return@forEach
+            }
+            runCatching {
+                File(PathManager.DIR_CONTROL_LAYOUTS, name).writeText(text)
+                copied++
+            }.onFailure { Logger.error(TAG, "Could not import layout $name", it) }
+        }
+        return copied
+    }
+
+    // ---- 工具 ----
+
+    private fun findChildRecursively(root: DocumentFile, name: String, depth: Int = 0): DocumentFile? {
+        if (depth > 3) return null
+        root.findFile(name)?.let { return it }
+        root.listFiles().forEach { child ->
+            if (child.isDirectory) {
+                findChildRecursively(child, name, depth + 1)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun kotlinx.serialization.json.JsonPrimitive.contentOrNullSafe(): String? =
+        if (this is kotlinx.serialization.json.JsonNull) null else content
+}

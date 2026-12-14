@@ -1,0 +1,74 @@
+name: Fork Release
+
+# Fork-only workflow: builds the Release variant and attaches the per-architecture
+# APKs to a GitHub release, so they can be downloaded without signing in.
+# Upstream's own release pipeline (release_ci.yml) is left untouched.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish the APKs under"
+        required: true
+        default: "ar-light"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      variant: Release
+    secrets:
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+      LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download APKs
+        uses: actions/download-artifact@v8
+        with:
+          path: ./artifacts
+
+      - name: Collect APKs
+        run: |
+          mkdir -p ./apks
+          find ./artifacts -name '*.apk' -type f -exec cp {} ./apks/ \;
+          ls -l ./apks
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: Sindbad Launcher ${{ inputs.tag }}
+          body: |
+            Sindbad Launcher is an unofficial modified version of Zalith Launcher 2
+            (https://github.com/ZalithLauncher/ZalithLauncher2), built from this fork.
+            It is not affiliated with or endorsed by the upstream project. See NOTICE.md
+            in the repository for what this fork changes.
+
+            In this build:
+            - Full Arabic UI, and Arabic-first labels for the launcher's own screens.
+            - Lighter defaults on phones with about 3 GB of RAM (render resolution and
+              sustained performance, applied once and never over a value you set).
+            - Native Rust mod fingerprints with the original Kotlin path as a fallback,
+              and a parity test in CI.
+            - Backup and restore of settings, accounts, skins and capes
+              (Settings > Backup).
+            - Mod scanning opens each archive once instead of several times, and no
+              longer reads mod icons during launch.
+            - Experimental second engine on arm64: Horizon-Android (MIT), from
+              Settings > Rust engine. Its own worlds and mods; the Java path is unchanged.
+
+            The APKs are split per CPU architecture; most modern phones need arm64-v8a.
+            The build is debug-key signed, so uninstall any previous build with the same
+            package id before installing.
+          files: ./apks/*.apk
+          fail_on_unmatched_files: true

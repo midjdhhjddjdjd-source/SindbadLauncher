@@ -1,0 +1,204 @@
+/*
+ * Sindbad Launcher
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
+ */
+
+package com.movtery.zalithlauncher.ui.screens.content.settings
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.importer.LauncherImport
+import com.movtery.zalithlauncher.ui.base.BaseScreen
+import com.movtery.zalithlauncher.ui.components.AnimatedLazyColumn
+import com.movtery.zalithlauncher.ui.components.animated
+import com.movtery.zalithlauncher.ui.screens.NestedNavKey
+import com.movtery.zalithlauncher.ui.screens.NormalNavKey
+import com.movtery.zalithlauncher.ui.screens.TitledNavKey
+import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.CardPosition
+import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.SettingsCard
+import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.SettingsCardColumn
+import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.launch
+
+private const val TAG = "ImportScreen"
+
+/**
+ * 从别的启动器导入：账号、版本目录、存档，以及本启动器格式的控制布局。
+ *
+ * Android 13 起读不到别的应用的数据目录，所以整条路径都走系统文件选择器，
+ * 用户自己选那个文件夹交给我们。
+ */
+@Composable
+fun ImportScreen(
+    key: NestedNavKey.Settings,
+    settingsScreenKey: TitledNavKey?,
+    mainScreenKey: TitledNavKey?
+) {
+    BaseScreen(
+        Triple(key, mainScreenKey, false),
+        Triple(NormalNavKey.Settings.Import, settingsScreenKey, false)
+    ) { isVisible ->
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var running by remember { mutableStateOf(false) }
+        var message by remember { mutableStateOf<String?>(null) }
+        var details by remember { mutableStateOf<String?>(null) }
+
+        val picker = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocumentTree()
+        ) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            running = true
+            scope.launch {
+                val outcome = runCatching { LauncherImport.importFrom(context, uri) }
+                running = false
+                outcome.fold(
+                    onSuccess = { result ->
+                        message = context.getString(
+                            R.string.import_done,
+                            result.accounts,
+                            result.instances.size,
+                            result.worlds
+                        )
+                        details = if (result.skipped.isEmpty()) {
+                            null
+                        } else {
+                            context.getString(R.string.import_skipped, result.skipped.size) + "\n" +
+                                result.skipped.take(6).joinToString("\n")
+                        }
+                    },
+                    onFailure = { error ->
+                        Logger.error(TAG, "Import failed", error)
+                        message = context.getString(
+                            R.string.import_failed,
+                            error.message ?: error.javaClass.simpleName
+                        )
+                        details = null
+                    }
+                )
+            }
+        }
+
+        AnimatedLazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            isVisible = isVisible,
+            contentPadding = PaddingValues(all = 12.dp)
+        ) {
+            animatedItem { ctx ->
+                SettingsCardColumn(modifier = Modifier.animated(ctx)) {
+                    SettingsCard(
+                        position = CardPosition.Single,
+                        title = stringResource(R.string.import_pick_title),
+                        summary = stringResource(R.string.import_pick_summary),
+                        enabled = !running,
+                        onClick = { picker.launch(null) }
+                    )
+                }
+            }
+
+            if (running) {
+                animatedItem { ctx ->
+                    Row(
+                        modifier = Modifier
+                            .animated(ctx)
+                            .fillMaxWidth()
+                            .padding(all = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                        Text(
+                            text = stringResource(R.string.import_in_progress),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+
+            animatedItem { ctx ->
+                Column(
+                    modifier = Modifier
+                        .animated(ctx)
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.import_what_title),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        text = stringResource(R.string.import_what_body),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        val shown = message
+        if (shown != null) {
+            AlertDialog(
+                onDismissRequest = {
+                    message = null
+                    details = null
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            message = null
+                            details = null
+                        }
+                    ) {
+                        Text(text = stringResource(R.string.generic_done))
+                    }
+                },
+                title = { Text(text = stringResource(R.string.import_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(text = shown)
+                        details?.let { Text(text = it, style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+            )
+        }
+    }
+}
