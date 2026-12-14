@@ -154,7 +154,19 @@ jobs:
       - name: Build APK for ${{ matrix.arch }}
         run: |
           chmod +x gradlew
-          ./gradlew ZalithLauncher:assemble${{ inputs.variant }} -Darch=${{ matrix.arch }} -Pruntime_mode=${{ inputs.runtime_mode }}
+          # 插件门户偶尔解析不出 foojay 插件，一次失败就把整个矩阵拖红；
+          # 这种失败重试一次通常就好了，真正的编译错误重试也照样失败
+          for attempt in 1 2 3; do
+            if ./gradlew ZalithLauncher:assemble${{ inputs.variant }} -Darch=${{ matrix.arch }} -Pruntime_mode=${{ inputs.runtime_mode }}; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Build failed after 3 attempts"
+              exit 1
+            fi
+            echo "Attempt $attempt failed, retrying in 30 seconds"
+            sleep 30
+          done
 
       - name: Upload Release APK for ${{ matrix.arch }}
         if: inputs.variant == 'Release'
