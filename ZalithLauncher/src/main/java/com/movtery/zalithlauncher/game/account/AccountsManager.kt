@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import org.apache.commons.io.FileUtils
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import com.movtery.zalithlauncher.setting.launcherMMKV
 
 private const val TAG = "AccountManager"
 
@@ -68,6 +69,12 @@ object AccountsManager {
     private lateinit var database: AppDatabase
     private lateinit var accountDao: AccountDao
     private lateinit var authServerDao: AuthServerDao
+
+    /** ely.by 的 authlib-injector 地址，返回的元数据里 serverName 就是 Ely.by */
+    private const val ELY_BY_BASE_URL = "https://authserver.ely.by/api/authlib-injector"
+
+    /** ely.by 预设是否已经放过的标记键 */
+    private const val ELY_BY_PRESET_KEY = "elyByPresetAdded"
 
     /**
      * 初始化整个账号系统
@@ -126,6 +133,7 @@ object AccountsManager {
      */
     fun reloadAuthServers() {
         scope.launch {
+            seedElyByPreset()
             val loadedServers = authServerDao.getAllServers()
             _authServers.clear()
             _authServers.addAll(loadedServers)
@@ -135,6 +143,29 @@ object AccountsManager {
 
             Logger.info(TAG, "Loaded ${_authServers.size} auth servers")
         }
+    }
+
+    /**
+     * 第一次打开时放一个 ely.by 的预设服务器，省得用户自己去查 authlib-injector 地址。
+     * 只放一次：用户删掉之后不再加回来。
+     */
+    private suspend fun seedElyByPreset() {
+        val mmkv = launcherMMKV()
+        if (mmkv.containsKey(ELY_BY_PRESET_KEY)) return
+        runCatching {
+            if (authServerDao.getServer(ELY_BY_BASE_URL) == null) {
+                authServerDao.saveServer(
+                    AuthServer(
+                        baseUrl = ELY_BY_BASE_URL,
+                        serverName = "Ely.by",
+                        register = "https://account.ely.by/register"
+                    )
+                )
+            }
+        }.onFailure {
+            Logger.warning(TAG, "Could not add the Ely.by preset server", it)
+        }
+        mmkv.putBoolean(ELY_BY_PRESET_KEY, true)
     }
 
     /**
