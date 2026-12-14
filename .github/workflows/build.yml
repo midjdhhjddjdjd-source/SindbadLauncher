@@ -174,8 +174,14 @@ jobs:
         run: |
           cargo build --release --manifest-path rust/fmhash/Cargo.toml
           chmod +x gradlew
+          # 指纹一致性测试，加上决策层和启动记录那几条规则：
+          # 证据边界、充电/发烫的排除、撤销记录，这几条一旦被改松了，这里会红
           FMHASH_LIB="$PWD/rust/fmhash/target/release/libfmhash.so" \
-            ./gradlew ZalithLauncher:testDebugUnitTest --tests '*FmHashParityTest*'
+            ./gradlew ZalithLauncher:testDebugUnitTest \
+              --tests '*FmHashParityTest*' \
+              --tests '*DecisionTest*' \
+              --tests '*CrashEvidenceTest*' \
+              --tests '*SessionVerdictTest*'
 
       - name: Build APK for ${{ matrix.arch }}
         run: |
