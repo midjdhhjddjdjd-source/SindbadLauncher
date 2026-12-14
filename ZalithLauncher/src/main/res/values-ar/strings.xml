@@ -1756,4 +1756,9 @@
     <string name="launch_records_reason_owned">الإعدادات اللي كانت هتساعد إنت اللي ظبطتها، فاتسابت زي ما هي.</string>
     <string name="launch_records_reason_floor">دقة الرسم وصلت لآخر درجة، وإعدادات الجهاز الضعيف متطبقة أصلاً.</string>
     <string name="launch_records_decision_undo">ارجّع التغيير ده</string>
+    <string name="decision_layer_checking">بيراجع آخر التشغيلات</string>
+    <string name="decision_notification_channel">تعديلات اللانشر</string>
+    <string name="decision_notification_title">غيّرت إعداد واحد عشانك</string>
+    <string name="decision_notification_text">%1$s كان بطيء، فاللانشر ظبط إعداد واحد. اضغط ارجّع عشان يرجع زي ما كان.</string>
+    <string name="decision_notification_undo">ارجّع</string>
 </resources>

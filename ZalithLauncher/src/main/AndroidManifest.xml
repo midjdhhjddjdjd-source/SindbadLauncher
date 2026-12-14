@@ -274,6 +274,11 @@
             <meta-data android:name="android.app.lib_name" android:value="horizon_android" />
             <meta-data android:name="android.app.func_name" android:value="horizon_on_create" />
         </activity>
+        <!-- 决策层通知上的撤销按钮：在后台把旧值写回去 -->
+        <receiver
+            android:name=".game.diagnostics.DecisionUndoReceiver"
+            android:exported="false" />
+
     </application>
     <queries>
         <package android:name="net.kdt.pojavlaunch.ffmpeg"/>

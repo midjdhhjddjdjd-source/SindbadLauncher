@@ -47,5 +47,10 @@ enum class NotificationChannelData(
     /**
      * 陶瓦联机 VPN 状态显示服务
      */
-    TERRACOTTA_VPN_CHANNEL("terracotta_vpn_channel", { "Terracotta VPN" }, { it.getString(R.string.terracotta_terracotta) }, IMPORTANCE_LOW, false)
+    TERRACOTTA_VPN_CHANNEL("terracotta_vpn_channel", { "Terracotta VPN" }, { it.getString(R.string.terracotta_terracotta) }, IMPORTANCE_LOW, false),
+
+    /**
+     * 决策层自己改了一次设置。一个版本只响一次，之后只记录不打扰
+     */
+    DECISION_CHANNEL("decision.layer", { it.getString(R.string.decision_notification_channel) }, null, IMPORTANCE_LOW, false)
 }

@@ -3378,4 +3378,9 @@
     <string name="launch_records_reason_owned">The settings that could help are ones you set yourself, so they were left alone.</string>
     <string name="launch_records_reason_floor">Resolution is already at its lowest step and the low-end profile is already applied.</string>
     <string name="launch_records_decision_undo">Undo this change</string>
+    <string name="decision_layer_checking">Checking the last launches</string>
+    <string name="decision_notification_channel">Launcher adjustments</string>
+    <string name="decision_notification_title">Changed one setting for you</string>
+    <string name="decision_notification_text">%1$s was running slow, so the launcher adjusted one setting. Tap undo to put it back.</string>
+    <string name="decision_notification_undo">Undo</string>
 </resources>

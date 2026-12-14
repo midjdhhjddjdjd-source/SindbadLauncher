@@ -44,6 +44,14 @@ object MiscSettings : SettingsRegistry() {
     val showSponsorship = boolSetting("showSponsorship", true)
 
     /**
+     * 决策层能不能自己改设置。
+     *
+     * 默认关，这是有意的：采样和启动记录得先在真机上被看过，确认它们记的是真的，
+     * 才轮到它动手。关着的时候，任何情况下都不会有东西自己改设置。
+     */
+    val decisionLayerEnabled = boolSetting("decisionLayerEnabled", false)
+
+    /**
      * 是否启用陶瓦联机
      */
     val enableTerracotta = boolSetting("enableTerracotta", false)
