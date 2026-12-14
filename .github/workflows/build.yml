@@ -28,6 +28,10 @@ jobs:
   # 运行时下载变体：验证 -Pruntime_mode=download 也能构建，并记录 APK 体积
   download-runtime-variant:
     if: github.event_name != 'pull_request' && inputs.runtime_mode == 'bundled'
+    # 这个 job 只是量一下“按需下载运行时”那个变体的体积，是个数字，不是产品。
+    # 它不该决定一次发布存不存在：今天它已经三次挂在插件解析上，
+    # 三次都在编译任何东西之前，而同一提交上的十个真构建全绿。
+    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
