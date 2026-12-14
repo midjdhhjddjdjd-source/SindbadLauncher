@@ -3412,4 +3412,21 @@
     <string name="transfer_error_empty_pack">The pack has no files.</string>
     <string name="transfer_error_download_failed">%1$d files could not be downloaded or did not match their checksum: %2$s. Nothing was installed.</string>
     <string name="transfer_error_write_failed">Writing the instance failed. Nothing was left behind.</string>
+
+    <!-- 联机房间 -->
+    <string name="coop_title">Co-op room</string>
+    <string name="coop_host">Host a room</string>
+    <string name="coop_join">Join a room</string>
+    <string name="coop_join_hint">Paste the invite link or type the room code.</string>
+    <string name="coop_code_label">Room code</string>
+    <string name="coop_link_label">Invite link</string>
+    <string name="coop_port_label">Game port</string>
+    <string name="coop_share">Share the invite</string>
+    <string name="coop_copy">Copy</string>
+    <string name="coop_waiting">Waiting for the room…</string>
+    <string name="coop_connected">Connected to the room.</string>
+    <string name="coop_host_left">The host left, so the room is closed.</string>
+    <string name="coop_could_not_connect">Could not reach that room. Check the code and that the host is still hosting.</string>
+    <string name="coop_leave">Leave the room</string>
+    <string name="coop_needs_terracotta">Turn on the virtual LAN in multiplayer settings first; the room runs on it.</string>
 </resources>

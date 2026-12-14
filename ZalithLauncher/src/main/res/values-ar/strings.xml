@@ -1790,4 +1790,21 @@
     <string name="transfer_error_empty_pack">لا تحتوي الحزمة على أي ملفات.</string>
     <string name="transfer_error_download_failed">تعذّر تنزيل %1$d ملفًا أو لم تطابق بصمتها: %2$s. لم يتم تثبيت شيء.</string>
     <string name="transfer_error_write_failed">فشلت كتابة النسخة. لم يبقَ أي أثر.</string>
+
+    <!-- 联机房间 -->
+    <string name="coop_title">غرفة لعب مشترك</string>
+    <string name="coop_host">افتح غرفة</string>
+    <string name="coop_join">انضم إلى غرفة</string>
+    <string name="coop_join_hint">الصق رابط الدعوة أو اكتب رمز الغرفة.</string>
+    <string name="coop_code_label">رمز الغرفة</string>
+    <string name="coop_link_label">رابط الدعوة</string>
+    <string name="coop_port_label">منفذ اللعبة</string>
+    <string name="coop_share">شارك الدعوة</string>
+    <string name="coop_copy">نسخ</string>
+    <string name="coop_waiting">في انتظار الغرفة…</string>
+    <string name="coop_connected">تم الاتصال بالغرفة.</string>
+    <string name="coop_host_left">خرج المضيف، لذلك أُغلقت الغرفة.</string>
+    <string name="coop_could_not_connect">تعذّر الوصول إلى هذه الغرفة. تحقق من الرمز ومن أن المضيف ما زال يستضيف.</string>
+    <string name="coop_leave">اخرج من الغرفة</string>
+    <string name="coop_needs_terracotta">شغّل الشبكة الافتراضية من إعدادات اللعب الجماعي أولًا؛ الغرفة تعمل عليها.</string>
 </resources>
