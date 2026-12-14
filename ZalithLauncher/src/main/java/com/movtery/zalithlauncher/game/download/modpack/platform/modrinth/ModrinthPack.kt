@@ -69,6 +69,15 @@ class ModrinthPack(
             )
         }
 
+        // 先确认这是我们认识的格式，而且确实是 Minecraft 的包：
+        // 格式版本不同意味着字段含义可能变了，按现在的规则读只会装出一个奇怪的实例。
+        if (manifest.formatVersion != MrPackRules.SUPPORTED_FORMAT_VERSION) {
+            throw PackNotSupportedException(UnsupportedPackReason.UnsupportedFormatVersion)
+        }
+        if (!manifest.game.equals("minecraft", ignoreCase = true)) {
+            throw PackNotSupportedException(UnsupportedPackReason.NotMinecraft)
+        }
+
         // 清单得说清楚是哪个 Minecraft 版本，不然装出来的实例没有可启动的目标
         if (manifest.dependencies["minecraft"].isNullOrBlank()) {
             throw PackNotSupportedException(UnsupportedPackReason.MissingGameVersion)

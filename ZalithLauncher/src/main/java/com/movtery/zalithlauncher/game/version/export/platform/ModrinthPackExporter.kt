@@ -110,6 +110,13 @@ class ModrinthPackExporter: AbstractExporter(
                 }
             }
 
+            // 不写一个没有 minecraft 版本的清单：按规范那是不合格的包，
+            // 别人导入时会被拒绝（我们自己的导入器现在也会拒绝）。
+            // 与其导出一个打不开的包，不如在这里失败并说清楚。
+            if (info.mcVersion.isBlank()) {
+                throw IllegalStateException("Refusing to export a Modrinth pack without a Minecraft version")
+            }
+
             val dependencies = buildMap {
                 put("minecraft", info.mcVersion)
 

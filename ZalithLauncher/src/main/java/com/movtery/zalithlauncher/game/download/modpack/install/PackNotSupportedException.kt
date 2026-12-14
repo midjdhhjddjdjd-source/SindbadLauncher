@@ -58,5 +58,16 @@ enum class UnsupportedPackReason(
     /**
      * 清单没说自己要哪个 Minecraft 版本。
      */
-    MissingGameVersion("The modpack does not say which Minecraft version it needs.")
+    MissingGameVersion("The modpack does not say which Minecraft version it needs."),
+
+    /**
+     * 清单的格式版本不是我们认识的那个。
+     * 未来版本可能换了字段含义，按当前规则读下去只会装出一个奇怪的实例。
+     */
+    UnsupportedFormatVersion("This modpack uses a format version this launcher does not understand."),
+
+    /**
+     * 这不是 Minecraft 的整合包。
+     */
+    NotMinecraft("This modpack is not for Minecraft.")
 }
