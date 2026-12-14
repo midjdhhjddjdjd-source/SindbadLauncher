@@ -114,6 +114,7 @@ private fun TaskKind.loadingLabelRes(): Int = when (this) {
     TaskKind.COMPRESS -> R.string.fm_progress_kind_compress
     TaskKind.EXTRACT -> R.string.fm_progress_kind_extract
     TaskKind.IMPORT -> R.string.fm_progress_kind_import
+    TaskKind.EXPORT -> R.string.fm_progress_kind_export
     TaskKind.TRASH_RESTORE -> R.string.fm_progress_kind_trash_restore
     TaskKind.TRASH_PURGE -> R.string.fm_progress_kind_trash_purge
     TaskKind.TRASH_CLEAR -> R.string.fm_progress_kind_trash_clear

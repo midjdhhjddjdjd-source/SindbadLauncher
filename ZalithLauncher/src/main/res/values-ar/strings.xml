@@ -1557,6 +1557,7 @@
     <string name="fm_progress_kind_compress">جارٍ الضغط…</string>
     <string name="fm_progress_kind_extract">جارٍ الاستخراج…</string>
     <string name="fm_progress_kind_import">جارٍ الاستيراد…</string>
+    <string name="fm_progress_kind_export">جارٍ التصدير</string>
     <string name="fm_progress_kind_trash_restore">جارٍ الاستعادة…</string>
     <string name="fm_progress_kind_trash_purge">جارٍ الحذف النهائي…</string>
     <string name="fm_progress_kind_trash_clear">جارٍ تفريغ السلة…</string>

@@ -3053,6 +3053,7 @@
     <string name="fm_progress_kind_extract">Extracting…</string>
     <!-- Status line in the task progress dialog while files are being imported -->
     <string name="fm_progress_kind_import">Importing…</string>
+    <string name="fm_progress_kind_export">Exporting</string>
     <!-- Status line in the task progress dialog while trash items are being restored -->
     <string name="fm_progress_kind_trash_restore">Restoring…</string>
     <!-- Status line in the task progress dialog while trash items are being deleted permanently -->
