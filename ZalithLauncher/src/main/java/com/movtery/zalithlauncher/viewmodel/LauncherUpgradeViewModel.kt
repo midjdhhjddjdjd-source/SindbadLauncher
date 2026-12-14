@@ -15,42 +15,23 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
-
 package com.movtery.zalithlauncher.viewmodel
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.movtery.zalithlauncher.BuildConfig
-import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.projectInfoSources
-import com.movtery.zalithlauncher.ui.components.MarqueeText
-import com.movtery.zalithlauncher.ui.components.SimpleListDialog
-import com.movtery.zalithlauncher.ui.screens.content.elements.DisabledAlpha
-import com.movtery.zalithlauncher.ui.upgrade.UpgradeDialog
-import com.movtery.zalithlauncher.ui.upgrade.UpgradeFilesDialog
-import com.movtery.zalithlauncher.upgrade.RemoteData
+import com.movtery.zalithlauncher.path.GLOBAL_CLIENT
+import com.movtery.zalithlauncher.ui.upgrade.SindbadUpgradeDialog
+import com.movtery.zalithlauncher.upgrade.SindbadRelease
 import com.movtery.zalithlauncher.upgrade.TooFrequentOperationException
 import com.movtery.zalithlauncher.upgrade.UpgradePrefs
 import com.movtery.zalithlauncher.utils.logging.Logger
-import com.movtery.zalithlauncher.utils.network.fetchJsonFromSources
+import com.movtery.zalithlauncher.utils.network.safeBodyAsText
+import io.ktor.client.request.get
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,16 +44,16 @@ private const val TAG = "LauncherUpgradeVM"
 
 sealed interface LauncherUpgradeOperation {
     data object None : LauncherUpgradeOperation
-    /** 已检查到启动器存在新版本，展示更新信息 */
-    data class Upgrade(val data: RemoteData) : LauncherUpgradeOperation
-    /** 选择要安装的安装包文件 */
-    data class SelectApk(val data: RemoteData) : LauncherUpgradeOperation
-    /** 打开网盘分享 */
-    data class OpenCloudDrive(val cloudDrive: RemoteData.CloudDrive) : LauncherUpgradeOperation
+    /** 已检查到本启动器有新的官方版本，展示版本信息与发布页链接（只提示，不下载、不安装） */
+    data class Upgrade(val release: SindbadRelease.Release) : LauncherUpgradeOperation
 }
 
 /**
  * 用于记录启动器更新 ViewModel
+ *
+ * 更新来源只有 Sindbad 自己的 GitHub 稳定版本（[SindbadRelease.API_URL]）。
+ * 上游 Zalith 的更新源与本启动器无关：不读、不回退。
+ * 检查失败一律安静处理，不打扰用户。
  */
 class LauncherUpgradeViewModel: ViewModel() {
     var operation by mutableStateOf<LauncherUpgradeOperation>(LauncherUpgradeOperation.None)
@@ -121,14 +102,14 @@ class LauncherUpgradeViewModel: ViewModel() {
                 return@launch
             }
 
-            val data = fetchRemoteData()
-            if (data != null) {
+            val release = fetchLatestRelease()
+            if (release != null) {
                 checkForUpgrade(
-                    data = data,
+                    release = release,
                     lastIgnored = UpgradePrefs.lastIgnoredVersion,
                     ignoreDismissedVersions = true, //启动时检查忽略用户已忽略的版本
-                    onUpgrade = { data ->
-                        operation = LauncherUpgradeOperation.Upgrade(data)
+                    onUpgrade = { release ->
+                        operation = LauncherUpgradeOperation.Upgrade(release)
                     },
                     onIsLatest = onIsLatest
                 )
@@ -156,33 +137,32 @@ class LauncherUpgradeViewModel: ViewModel() {
 
             onInProgress()
 
-            val data = fetchRemoteData()
-            if (data != null) {
+            val release = fetchLatestRelease()
+            if (release != null) {
                 checkForUpgrade(
-                    data = data,
+                    release = release,
                     lastIgnored = UpgradePrefs.lastIgnoredVersion,
                     ignoreDismissedVersions = false,
-                    onUpgrade = { data ->
-                        operation = LauncherUpgradeOperation.Upgrade(data)
+                    onUpgrade = { release ->
+                        operation = LauncherUpgradeOperation.Upgrade(release)
                     },
                     onIsLatest = onIsLatest
                 )
             }
             updateLastCheckTime()
-            data != null
+            release != null
         }
     }
 
     /**
-     * 从远端获取最新的启动器信息
+     * 取本仓库最新的官方稳定版本。
+     * 网络错误、404、标签或链接对不上，全部返回 null（安静，不弹窗）。
      */
-    private suspend fun fetchRemoteData(): RemoteData? {
+    private suspend fun fetchLatestRelease(): SindbadRelease.Release? {
         return withContext(Dispatchers.IO) {
             runCatching {
-                fetchJsonFromSources(
-                    sources = projectInfoSources("v2/latest_version_md.json"),
-                    deserializer = RemoteData.serializer()
-                )
+                val body = GLOBAL_CLIENT.get(SindbadRelease.API_URL).safeBodyAsText()
+                SindbadRelease.parse(body)
             }.getOrElse { e ->
                 if (e is CancellationException) throw e
                 Logger.warning(TAG, "Failed to check for launcher upgrade!", e)
@@ -199,26 +179,17 @@ class LauncherUpgradeViewModel: ViewModel() {
      * @param onIsLatest 当前已是最新版本时
      */
     private suspend fun checkForUpgrade(
-        data: RemoteData,
+        release: SindbadRelease.Release,
         lastIgnored: Int?,
         ignoreDismissedVersions: Boolean,
-        onUpgrade: suspend (RemoteData) -> Unit,
+        onUpgrade: suspend (SindbadRelease.Release) -> Unit,
         onIsLatest: suspend () -> Unit = {}
     ) {
         val currentVersionCode = BuildConfig.VERSION_CODE
-        if (currentVersionCode < data.code) {
-            //启动器为旧版本
-            when {
-                ignoreDismissedVersions && lastIgnored == data.code -> {
-                    //忽略这次更新
-                    Logger.info(TAG, "Launcher update detected: $currentVersionCode -> ${data.code}, but ignored by user")
-                }
-                else -> {
-                    //弹出更新弹窗
-                    Logger.info(TAG, "Launcher update detected: $currentVersionCode -> ${data.code}, dialog shown to user")
-                    onUpgrade(data)
-                }
-            }
+        val ignored = if (ignoreDismissedVersions) lastIgnored else null
+        if (SindbadRelease.shouldNotify(currentVersionCode, release, ignored)) {
+            Logger.info(TAG, "Launcher update detected: $currentVersionCode -> ${release.versionCode}, dialog shown to user")
+            onUpgrade(release)
         } else {
             Logger.info(TAG, "Launcher is running the latest version: $currentVersionCode")
             onIsLatest()
@@ -236,102 +207,18 @@ fun LauncherUpgradeOperation(
     when (operation) {
         is LauncherUpgradeOperation.None -> {}
         is LauncherUpgradeOperation.Upgrade -> {
-            UpgradeDialog(
-                data = operation.data,
+            SindbadUpgradeDialog(
+                release = operation.release,
                 onDismissRequest = {
                     onChanged(LauncherUpgradeOperation.None)
-                },
-                onFilesClick = {
-                    onChanged(LauncherUpgradeOperation.SelectApk(operation.data))
                 },
                 onIgnored = {
-                    onIgnoredClick(operation.data.code)
+                    onIgnoredClick(operation.release.versionCode)
                 },
-                onLinkClick = onLinkClick,
-                onCloudDriveClick = { cloudDrive ->
-                    onChanged(LauncherUpgradeOperation.OpenCloudDrive(cloudDrive))
-                }
-            )
-        }
-        is LauncherUpgradeOperation.SelectApk -> {
-            UpgradeFilesDialog(
-                data = operation.data,
-                onDismissRequest = {
-                    onChanged(LauncherUpgradeOperation.None)
-                },
-                onFileSelected = { file ->
-                    onLinkClick(file.uri)
+                onOpenReleasePage = { url ->
+                    onLinkClick(url)
                     onChanged(LauncherUpgradeOperation.None)
                 }
-            )
-        }
-        is LauncherUpgradeOperation.OpenCloudDrive -> {
-            val current by remember(operation) {
-                mutableStateOf<RemoteData.CloudDrive.Link?>(null)
-            }
-            SimpleListDialog(
-                title = stringResource(R.string.upgrade_cloud_drive),
-                items = operation.cloudDrive.links,
-                onItemSelected = { link ->
-                    onLinkClick(link.link)
-                },
-                onDismissRequest = {
-                    onChanged(LauncherUpgradeOperation.None)
-                },
-                current = current,
-                itemLayout = { item, isCurrent, onClick ->
-                    CloudDriveLayout(
-                        link = item,
-                        selected = isCurrent,
-                        onClick = onClick
-                    )
-                },
-                showConfirm = true,
-                confirmText = {
-                    MarqueeText(text = stringResource(R.string.generic_confirm))
-                }
-            )
-        }
-    }
-}
-
-
-@Composable
-private fun CloudDriveLayout(
-    link: RemoteData.CloudDrive.Link,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    Row(
-        modifier = modifier
-            .clip(shape = MaterialTheme.shapes.large)
-            .clickable(enabled = enabled, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(
-            selected = selected,
-            onClick = onClick,
-            enabled = enabled
-        )
-        Column(
-            modifier = Modifier.alpha(if (enabled) 1.0f else DisabledAlpha),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            //网盘名称
-            MarqueeText(
-                modifier = Modifier.fillMaxWidth(),
-                text = link.name,
-                style = MaterialTheme.typography.labelMedium
-            )
-            //网盘链接
-            MarqueeText(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .alpha(0.7f),
-                text = link.link,
-                style = MaterialTheme.typography.labelSmall
             )
         }
     }

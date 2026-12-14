@@ -52,26 +52,43 @@ import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
-import com.movtery.zalithlauncher.upgrade.RemoteData
-import com.movtery.zalithlauncher.upgrade.findCurrentBody
-import com.movtery.zalithlauncher.upgrade.getCurrentCouldDrive
+import com.movtery.zalithlauncher.upgrade.SindbadRelease
 import com.movtery.zalithlauncher.utils.formatDate
-import java.util.Locale
 
+/**
+ * 新版本提示：只说明版本和官方发布页，不下载、不安装。
+ *
+ * 发布页链接已在 [SindbadRelease.parse] 里校验过（本仓库、同标签、https），
+ * 这里不再接受别的地址。
+ */
 @Composable
-fun UpgradeDialog(
-    data: RemoteData,
+fun SindbadUpgradeDialog(
+    release: SindbadRelease.Release,
     onDismissRequest: () -> Unit,
-    onFilesClick: () -> Unit,
     onIgnored: () -> Unit,
-    onLinkClick: (String) -> Unit,
-    onCloudDriveClick: (RemoteData.CloudDrive) -> Unit
+    onOpenReleasePage: (String) -> Unit
 ) {
-    val body = remember(data) {
-        data.findCurrentBody(Locale.getDefault()) ?: data.defaultBody
+    val dateText = remember(release.publishedAt) {
+        runCatching {
+            formatDate(input = release.publishedAt)
+        }.getOrNull()
     }
-    val cloudDrive = remember(data) {
-        data.getCurrentCouldDrive(Locale.getDefault())
+    val versionLine = stringResource(R.string.upgrade_version_change, release.versionName)
+    val dateLine = if (dateText.isNullOrBlank()) {
+        null
+    } else {
+        stringResource(R.string.upgrade_version_create_at, dateText)
+    }
+    val markdownBody = buildString {
+        append(versionLine)
+        if (dateLine != null) {
+            append("  \n")
+            append(dateLine)
+        }
+        if (release.notes.isNotBlank()) {
+            append("  \n\n")
+            append(release.notes)
+        }
     }
 
     AppDialog(
@@ -110,22 +127,11 @@ fun UpgradeDialog(
                         text = stringResource(R.string.upgrade_new)
                     )
 
-                    //版本号
-                    val versionStr = stringResource(R.string.upgrade_version_change, data.version)
-                    //更新时间
-                    val dateStr = stringResource(
-                        R.string.upgrade_version_create_at,
-                        formatDate(
-                            input = data.createdAt,
-                            pattern = stringResource(R.string.date_format)
-                        )
-                    )
-                    val markdownBody = "$versionStr  \n$dateStr  \n\n${body.markdown}"
-
                     CompositionLocalProvider(
                         LocalUriHandler provides object : UriHandler {
                             override fun openUri(uri: String) {
-                                onLinkClick(uri)
+                                //发布说明里可能有链接，一律交给系统浏览器
+                                onOpenReleasePage(uri)
                             }
                         }
                     ) {
@@ -140,7 +146,6 @@ fun UpgradeDialog(
                         )
                     }
 
-                    //按钮
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -149,26 +154,7 @@ fun UpgradeDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (cloudDrive == null) {
-                            Spacer(Modifier.weight(1f))
-                        } else {
-                            FilledTonalButton(
-                                onClick = {
-                                    if (cloudDrive.links.isEmpty()) {
-                                        //未配置多网盘链接，使用默认链接（旧版兼容，必定会有）
-                                        onLinkClick(cloudDrive.link)
-                                    } else if (cloudDrive.links.size == 1) {
-                                        //只有一个网盘链接，则直接访问链接
-                                        onLinkClick(cloudDrive.links[0].link)
-                                    } else {
-                                        onCloudDriveClick(cloudDrive)
-                                    }
-                                }
-                            ) {
-                                Text(text = stringResource(R.string.upgrade_cloud_drive))
-                            }
-                            Spacer(Modifier.weight(1f))
-                        }
+                        Spacer(Modifier.weight(1f))
 
                         FilledTonalButton(
                             onClick = {
@@ -180,9 +166,12 @@ fun UpgradeDialog(
                         }
 
                         Button(
-                            onClick = onFilesClick
+                            onClick = {
+                                onOpenReleasePage(release.pageUrl)
+                                onDismissRequest()
+                            }
                         ) {
-                            Text(text = stringResource(R.string.upgrade_more))
+                            Text(text = stringResource(R.string.upgrade_open_release))
                         }
                     }
                 }

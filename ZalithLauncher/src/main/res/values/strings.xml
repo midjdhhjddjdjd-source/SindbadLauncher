@@ -3455,4 +3455,5 @@
     <string name="ram_notice_clamped">Saved: %1$d MB. In use: %2$d MB, because that is the most this phone allows. Your saved value is unchanged.</string>
     <string name="ram_notice_suggestion">Suggested for this phone: up to %1$d MB. In use: %2$d MB. Android may close the game when memory runs short. Nothing was changed.</string>
     <string name="coop_compat_mods_not_checked">Mods are not checked. Matching mods are your job for now: the invite does not list them.</string>
+    <string name="upgrade_open_release">Open release page</string>
 </resources>

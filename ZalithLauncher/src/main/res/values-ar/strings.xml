@@ -1833,4 +1833,5 @@
     <string name="ram_notice_clamped">المحفوظ: %1$d ميجا. المستخدم فعليًا: %2$d ميجا، لأن ده أقصى حد يسمح بيه الموبايل ده. القيمة المحفوظة ما اتغيّرتش.</string>
     <string name="ram_notice_suggestion">المقترح للموبايل ده: لحد %1$d ميجا. المستخدم فعليًا: %2$d ميجا. ممكن أندرويد يقفل اللعبة لو الذاكرة قلّت. ما اتغيّرش أي حاجة.</string>
     <string name="coop_compat_mods_not_checked">المودات مش بتتفحص. تطابق المودات عليك دلوقتي: الدعوة مش بتعرضها.</string>
+    <string name="upgrade_open_release">افتح صفحة الإصدار</string>
 </resources>

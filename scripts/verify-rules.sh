@@ -76,6 +76,7 @@ RULES=(
   "$SRC/main/java/com/movtery/zalithlauncher/importer/MigrationPreview.kt"
   "$SRC/main/java/com/movtery/zalithlauncher/importer/StagedCopy.kt"
   "$SRC/main/java/com/movtery/zalithlauncher/utils/platform/LowMemoryAdvice.kt"
+  "$SRC/main/java/com/movtery/zalithlauncher/upgrade/SindbadRelease.kt"
 )
 
 TESTS=(
@@ -90,6 +91,7 @@ TESTS=(
   "$SRC/test/java/com/movtery/zalithlauncher/importer/MigrationPreviewTest.kt"
   "$SRC/test/java/com/movtery/zalithlauncher/importer/StagedCopyTest.kt"
   "$SRC/test/java/com/movtery/zalithlauncher/utils/platform/LowMemoryAdviceTest.kt"
+  "$SRC/test/java/com/movtery/zalithlauncher/upgrade/SindbadReleaseTest.kt"
 )
 
 rm -rf "$TOOLS/out" "$TOOLS/testout"
@@ -115,4 +117,5 @@ java -cp "$TOOLS/out:$TOOLS/testout:$TOOLS/kotlinc/lib/kotlin-stdlib.jar:$LIBS" 
   com.movtery.zalithlauncher.importer.SharedContentPlanTest \
   com.movtery.zalithlauncher.importer.MigrationPreviewTest \
   com.movtery.zalithlauncher.importer.StagedCopyTest \
-  com.movtery.zalithlauncher.utils.platform.LowMemoryAdviceTest
+  com.movtery.zalithlauncher.utils.platform.LowMemoryAdviceTest \
+  com.movtery.zalithlauncher.upgrade.SindbadReleaseTest
