@@ -3,7 +3,7 @@ name: Build CI
 on:
   push:
     branches:
-      - 'main'
+      # main 只做镜像，构建跟着工作分支走，避免一次推送跑两遍五架构
       - 'release-dual-apk'
   workflow_dispatch:
 

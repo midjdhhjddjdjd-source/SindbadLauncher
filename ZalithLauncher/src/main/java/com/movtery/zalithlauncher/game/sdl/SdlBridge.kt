@@ -167,12 +167,10 @@ object SdlBridge {
         lines.add("Input path: $path")
         lines.add("SDL: enabled=$sdlEnabled initialized=$sdlInitialized hid=${if (hidAcquired) "yes" else "no"}")
 
-        val gamepads = runCatching {
+        val gamepads: List<InputDevice> = runCatching<List<InputDevice>> {
             val inputManager = context.getSystemService(InputManager::class.java)
-            inputManager?.inputDeviceIds
-                ?.mapNotNull { InputDevice.getDevice(it) }
-                ?.filter { it.isGamepadDevice() }
-                ?: emptyList()
+            val ids = inputManager?.inputDeviceIds?.toList() ?: emptyList()
+            ids.mapNotNull { InputDevice.getDevice(it) }.filter { it.isGamepadDevice() }
         }.getOrElse { emptyList() }
 
         if (gamepads.isEmpty()) {

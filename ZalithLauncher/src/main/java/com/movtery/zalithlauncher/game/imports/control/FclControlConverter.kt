@@ -92,9 +92,14 @@ object FclControlConverter {
 
             group.viewData.buttonList.forEach { button ->
                 val keycodes = button.event.pressEvent.outputKeycodes.keycodes()
-                val events = keycodes.mapNotNull { code ->
+                val events = mutableListOf<ClickEvent>()
+                keycodes.forEach { code ->
                     val name = FCL_KEYCODE_TO_GLFW[code]
-                    if (name == null) skipped++ else ClickEvent(ClickEvent.Type.Key, name)
+                    if (name == null) {
+                        skipped++
+                    } else {
+                        events.add(ClickEvent(ClickEvent.Type.Key, name))
+                    }
                 }
                 normalButtons.add(
                     button(
