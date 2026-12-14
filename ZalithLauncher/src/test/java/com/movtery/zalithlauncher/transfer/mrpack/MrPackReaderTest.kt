@@ -130,8 +130,10 @@ class MrPackReaderTest {
             )
         )
         val overrides = MrPackReader.overrides(file)
+        // 比的是排序后的列表，所以期望值也要排好：zip 里的顺序是写入顺序，
+        // 拿它当断言条件，等于在测压缩实现
         assertEquals(
-            listOf("options.txt", "config/sodium.json"),
+            listOf("config/sodium.json", "options.txt"),
             overrides.map { it.path }.sorted()
         )
     }
