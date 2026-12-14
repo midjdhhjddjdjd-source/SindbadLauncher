@@ -99,3 +99,51 @@ Everything after `7f62eea44` was written without a compiler: the arm64 CI loop, 
 `MrPackWriter` and `InstanceFolderTransfer`, with 21 tests between them. They are committed locally
 and in the bundle, and none of them has run. The first green build on a new host is the first
 evidence any of it compiles.
+
+## A lean repository, and what it costs
+
+The 919 MB repository is mostly vendored binaries and arrived as a fork of a public project. Bulk
+fork plus bulk push is the shape hosting abuse filters act on, so the next home should be small.
+
+Measured at the tip, not estimated:
+
+| Path | Size | Input or output |
+| --- | --- | --- |
+| `ZalithLauncher/src/main/jniLibs` | 218 MB | input: prebuilt `.so`, no build recipe in this repository |
+| `ZalithLauncher/src/main/assets/runtimes` | 151 MB | input for the bundled APK |
+| `ZalithLauncher/libs` (`*.aar`) | 111 MB | input: prebuilt, consumed by `fileTree("libs")` |
+| `Terracotta/src/main/jniLibs` | 31 MB | input: prebuilt `.so` |
+| `LWJGL/*/libs` | 24 MB | input: vendored jars; this tree patches LWJGL, so not a plain Maven substitution |
+| `ZalithLauncher/src/main/assets/app_runtime` | 22 MB | output: the LWJGL `.aar` carries `assets/app_runtime/`, so this is regenerated |
+
+Lean tree with all of the above excluded: **26 MB**. Full working tree: 579 MB. `.git`: 967 MB.
+
+### Cloning options as they stand today
+
+- `git clone --depth 1`: complete, buildable working tree, 579 MB, `.git` 370 MB. The cheapest
+  handoff that still builds.
+- `git clone --filter=blob:none`: the checkout still fetches every blob, so the transfer is the same
+  and only `.git` is smaller. Not a route to a small repository.
+- Full history (919 MB bundle): needed only for archaeology, not for building.
+
+### What taking the binaries out of git costs
+
+- **JRE runtimes: the easy one.** Already published as release assets by `jre_bundles.yml` under the
+  `jre-runtimes` tag, and already downloaded at runtime by the light build through `UrlManager`.
+  Fetching them at build time for the bundled APK reuses a path that is already in production.
+- **`.aar`s and `.so` files: the expensive one.** Prebuilt, with no recipe in this repository and no
+  download path today. To remove them from git they must be published as their own release with a
+  sha256 manifest and fetched by the build: roughly 350-400 MB per cold build.
+- That is one more network dependency in a build that already loses jobs to plugin-resolution
+  flakes. Mitigate with a sha256 check, a retry, and a CI cache keyed on the manifest hash. On a
+  good runner it is a minute or two; on a bad one it is a retried job.
+- The offline build must fail loudly if the runtime fetch fails. Quietly producing a light APK and
+  labelling it offline is worse than a red build.
+
+### Order of operations
+
+1. Land the code on the new host in whatever shape it takes. The bundle is the only complete copy;
+   delete nothing from it until the new home has both the tree and the binaries.
+2. Make the new repository lean by starting it with a single commit of the 26 MB tree, not by
+   rewriting history. The full history stays in the bundle, so nothing is lost.
+3. Publish the binaries as their own release with checksums, add the fetch task, then build.
