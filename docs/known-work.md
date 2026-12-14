@@ -61,3 +61,28 @@ an instance.
 
 The rules are not in question: `MrPackRules` is already used by the exporter and carries the test that
 names the CurseForge address that shipped broken in 4.0.0.
+
+## Rule coverage: `MrPackRules` against the shipped import and export path
+
+Every rule the new transfer code enforces, and whether the code users actually run enforces it too.
+Written down so the next person can check one column instead of reading two implementations.
+
+| Rule in `MrPackRules` | Shipped import path | Shipped export path |
+| --- | --- | --- |
+| `formatVersion == 1` | enforced (`09cd7cfda`) | writes 1 |
+| `game == "minecraft"` | enforced (`09cd7cfda`) | writes "minecraft" |
+| a `minecraft` dependency is present | enforced (`a444229f0`) | refuses to export without one (`09cd7cfda`) |
+| the loader is one we can install | enforced (`a444229f0`) | maps the loader it knows, omits it otherwise |
+| every path stays inside the instance | enforced (`8e9cb5d64`) | paths are derived from real files on disk |
+| both sha1 and sha512 are present | required by the manifest model: both fields are non-null, so a pack missing one fails to parse | both are written |
+| a download address is https | enforced (`NoDownloadUrl`) | only allowlisted hosts reach `files[]` (`9a4929e50`) |
+| `files[]` is not empty | **deliberately not enforced** - see below | refuses to export an empty plan |
+
+**The one deliberate exception: an empty `files[]`.** The spec says a pack lists files, but a pack whose
+content lives entirely in `overrides` is something real tools produce, and refusing it would break
+working packs to satisfy a sentence with no user harm behind it. Import accepts it; export will not
+create one.
+
+**One asymmetry worth knowing:** sha512 is written and required to exist, but only sha1 is verified on
+download, because that is what `ModDownloader` checks. Verifying both would be cheap to add and is not
+done here because it changes download behaviour on a path that cannot be compiled in this environment.

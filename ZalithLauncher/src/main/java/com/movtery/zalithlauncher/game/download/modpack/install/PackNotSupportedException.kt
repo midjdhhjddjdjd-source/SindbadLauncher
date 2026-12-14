@@ -69,5 +69,11 @@ enum class UnsupportedPackReason(
     /**
      * 这不是 Minecraft 的整合包。
      */
-    NotMinecraft("This modpack is not for Minecraft.")
+    NotMinecraft("This modpack is not for Minecraft."),
+
+    /**
+     * 清单里一个 https 下载地址都没有。
+     * 明文 http 拉一个要装进游戏的 jar，等于把内容交给路上任何人改。
+     */
+    NoDownloadUrl("The modpack lists no secure download address for its files.")
 }

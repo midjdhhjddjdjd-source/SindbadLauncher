@@ -62,9 +62,17 @@ class ModrinthPack(
             if (!MrPackRules.isSafePath(manifestFile.path)) {
                 throw PackNotSupportedException(UnsupportedPackReason.UnsafePath)
             }
+            // 只认 https：明文 http 拉一个要装进游戏的 jar，等于把内容交给路上任何人改。
+            // 镜像替换在这之后做，它换出来的地址仍然是 https。
+            val secureDownloads = manifestFile.downloads
+                .filter { it.startsWith("https://", ignoreCase = true) }
+            if (secureDownloads.isEmpty()) {
+                throw PackNotSupportedException(UnsupportedPackReason.NoDownloadUrl)
+            }
+
             ModFile(
                 outputFile = File(targetFolder, manifestFile.path),
-                downloadUrls = manifestFile.downloads.mapMCIMMirrorUrls(),
+                downloadUrls = secureDownloads.toTypedArray().mapMCIMMirrorUrls(),
                 sha1 = manifestFile.hashes.sha1
             )
         }
