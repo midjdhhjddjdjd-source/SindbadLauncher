@@ -287,9 +287,11 @@ object AccountsManager {
      */
     suspend fun suspendSaveAccount(account: Account) {
         runCatching {
-            accountDao.saveAccount(account)
+            //密码只在内存里活着。写库前先抹掉，而不是写完再靠重载去擦：
+            //两步之间进程被杀的话，那个窗口里磁盘上就有明文密码。
+            accountDao.saveAccount(account.copy(otherPassword = ""))
             Logger.info(TAG, "Saved account: ${account.username}")
-            //同时设置当前账号
+            //同时设置当前账号：用内存里那个，这一局还要靠它登录
             setCurrentAccountInternal(account)
         }.onFailure { e ->
             if (e is CancellationException) throw e
