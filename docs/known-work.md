@@ -29,7 +29,26 @@ someone who already has accounts.
 
 Until there is a device path to verify it, the column stays. It holds nothing.
 
-## Two modpack import paths: collapse them after a green build
+## Two modpack import paths: collapsed on a branch, awaiting a build
+
+**State:** the collapse is written, on branch `collapse-import`, not merged and not pushed. Steps 1 and
+3 of the plan below are done: `MrPackRules.check` now gates `ModrinthPack.readModrinth` (with the empty
+`files[]` exception), and the duplicate path is deleted - `MrPackInstaller`, `MrPackReader`, the
+coordinator's mrpack routing and the http source that only it used are gone. The rules layer's tests
+moved rather than disappeared: 52 tests, green.
+
+**What is left of step 2:** staging and hashing. Hashing is done - sha1 by the download engine, sha512
+by the completion hook in `ModDownloader`. Staging is satisfied by `ModpackImporter`'s own temp
+directory and cleanup, which was verified by reading, not by running.
+
+**What deliberately stayed:** `TransferCoordinator` and `TransferScreen`, reduced to the folder zip,
+because nothing else in the project produces a plain instance folder for Pojav and Amethyst. They are
+no longer an import path for `.mrpack`.
+
+Merging the branch is gated on a build: if the first compile says the gate is wrong, dropping the
+branch costs nothing.
+
+## The original plan, kept for reference
 
 **Which ships today:** `ModpackImporter` (unzip → `PackParser` for CurseForge, Modrinth, MultiMC and
 MCBBS → `ModPackInstaller`). This is the path the app runs when a user opens a `.mrpack`, and it is
