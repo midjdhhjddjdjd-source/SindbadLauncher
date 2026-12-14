@@ -290,7 +290,9 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           for apk in ZalithLauncher/build/outputs/apk/release/*.apk; do
             want=$(echo "$EXPECTED_SHA256" | tr -d ':' | tr 'A-F' 'a-f')
-            got=$("$BT/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            out=$("$BT/apksigner" verify --print-certs "$apk" 2>&1 || true)
+            echo "$out" | head -8
+            got=$(echo "$out" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)
             pkg=$("$BT/aapt2" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
             echo "$(basename "$apk"): package=$pkg cert=$got"
             [ "$got" = "$want" ] || { echo "Signing certificate does not match the pinned Sindbad key." >&2; exit 1; }
