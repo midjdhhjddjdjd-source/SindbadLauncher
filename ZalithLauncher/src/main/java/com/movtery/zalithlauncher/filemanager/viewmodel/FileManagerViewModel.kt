@@ -42,6 +42,7 @@ import com.movtery.zalithlauncher.filemanager.viewmodel.controllers.EditorContro
 import com.movtery.zalithlauncher.filemanager.viewmodel.controllers.EntryController
 import com.movtery.zalithlauncher.filemanager.viewmodel.controllers.ExtractController
 import com.movtery.zalithlauncher.filemanager.viewmodel.controllers.ImportController
+import com.movtery.zalithlauncher.filemanager.viewmodel.controllers.ExportController
 import com.movtery.zalithlauncher.filemanager.viewmodel.controllers.PasteController
 import com.movtery.zalithlauncher.filemanager.viewmodel.controllers.SearchController
 import com.movtery.zalithlauncher.filemanager.viewmodel.controllers.SelectionController
@@ -105,6 +106,7 @@ class FileManagerViewModel @Inject constructor(
     private lateinit var compressCtr: CompressController
     private lateinit var extractCtr: ExtractController
     private lateinit var importCtr: ImportController
+    private lateinit var exportCtr: ExportController
     private lateinit var searchCtr: SearchController
     private lateinit var directoryScanCtr: DirectoryScanController
     private lateinit var entryCtr: EntryController
@@ -154,6 +156,7 @@ class FileManagerViewModel @Inject constructor(
         compressCtr = CompressController(context, logic, store, browseCtr, viewModelScope)
         extractCtr = ExtractController(context, logic, scope, store, browseCtr, viewModelScope)
         importCtr = ImportController(context, logic, taskManager, store, pasteCtr, browseCtr, viewModelScope)
+        exportCtr = ExportController(context, taskManager, store, viewModelScope)
         searchCtr = SearchController(logic, taskManager, store, viewModelScope)
         directoryScanCtr = DirectoryScanController(store, viewModelScope)
         entryCtr = EntryController(context, logic, store, browseCtr, viewModelScope)
@@ -289,6 +292,13 @@ class FileManagerViewModel @Inject constructor(
     }
     fun onImportFiles(uris: List<Uri>) = importCtr.onImportFiles(uris)
     fun onImportDir(treeUri: Uri) = importCtr.onImportDir(treeUri)
+
+    // ---------------- SAF 导出 ----------------
+
+    /** 把选中的文件或文件夹导出到外部目录 */
+    fun exportSelected() = exportCtr.exportSelected()
+    fun onExportOutputPicked(treeUri: Uri) = exportCtr.onExportOutputPicked(treeUri)
+    fun onExportCancelled() = exportCtr.onExportCancelled()
     fun onImportCancelled() {
         store.dismissDialog()
     }

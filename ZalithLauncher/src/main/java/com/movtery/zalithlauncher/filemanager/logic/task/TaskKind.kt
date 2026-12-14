@@ -28,6 +28,7 @@ enum class TaskKind {
     COMPRESS,
     EXTRACT,
     IMPORT,
+    EXPORT,
     TRASH_RESTORE,
     TRASH_PURGE,
     TRASH_CLEAR;

@@ -209,6 +209,9 @@ sealed interface DialogIntent {
     /** 通过 SAF 选择目录 */
     data object ImportDir : DialogIntent
 
+    /** 选一个外部目录，把选中的文件或文件夹导出进去 */
+    data object ExportOutputPick : DialogIntent
+
     /** 粘贴冲突流程 */
     data class PasteConflict(
         val request: PasteRequest.ResolveRequest,

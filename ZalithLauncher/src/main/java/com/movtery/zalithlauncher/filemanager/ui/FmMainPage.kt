@@ -508,6 +508,7 @@ private fun FmMainDialogs(
                 DialogIntent.CompressOutputPick -> vm.onCompressOutputPicked(uri)
                 DialogIntent.ExtractOutputPick -> vm.onExtractOutputPicked(uri)
                 DialogIntent.ImportDir -> vm.onImportDir(uri)
+                DialogIntent.ExportOutputPick -> vm.onExportOutputPicked(uri)
                 else -> Unit
             }
         } else {
@@ -515,6 +516,7 @@ private fun FmMainDialogs(
                 DialogIntent.CompressOutputPick -> vm.onCompressOutputPickedCancelled()
                 DialogIntent.ExtractOutputPick -> vm.onExtractOutputPickedCancelled()
                 DialogIntent.ImportDir -> vm.onImportCancelled()
+                DialogIntent.ExportOutputPick -> vm.onExportCancelled()
                 else -> Unit
             }
         }
@@ -545,7 +547,8 @@ private fun FmMainDialogs(
         when (intent) {
             DialogIntent.CompressOutputPick,
             DialogIntent.ExtractOutputPick,
-            DialogIntent.ImportDir -> {
+            DialogIntent.ImportDir,
+            DialogIntent.ExportOutputPick -> {
                 val pickIntent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                     addFlags(
                         Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -764,6 +767,10 @@ private fun FmMainDialogs(
             },
             onCompress = {
                 vm.bulkCompress()
+                updateOperation(FmOperation.None)
+            },
+            onExport = {
+                vm.exportSelected()
                 updateOperation(FmOperation.None)
             }
         )

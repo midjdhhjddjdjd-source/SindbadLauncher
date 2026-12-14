@@ -1516,6 +1516,11 @@
     <string name="fm_range_select_help_text">اسحب عنصراً لليسار أو لليمين لبدء تحديد نطاق، ثم اسحب عنصراً آخر لتحديد كل ما بينهما.</string>
     <string name="fm_batch_actions">إجراءات جماعية (%d)</string>
     <string name="fm_archive">ضغط</string>
+    <string name="fm_export">تصدير إلى مجلد</string>
+    <string name="fm_export_done">تم تصدير %1$d ملف</string>
+    <string name="fm_export_partial">تم تصدير %1$d ملف، وتعذر كتابة %2$d</string>
+    <string name="fm_export_failed">تعذر التصدير</string>
+    <string name="fm_export_no_target">لا يمكن الكتابة في هذا المجلد. اختر مجلداً آخر.</string>
     <string name="fm_compress_advanced">متقدم</string>
     <string name="fm_compress_format">الصيغة</string>
     <string name="fm_compress_level">مستوى الضغط: %d</string>

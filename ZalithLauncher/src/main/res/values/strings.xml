@@ -2976,6 +2976,11 @@
     <string name="fm_batch_actions">Batch Actions (%d)</string>
     <!-- Compress action in the file manager entry menu and batch sheet; also the title of the compress dialog -->
     <string name="fm_archive">Compress</string>
+    <string name="fm_export">Export to folder</string>
+    <string name="fm_export_done">Exported %1$d files</string>
+    <string name="fm_export_partial">Exported %1$d files, %2$d could not be written</string>
+    <string name="fm_export_failed">Could not export</string>
+    <string name="fm_export_no_target">That folder cannot be written to. Pick another one.</string>
     <!-- Checkbox in the file manager compress dialog that reveals advanced compression options -->
     <string name="fm_compress_advanced">Advanced</string>
     <!-- Label of the archive format dropdown (ZIP, 7z, TAR) in the file manager compress dialog -->
