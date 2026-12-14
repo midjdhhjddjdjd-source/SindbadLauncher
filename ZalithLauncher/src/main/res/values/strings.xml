@@ -3435,4 +3435,11 @@
     <string name="import_modpack_reject_format_version">This modpack uses a format version the launcher does not understand.</string>
     <string name="import_modpack_reject_not_minecraft">This modpack is not for Minecraft.</string>
     <string name="import_modpack_reject_no_url">This modpack lists no secure download address for its files.</string>
+    <string name="import_preview_title">Before importing</string>
+    <string name="import_preview_new">Will be copied: %1$d versions, %2$d worlds and %3$d shared files (%4$s).</string>
+    <string name="import_preview_nothing">Nothing new to copy from this folder.</string>
+    <string name="import_preview_skipped">Left alone because they already exist here: %1$d versions, %2$d worlds, %3$d shared files.</string>
+    <string name="import_preview_incomplete">%1$d items look incomplete (a world without level.dat or a version without its own json) and may not open.</string>
+    <string name="import_preview_note">Nothing existing is replaced. The folder you picked is only read. Try a throwaway world first.</string>
+    <string name="import_preview_start">Import</string>
 </resources>

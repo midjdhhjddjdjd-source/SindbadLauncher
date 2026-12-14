@@ -20,6 +20,8 @@ package com.movtery.zalithlauncher.ui.screens.content.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
+import com.movtery.zalithlauncher.importer.MigrationPreview
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -82,10 +84,9 @@ fun ImportScreen(
         var message by remember { mutableStateOf<String?>(null) }
         var details by remember { mutableStateOf<String?>(null) }
 
-        val picker = rememberLauncherForActivityResult(
-            ActivityResultContracts.OpenDocumentTree()
-        ) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
+        var pending by remember { mutableStateOf<Pair<Uri, MigrationPreview.Preview>?>(null) }
+
+        fun runImport(uri: Uri) {
             running = true
             scope.launch {
                 val outcome = runCatching { LauncherImport.importFrom(context, uri) }
@@ -114,6 +115,26 @@ fun ImportScreen(
                         details = null
                     }
                 )
+            }
+        }
+
+        val picker = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocumentTree()
+        ) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            running = true
+            scope.launch {
+                // 先只读地看一遍：用户看到会复制什么、跳过什么之后再决定，预览本身什么都不写
+                val preview = runCatching { LauncherImport.preview(context, uri) }
+                    .onFailure { Logger.error(TAG, "Preview failed", it) }
+                    .getOrNull()
+                running = false
+                if (preview == null) {
+                    // 读不出预览（没有 versions 文件夹等）：照旧直接导入，账号和布局可能还在
+                    runImport(uri)
+                } else {
+                    pending = uri to preview
+                }
             }
         }
 
@@ -172,6 +193,68 @@ fun ImportScreen(
                     )
                 }
             }
+        }
+
+        pending?.let { (uri, preview) ->
+            val size = android.text.format.Formatter.formatFileSize(context, preview.bytesToCopy)
+            AlertDialog(
+                onDismissRequest = { pending = null },
+                title = { Text(text = stringResource(R.string.import_preview_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (preview.nothingToCopy) {
+                            Text(text = stringResource(R.string.import_preview_nothing))
+                        } else {
+                            Text(
+                                text = stringResource(
+                                    R.string.import_preview_new,
+                                    preview.newInstances,
+                                    preview.newWorlds,
+                                    preview.shared.copy.size,
+                                    size
+                                )
+                            )
+                        }
+                        if (preview.skippedInstances + preview.skippedWorlds + preview.shared.skipped.size > 0) {
+                            Text(
+                                text = stringResource(
+                                    R.string.import_preview_skipped,
+                                    preview.skippedInstances,
+                                    preview.skippedWorlds,
+                                    preview.shared.skipped.size
+                                ),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        if (preview.incompleteItems > 0) {
+                            Text(
+                                text = stringResource(R.string.import_preview_incomplete, preview.incompleteItems),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.import_preview_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pending = null
+                            runImport(uri)
+                        }
+                    ) {
+                        Text(text = stringResource(R.string.import_preview_start))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pending = null }) {
+                        Text(text = stringResource(R.string.generic_cancel))
+                    }
+                }
+            )
         }
 
         val shown = message

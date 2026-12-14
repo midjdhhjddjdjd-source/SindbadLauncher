@@ -1813,4 +1813,11 @@
     <string name="import_modpack_reject_format_version">يستخدم هذا المودباك إصدار صيغة لا يفهمه المشغّل.</string>
     <string name="import_modpack_reject_not_minecraft">هذا المودباك ليس لماينكرافت.</string>
     <string name="import_modpack_reject_no_url">لا يحتوي هذا المودباك على عنوان تنزيل آمن لملفاته.</string>
+    <string name="import_preview_title">قبل الاستيراد</string>
+    <string name="import_preview_new">هيتنسخ: %1$d نسخة و%2$d عالم و%3$d ملف مشترك (%4$s).</string>
+    <string name="import_preview_nothing">مفيش حاجة جديدة تتنسخ من المجلد ده.</string>
+    <string name="import_preview_skipped">هتتساب زي ما هي لأنها موجودة هنا أصلًا: %1$d نسخة و%2$d عالم و%3$d ملف مشترك.</string>
+    <string name="import_preview_incomplete">%1$d عنصر شكله ناقص (عالم من غير level.dat أو نسخة من غير ملف json بتاعها) وممكن ما يفتحش.</string>
+    <string name="import_preview_note">مفيش حاجة موجودة هتتبدّل. المجلد اللي اخترته بيتقرا بس. جرّب عالم تجريبي الأول.</string>
+    <string name="import_preview_start">استيراد</string>
 </resources>

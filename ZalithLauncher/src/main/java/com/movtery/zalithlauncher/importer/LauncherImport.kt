@@ -172,10 +172,10 @@ object LauncherImport {
                 return@forEach
             }
             runCatching {
-                copyTree(context, version, dest)
+                copyStaged(context, version, dest)
                 copied.add(version.name ?: "")
             }.onFailure {
-                dest.deleteRecursively()
+                stagingFor(dest).deleteRecursively()
                 skipped.add("version ${version.name} (copy failed)")
                 Logger.error(TAG, "Could not copy ${version.name}", it)
             }
@@ -195,15 +195,63 @@ object LauncherImport {
                 return@forEach
             }
             runCatching {
-                copyTree(context, world, dest)
+                copyStaged(context, world, dest)
                 copied++
             }.onFailure {
-                dest.deleteRecursively()
+                stagingFor(dest).deleteRecursively()
                 skipped.add("world ${world.name} (copy failed)")
                 Logger.error(TAG, "Could not copy world ${world.name}", it)
             }
         }
         return copied
+    }
+
+    /** 复制到同级的 `<名字>.importing`，数一遍文件数对得上才改名；半截的东西不会顶着真名字留下来 */
+    private fun stagingFor(dest: File) = File(dest.parentFile, dest.name + ".importing")
+
+    private fun copyStaged(context: Context, source: DocumentFile, dest: File) {
+        val staging = stagingFor(dest)
+        if (staging.exists()) staging.deleteRecursively()
+        copyTree(context, source, staging)
+        val expected = countFiles(source)
+        val actual = staging.walkTopDown().count { it.isFile }
+        if (expected != actual) {
+            throw IllegalStateException("copied $actual of $expected files")
+        }
+        if (dest.exists() || !staging.renameTo(dest)) {
+            throw IllegalStateException("could not move the copy into place: ${dest.name}")
+        }
+    }
+
+    private fun countFiles(dir: DocumentFile): Int =
+        if (dir.isDirectory) dir.listFiles().sumOf { countFiles(it) } else 1
+
+    // ---- 预览（只读，什么都不写）----
+
+    /**
+     * 看一眼选中的文件夹，告诉用户导入会复制什么、跳过什么。
+     * 规矩和 [importFrom] 一致：目标里已经有的版本、存档、文件都不会被动。
+     */
+    suspend fun preview(context: Context, treeUri: Uri): MigrationPreview.Preview? = withContext(Dispatchers.IO) {
+        val root = DocumentFile.fromTreeUri(context, treeUri) ?: return@withContext null
+        val gameDir = findChildRecursively(root, "versions")?.parentFile ?: return@withContext null
+        val files = LinkedHashMap<String, DocumentFile>()
+        (listOf("versions", "saves") + SharedContentPlan.FOLDERS).forEach { folder ->
+            val dir = gameDir.findFile(folder) ?: return@forEach
+            if (dir.isDirectory) collectFiles(dir, folder, files)
+        }
+        fun names(folder: String): Set<String> =
+            File(PathManager.DIR_GAME, folder).list()?.toSet() ?: emptySet()
+        val existingShared = files.keys
+            .filter { File(PathManager.DIR_GAME, it).exists() }
+            .toSet()
+        MigrationPreview.plan(
+            sourcePaths = files.keys.toList(),
+            sizes = files.mapValues { it.value.length() },
+            existingInstances = names("versions"),
+            existingWorlds = names("saves"),
+            existingPaths = existingShared
+        )
     }
 
     private fun copyTree(context: Context, source: DocumentFile, target: File) {
