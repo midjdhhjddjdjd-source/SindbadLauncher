@@ -164,6 +164,23 @@
     <string name="crash_type_launcher">Launcher Crash</string>
     <!-- Crash type name shown on the crash screen -->
     <string name="crash_type_game">Game Crash</string>
+    <string name="crash_type_mod">Mod Crash</string>
+    <!-- Title of the section on the crash screen that names the mod behind the crash -->
+    <string name="crash_mod_title">This crash looks like it came from a mod</string>
+    <!-- Why the launcher thinks this mod is the cause: the crash report named it -->
+    <string name="crash_mod_evidence_named">The crash report names this mod</string>
+    <!-- Why the launcher thinks this mod is the cause: its file shows up in the log -->
+    <string name="crash_mod_evidence_file">The crash log points at this file</string>
+    <!-- Why the launcher thinks this mod is the cause: the crash happened in its code -->
+    <string name="crash_mod_evidence_class">The crash happened in code inside this mod</string>
+    <!-- Button that renames a mod jar so the game stops loading it -->
+    <string name="crash_mod_disable">Disable</string>
+    <!-- Shown in place of the disable button once the mod has been turned off -->
+    <string name="crash_mod_disabled">Disabled</string>
+    <!-- Explains how to undo disabling a mod -->
+    <string name="crash_mod_disabled_hint">The mod file is still in the mods folder, with .disabled added to its name. Remove that suffix to turn it back on.</string>
+    <!-- Button on the mod crash section to start the game again -->
+    <string name="crash_mod_restart">Restart the game</string>
     <!-- Button on the crash screen to share the logs -->
     <string name="crash_share_logs">Share Logs</string>
     <!-- Button on the crash screen to restart the launcher -->

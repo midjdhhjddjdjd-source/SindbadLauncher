@@ -28,13 +28,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.jakewharton.processphoenix.ProcessPhoenix
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.context.COPY_LABEL_LINK
+import com.movtery.zalithlauncher.game.version.mod.check.ModCrashAnalyzer
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.ui.base.BaseAppCompatActivity
 import com.movtery.zalithlauncher.ui.screens.main.ErrorScreen
+import com.movtery.zalithlauncher.ui.screens.main.ModCrashSection
 import com.movtery.zalithlauncher.ui.screens.main.crashlogs.ShareLinkOperation
 import com.movtery.zalithlauncher.ui.theme.ZalithLauncherTheme
 import com.movtery.zalithlauncher.ui.theme.backgroundColor
@@ -43,10 +48,13 @@ import com.movtery.zalithlauncher.utils.copyText
 import com.movtery.zalithlauncher.utils.file.shareFile
 import com.movtery.zalithlauncher.utils.getParcelableSafely
 import com.movtery.zalithlauncher.utils.getSerializableSafely
+import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.openLink
 import com.movtery.zalithlauncher.utils.string.throwableToString
 import com.movtery.zalithlauncher.viewmodel.LogsUploadViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import java.io.File
 
@@ -54,6 +62,7 @@ private const val BUNDLE_EXIT_TYPE = "BUNDLE_EXIT_TYPE"
 private const val BUNDLE_THROWABLE = "BUNDLE_THROWABLE"
 private const val BUNDLE_JVM_CRASH = "BUNDLE_JVM_CRASH"
 private const val BUNDLE_CAN_RESTART = "BUNDLE_CAN_RESTART"
+private const val BUNDLE_GAME_DIR = "BUNDLE_GAME_DIR"
 private const val EXIT_JVM = "EXIT_JVM"
 private const val EXIT_LAUNCHER = "EXIT_LAUNCHER"
 
@@ -61,13 +70,15 @@ fun showExitMessage(
     context: Context,
     code: Int,
     isSignal: Boolean,
-    logPath: String
+    logPath: String,
+    gameDir: String? = null
 ) {
     val intent = Intent(context, ErrorActivity::class.java).apply {
         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         putExtra(BUNDLE_EXIT_TYPE, EXIT_JVM)
         putExtra(BUNDLE_JVM_CRASH, JvmCrash(code, isSignal, logPath))
+        if (gameDir != null) putExtra(BUNDLE_GAME_DIR, gameDir)
     }
     context.startActivity(intent)
 }
@@ -127,9 +138,27 @@ class ErrorActivity : BaseAppCompatActivity() {
         val logFile = errorMessage.logFile
         val canRestart: Boolean = extras.getBoolean(BUNDLE_CAN_RESTART, true)
         val logExists = logFile.exists() && logFile.isFile
+        val gameDir = extras.getString(BUNDLE_GAME_DIR)
 
         setContent {
             ZalithLauncherTheme {
+                //先看看这次崩溃能不能归到某个模组头上
+                val modCrash = remember { mutableStateOf<ModCrashAnalyzer.Report?>(null) }
+                if (exitType == EXIT_JVM && gameDir != null) {
+                    LaunchedEffect(gameDir, logFile) {
+                        val report = withContext(Dispatchers.IO) {
+                            runCatching { ModCrashAnalyzer.analyze(File(gameDir), logFile) }
+                                .onFailure {
+                                    Logger.warning("ErrorActivity", "Could not look for a mod behind the crash", it)
+                                }
+                                .getOrNull()
+                        }
+                        modCrash.value = report
+                    }
+                }
+                val modReport = modCrash.value
+                val crashType = if (modReport?.hasSuspects == true) CrashType.MOD_CRASH else errorMessage.crashType
+
                 ShareLinkOperation(
                     operation = viewModel.operation,
                     onChange = { viewModel.operation = it },
@@ -148,7 +177,7 @@ class ErrorActivity : BaseAppCompatActivity() {
                     contentColor = onBackgroundColor()
                 ) {
                     ErrorScreen(
-                        crashType = errorMessage.crashType,
+                        crashType = crashType,
                         shareLogs = logExists,
                         canUpload = viewModel.canUpload,
                         canRestart = canRestart,
@@ -176,6 +205,12 @@ class ErrorActivity : BaseAppCompatActivity() {
                             text = errorMessage.messageBody,
                             style = MaterialTheme.typography.bodyMedium
                         )
+                        if (modReport != null && modReport.hasSuspects) {
+                            ModCrashSection(
+                                report = modReport,
+                                onRestart = { ProcessPhoenix.triggerRebirth(this@ErrorActivity) }
+                            )
+                        }
                     }
                 }
             }
@@ -202,7 +237,12 @@ enum class CrashType(val textRes: Int) {
     /**
      * 游戏运行崩溃
      */
-    GAME_CRASH(R.string.crash_type_game)
+    GAME_CRASH(R.string.crash_type_game),
+
+    /**
+     * 崩溃能定位到某个模组
+     */
+    MOD_CRASH(R.string.crash_type_mod)
 }
 
 /**

@@ -102,6 +102,15 @@
     <string name="crash_type">نوع التعطل: %s</string>
     <string name="crash_type_launcher">تعطل المشغل</string>
     <string name="crash_type_game">تعطل اللعبة</string>
+    <string name="crash_type_mod">تعطل بسبب مود</string>
+    <string name="crash_mod_title">يبدو أن سبب هذا الانهيار أحد المودات</string>
+    <string name="crash_mod_evidence_named">تقرير الانهيار ذكر هذا المود بالاسم</string>
+    <string name="crash_mod_evidence_file">سجل الانهيار يشير إلى هذا الملف</string>
+    <string name="crash_mod_evidence_class">الانهيار حدث في كود داخل هذا المود</string>
+    <string name="crash_mod_disable">تعطيل</string>
+    <string name="crash_mod_disabled">معطَّل</string>
+    <string name="crash_mod_disabled_hint">ملف المود ما زال في مجلد mods مع إضافة .disabled إلى اسمه. احذف هذه الإضافة لإعادة تشغيله.</string>
+    <string name="crash_mod_restart">إعادة تشغيل اللعبة</string>
     <string name="crash_share_logs">مشاركة السجلات</string>
     <string name="crash_restart">إعادة بدء</string>
     <string name="crash_exit">خروج</string>

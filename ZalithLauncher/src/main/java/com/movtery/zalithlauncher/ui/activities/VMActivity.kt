@@ -735,7 +735,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                 this@VMActivity,
                 exitCode,
                 isSignal,
-                session.launcher.getLogFile().absolutePath
+                session.launcher.getLogFile().absolutePath,
+                gameDir = session.launcher.getGameDirForDiagnostics()
             )
         } else {
             //重启启动器

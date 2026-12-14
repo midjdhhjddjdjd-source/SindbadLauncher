@@ -129,6 +129,11 @@ abstract class Launcher(
      */
     protected open fun getMinecraftPath(): String = getGameHome()
 
+    /**
+     * 供崩溃页面使用：崩溃后要去这个目录下的 mods 里找是哪个模组的问题
+     */
+    fun getGameDirForDiagnostics(): String = getMinecraftPath()
+
     protected suspend fun launchJvm(
         context: Context,
         jvmArgs: List<String>,
