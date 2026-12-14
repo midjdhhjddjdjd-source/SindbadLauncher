@@ -80,6 +80,14 @@ class CoopModsTest {
     }
 
     @Test
+    fun aFileThatCouldNotBeReadMakesTheSetUnknown() {
+        // 扫描器把读不出来的文件标成 notMod；这里模拟"目录里有 3 个，只读到 2 个"
+        val entries = listOf(Entry("sodium", "0.5.8"), Entry("lithium", "0.12.1"))
+        assertEquals(Fingerprint.Unknown, CoopMods.fingerprint(entries, enabledFiles = 3))
+        assertTrue(CoopMods.fingerprint(entries, enabledFiles = 2) is Fingerprint.Known)
+    }
+
+    @Test
     fun theHashIsTwelveLowercaseHexCharacters() {
         val fp = known("sodium" to "0.5.8") as Fingerprint.Known
         assertTrue(Regex("^[0-9a-f]{12}$").matches(fp.hash))
@@ -165,6 +173,20 @@ class CoopModsTest {
         assertFalse(uri.contains("some_mod_with_a_long_name"))
         assertTrue(uri.contains("mods=2"))
         assertTrue(uri.contains("mh=" + fp.hash))
+    }
+
+    @Test
+    fun theDefaultOffRouteSendsNeitherField() {
+        val uri = CoopInvite(
+            room = "ROOM",
+            minecraft = "1.20.1",
+            loader = "fabric",
+            mods = "",
+            modHash = ""
+        ).toUri()
+        assertFalse(uri.contains("mods="))
+        assertFalse(uri.contains("mh="))
+        assertFalse(CoopInvite.parse(uri)!!.hasModFingerprint)
     }
 
     @Test

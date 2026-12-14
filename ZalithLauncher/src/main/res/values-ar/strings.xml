@@ -1836,7 +1836,7 @@
     <string name="coop_mods_include">ابعت بصمة المودات مع الدعوة</string>
     <string name="coop_mods_preview">هيتنقل: %1$d مود، والبصمة %2$s. من غير أسماء ولا أسماء ملفات ولا مسارات.</string>
     <string name="coop_mods_unreadable">مش قادرين نقرا بيانات المودات، فالدعوة مش هتاخد بصمة.</string>
-    <string name="coop_mods_same">مجموعة المودات عندك زي اللي عند المضيف.</string>
+    <string name="coop_mods_same">معرّفات المودات وإصداراتها اللي اتقرت عندك مطابقة للي عند المضيف.</string>
     <string name="coop_mods_different">مجموعة المودات عندك مختلفة عن اللي عند المضيف. ده مش بيقولك أنهي مود مختلف.</string>
     <string name="coop_mods_unknown">المودات ما اتقارنتش: الدعوة مش شايلة بصمة مودات.</string>
 </resources>

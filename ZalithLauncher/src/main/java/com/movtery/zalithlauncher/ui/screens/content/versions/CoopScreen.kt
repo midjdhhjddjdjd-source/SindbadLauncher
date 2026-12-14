@@ -115,10 +115,18 @@ fun CoopScreen(
         val fingerprint = withContext(Dispatchers.IO) {
             runCatching {
                 val modsDir = VersionFolders.MOD.getDir(version.getGameDir())
-                val mods = AllModReader(modsDir).readAllLocals(readIcons = false)
-                    .filter { it.file.isEnabled() && !it.notMod }
-                    .map { CoopMods.Entry(it.id, it.version.orEmpty()) }
-                CoopMods.fingerprint(mods)
+                // 目录里启用的模组文件个数：读到的条数必须和它一致，
+                // 否则就是有文件没读出来（读不出来时扫描器会标成 notMod），这种情况不给指纹
+                val enabledFiles = modsDir.listFiles()
+                    ?.count { it.isFile && it.isEnabled() }
+                val scanned = AllModReader(modsDir).readAllLocals(readIcons = false)
+                    .filter { it.file.isEnabled() }
+                val complete = enabledFiles != null && scanned.none { it.notMod }
+                CoopMods.fingerprint(
+                    entries = scanned.filter { !it.notMod }.map { CoopMods.Entry(it.id, it.version.orEmpty()) },
+                    readable = complete,
+                    enabledFiles = enabledFiles
+                )
             }.getOrNull() ?: CoopMods.Fingerprint.Unknown
         }
         modFingerprint = fingerprint

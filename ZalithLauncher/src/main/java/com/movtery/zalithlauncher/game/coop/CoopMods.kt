@@ -71,10 +71,17 @@ object CoopMods {
      * 由一组模组信息算出指纹。
      *
      * @param entries 启用模组的 id 与版本；任一项的 id 或版本是空的，就整组当作读不全（[Fingerprint.Unknown]）
-     * @param readable 扫描本身是否成功；失败或被打断都传 false
+     * @param readable 扫描本身是否成功；失败、被打断、或里面有读不出来的模组都传 false
+     * @param enabledFiles 模组目录里启用的模组文件个数；给了就必须和读到的条数一致，
+     *                     不一致说明有文件没读出来，整组当作不知道，绝不拿一部分去算指纹
      */
-    fun fingerprint(entries: List<Entry?>?, readable: Boolean = true): Fingerprint {
+    fun fingerprint(
+        entries: List<Entry?>?,
+        readable: Boolean = true,
+        enabledFiles: Int? = null
+    ): Fingerprint {
         if (!readable || entries == null) return Fingerprint.Unknown
+        if (enabledFiles != null && enabledFiles != entries.size) return Fingerprint.Unknown
         if (entries.size > MAX_MODS) return Fingerprint.Unknown
         val lines = ArrayList<String>(entries.size)
         for (entry in entries) {
