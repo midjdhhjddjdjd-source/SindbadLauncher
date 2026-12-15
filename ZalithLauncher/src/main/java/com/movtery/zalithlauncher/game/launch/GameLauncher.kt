@@ -30,6 +30,7 @@ import com.movtery.zalithlauncher.ZLApplication
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendInfo
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendTitle
 import com.movtery.zalithlauncher.bridge.ZLBridge
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.movtery.zalithlauncher.components.jre.Jre
 import com.movtery.zalithlauncher.components.jre.findJnaLibraryVersion
 import com.movtery.zalithlauncher.components.jre.findJnaNativeDir
@@ -66,7 +67,9 @@ import com.movtery.zalithlauncher.utils.file.ensureDirectorySilently
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.string.isEqualTo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import kotlinx.parcelize.Parcelize
 import org.lwjgl.glfw.CallbackBridge
 import java.io.File
@@ -166,6 +169,15 @@ class GameLauncher(
 
         val customArgs = version.getJvmArgs().takeIf { it.isNotBlank() } ?: GameSettings.jvmArgs.getValue()
         val javaRuntime = getRuntime()
+
+        // 启动前把 Java 的情况说清楚：需要哪个版本、这次会用哪个、机器上有哪些。
+        // 用户明确选过但已经不存在的运行时，不再悄悄换掉，而是停下来告诉他。
+        val preflight = runtimePreflight(javaRuntime)
+        preflight.logLines.forEach { appendInfo(it) }
+        if (preflight.blocked) {
+            showRuntimePreflight(preflight.message.orEmpty())
+            return -1
+        }
 
         printLauncherInfo(
             javaArguments = customArgs.takeIf { it.isNotEmpty() } ?: "NONE",
@@ -394,6 +406,77 @@ class GameLauncher(
             }
         }
         return runtime
+    }
+
+    private data class RuntimePreflight(
+        val logLines: List<String>,
+        val blocked: Boolean,
+        val message: String?
+    )
+
+    /**
+     * 启动前的 Java 检查。
+     *
+     * 只做判断和说明，不改变用户已经做出的选择，也不去碰运行时列表界面：
+     * 缺什么、需要哪个版本、机器上有哪些，一次说清楚。
+     */
+    private fun runtimePreflight(selectedRuntime: String): RuntimePreflight {
+        val loaderInfo = version.getVersionInfo()?.primaryLoader
+        val requiredJava = when (loaderInfo?.loader) {
+            ModLoader.BABRIC -> 17
+            else -> gameManifest.javaVersion?.majorVersion ?: 8
+        }
+        val explicitRuntime = version.getJavaRuntime()
+        val installed = RuntimesManager.getRuntimes()
+        val available = installed
+            .filter { it.javaVersion > 0 }
+            .joinToString(", ") { "${it.name} (Java ${it.javaVersion})" }
+            .ifEmpty { "-" }
+        val selected = installed.firstOrNull { it.name == selectedRuntime }
+        val selectedJava = selected?.javaVersion ?: 0
+
+        val explicitMissing = explicitRuntime.isNotEmpty() && !RuntimesManager.isRuntimeExists(explicitRuntime)
+        val nothingSatisfies = installed.none { it.javaVersion >= requiredJava }
+
+        val logLines = buildList {
+            add("Runtime preflight: required Java $requiredJava, selected $selectedRuntime (Java $selectedJava)")
+            add("Runtime preflight: explicit choice ${explicitRuntime.ifEmpty { "none" }}, available: $available")
+        }
+
+        val message = when {
+            explicitMissing -> activity.getString(
+                R.string.runtime_preflight_explicit_missing,
+                explicitRuntime,
+                available
+            )
+
+            nothingSatisfies -> activity.getString(
+                R.string.runtime_preflight_missing,
+                requiredJava,
+                available
+            )
+
+            else -> null
+        }
+
+        return RuntimePreflight(
+            logLines = logLines,
+            blocked = message != null,
+            message = message
+        )
+    }
+
+    private suspend fun showRuntimePreflight(message: String) = withContext(Dispatchers.Main) {
+        suspendCancellableCoroutine { continuation ->
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.runtime_preflight_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.runtime_preflight_ok) { _, _ ->
+                    if (continuation.isActive) continuation.resume(Unit)
+                }
+                .setCancelable(false)
+                .show()
+        }
     }
 
     /**

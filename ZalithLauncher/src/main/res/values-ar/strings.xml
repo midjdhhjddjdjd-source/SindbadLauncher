@@ -1847,4 +1847,8 @@
     <string name="import_summary_skipped">اتساب زي ما هو لأنه موجود هنا: %1$d</string>
     <string name="import_summary_failed">ما اتنقلش: %1$d</string>
     <string name="import_summary_none">مفيش حاجة جديدة اتنقلت من المجلد ده.</string>
+    <string name="runtime_preflight_title">فحص بيئة Java</string>
+    <string name="runtime_preflight_missing">الإصدار ده محتاج Java %1$d أو أحدث. البيئات المتاحة: %2$s. ضيف بيئة من الإعدادات، إدارة Java، وبعدين شغّل تاني.</string>
+    <string name="runtime_preflight_explicit_missing">الإصدار ده متظبّط على %1$s، بس البيئة دي مش موجودة أو بايظة. المتاح: %2$s. ظبّطها من الإعدادات، إدارة Java، وبعدين شغّل تاني.</string>
+    <string name="runtime_preflight_ok">تمام</string>
 </resources>

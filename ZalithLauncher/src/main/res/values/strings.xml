@@ -3469,4 +3469,8 @@
     <string name="import_summary_skipped">Left alone, already here: %1$d</string>
     <string name="import_summary_failed">Could not be copied: %1$d</string>
     <string name="import_summary_none">Nothing new was copied from that folder.</string>
+    <string name="runtime_preflight_title">Java runtime check</string>
+    <string name="runtime_preflight_missing">This version needs Java %1$d or newer. Installed runtimes: %2$s. Add one in Settings, Java management, then launch again.</string>
+    <string name="runtime_preflight_explicit_missing">This version is set to use %1$s, but that runtime is missing or broken. Installed runtimes: %2$s. Fix it in Settings, Java management, then launch again.</string>
+    <string name="runtime_preflight_ok">OK</string>
 </resources>
