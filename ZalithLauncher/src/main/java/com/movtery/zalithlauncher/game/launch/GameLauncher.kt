@@ -31,7 +31,9 @@ import com.movtery.zalithlauncher.bridge.LoggerBridge.appendInfo
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendTitle
 import com.movtery.zalithlauncher.bridge.ZLBridge
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.movtery.zalithlauncher.components.InstallableItem
 import com.movtery.zalithlauncher.components.jre.Jre
+import com.movtery.zalithlauncher.components.jre.UnpackJreTask
 import com.movtery.zalithlauncher.components.jre.findJnaLibraryVersion
 import com.movtery.zalithlauncher.components.jre.findJnaNativeDir
 import com.movtery.zalithlauncher.components.jre.resolveJnaNativeVersion
@@ -375,7 +377,7 @@ class GameLauncher(
      * 如果版本独立设置了有效的运行环境，则直接选定它；
      * 如果版本未设置或环境失效，则根据全局设置、内置环境或自动选择
      */
-    private fun getRuntime(): String {
+    private suspend fun getRuntime(): String {
         val versionRuntime = version.getJavaRuntime()
         var runtime = versionRuntime.ifEmpty { GameSettings.javaRuntime.getValue() }
 
@@ -396,6 +398,7 @@ class GameLauncher(
             }
             if (pickedRuntime.javaVersion == 0 || pickedRuntime.javaVersion < targetJavaVersion) {
                 val runtime0 = RuntimesManager.getNearestJreName(targetJavaVersion)
+                    ?: ensureRuntimeInstalled(targetJavaVersion)
                 if (runtime0 != null) {
                     return runtime0
                 } else {
@@ -476,6 +479,40 @@ class GameLauncher(
                 }
                 .setCancelable(false)
                 .show()
+        }
+    }
+
+    /**
+     * 下载模式下，启动时按游戏需要的 Java 版本把对应的内置运行时装上。
+     *
+     * 离线版所有运行时装在 APK 里，启动时早就装好了，这里直接返回 null。
+     * 下载模式装不上时抛异常让启动停下来：带着缺 Java 的环境去启动，
+     * 只会得到一句看不懂的报错，不如在这里说清楚。
+     */
+    private suspend fun ensureRuntimeInstalled(targetJavaVersion: Int): String? {
+        if (BuildConfig.BUNDLED_RUNTIMES) return null
+
+        val jre = Jre.entries
+            .filter { it.majorVersion >= targetJavaVersion }
+            .minByOrNull { it.majorVersion } ?: return null
+
+        val task = UnpackJreTask(activity, jre)
+        if (task.isCheckFailed()) return null
+        if (task.checkState() == InstallableItem.State.FINISHED) {
+            return RuntimesManager.getNearestJreName(targetJavaVersion)
+        }
+
+        appendInfo("Java runtime ${jre.jreName} is missing, installing it before launch")
+        try {
+            task.run()
+            RuntimesManager.forceReload(jre.jreName)
+            return RuntimesManager.getNearestJreName(targetJavaVersion)
+        } catch (error: Exception) {
+            Logger.error(TAG, "Failed to install ${jre.jreName} at launch", error)
+            throw IllegalStateException(
+                "Java ${targetJavaVersion}+ is required by this version and ${jre.jreName} could not be installed: ${error.message}",
+                error
+            )
         }
     }
 
