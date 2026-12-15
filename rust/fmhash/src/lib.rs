@@ -1,3 +1,8 @@
+//! Native hashing for the launcher: the two mod fingerprints, plus SHA-256
+//! over a mapped file for runtime pack verification.
+//!
+//! Original description follows.
+//!
 //! Native implementation of the two mod fingerprints the launcher needs:
 //! the SHA-1 of the whole file (Modrinth) and the CurseForge MurmurHash2
 //! computed over the file with ASCII whitespace bytes removed.
@@ -153,6 +158,16 @@ pub fn fingerprints_of_file(path: &str) -> std::io::Result<(String, u32)> {
     Ok((hex, curseforge_murmur2(&map)))
 }
 
+
+/// SHA-256 of a whole file. Same bytes the Kotlin `MessageDigest` path produces;
+/// the point is one mapping and one pass instead of a 64 KiB copy loop.
+pub fn sha256(data: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(data);
+    hasher.finalize().into()
+}
+
 // The JNI entry is compiled for every target: the JVM parity test loads a
 // host build of this library, and the app loads the Android build.
 mod jni_bridge {
@@ -160,6 +175,44 @@ mod jni_bridge {
     use jni::objects::{JByteArray, JObject, JString};
     use jni::sys::{jboolean, JNI_FALSE, JNI_TRUE};
     use jni::JNIEnv;
+
+
+    /// Fills `out` with the 32 raw SHA-256 bytes of the file at `path`.
+    /// Returns false and throws `java/io/IOException` when the file cannot be read.
+    #[no_mangle]
+    pub extern "system" fn Java_com_movtery_zalithlauncher_utils_file_NativeSha256_hash(
+        mut env: JNIEnv,
+        _this: JObject,
+        path: JString,
+        out: JByteArray,
+    ) -> jboolean {
+        let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<(), String> {
+            let path: String = env
+                .get_string(&path)
+                .map_err(|e| format!("bad path: {e}"))?
+                .into();
+            let file = std::fs::File::open(&path).map_err(|e| format!("open {path}: {e}"))?;
+            let map = unsafe { memmap2::Mmap::map(&file) }.map_err(|e| format!("mmap {path}: {e}"))?;
+
+            let digest = sha256(&map);
+            let bytes: Vec<i8> = digest.iter().map(|b| *b as i8).collect();
+            env.set_byte_array_region(&out, 0, &bytes)
+                .map_err(|e| format!("write result: {e}"))?;
+            Ok(())
+        }));
+
+        match outcome {
+            Ok(Ok(())) => JNI_TRUE,
+            Ok(Err(message)) => {
+                let _ = env.throw_new("java/io/IOException", message);
+                JNI_FALSE
+            }
+            Err(_) => {
+                let _ = env.throw_new("java/lang/RuntimeException", "native sha256 panicked");
+                JNI_FALSE
+            }
+        }
+    }
 
     /// Fills `out` with 20 bytes of SHA-1 followed by the 8 byte big-endian
     /// MurmurHash2 value. Returns false and throws `java/io/IOException` when

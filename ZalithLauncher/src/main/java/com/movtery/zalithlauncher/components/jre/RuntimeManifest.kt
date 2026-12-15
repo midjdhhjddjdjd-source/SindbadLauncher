@@ -206,7 +206,14 @@ sealed class PackCheck {
 object RuntimeDigest {
     private const val BUFFER = 64 * 1024
 
-    fun sha256(file: File): String {
+    /**
+     * 先走本地实现（`rust/fmhash`，一次 mmap），库不可用或读失败时退回 Kotlin。
+     * 两条路算的是同一份字节，核对结论不会因为走哪条路而变。
+     */
+    fun sha256(file: File): String =
+        com.movtery.zalithlauncher.utils.file.NativeSha256.sha256(file) ?: sha256Kotlin(file)
+
+    fun sha256Kotlin(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
             val buffer = ByteArray(BUFFER)
