@@ -1,36 +1,29 @@
 package com.movtery.zalithlauncher.game.download.engine
 
 /**
- * 下载来源的传输要求。
+ * 下载来源的传输要求：只接受 https，起始地址和每一跳都算。
  *
- * 有可信哈希（版本 JSON 里的 sha1）时，内容本身就能校验，明文来源不会改变“文件对不对”的结论，
- * 只是把内容暴露在链路上；没有可信哈希时，明文来源等于没有任何东西可以证明拿到的是原文件，
- * 这时候只接受 https。
+ * 为什么不给「有哈希就放行明文」开口子：哈希只说明字节对不对，说明不了这一趟传输有没有被看见、
+ * 被改写后再回放；而且哈希要等整个文件下完才能核对，中途的明文响应已经进了我们的解析器。
+ * 所以这里不看哈希，只看协议。
  *
- * 这条规则只判断“能不能用这个来源”，不判断文件本身是否完整：完整性仍然由哈希校验和
+ * 这条规则只判断「能不能用这个来源」，不判断文件本身是否正确：完整性仍然由哈希校验和
  * 压缩包结构检查负责，两者不能互相替代。
  */
 object DownloadTransportPolicy {
 
-    /** 没有可信哈希时，这个来源是否仍然可以接受 */
-    fun isAcceptable(url: String, hasTrustedSha1: Boolean): Boolean {
-        if (hasTrustedSha1) return true
-        return isHttps(url)
-    }
-
-    /**
-     * 每一跳都要过同一套规则：起始地址是 https，不代表跳转后的地址还是 https。
-     * 没有可信哈希时，任何一跳掉回明文就拒绝这次下载。
-     */
-    fun isRedirectAcceptable(from: String, to: String, hasTrustedSha1: Boolean): Boolean {
-        if (hasTrustedSha1) return true
-        return isHttps(from) && isHttps(to)
-    }
+    /** 这个来源是否可以接受 */
+    fun isAcceptable(url: String): Boolean = isHttps(url)
 
     /** 只认 https；大小写不敏感，允许前后空白 */
     fun isHttps(url: String): Boolean = url.trim().startsWith("https://", ignoreCase = true)
 
+    /**
+     * 每一跳都要过同一套规则：起始地址是 https，不代表跳转后的地址还是 https。
+     */
+    fun isRedirectAcceptable(from: String, to: String): Boolean = isHttps(from) && isHttps(to)
+
     /** 需要拒绝时给出可以写进日志的原因 */
     fun refusalReason(url: String): String =
-        "refusing a cleartext source without a trusted hash: $url"
+        "refusing a cleartext download source: $url"
 }
