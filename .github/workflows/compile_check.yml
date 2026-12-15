@@ -54,7 +54,9 @@ jobs:
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
 
       - name: Build the host fmhash library for the parity test
-        run: cargo build --release --manifest-path rust/fmhash/Cargo.toml
+        run: |
+          cargo build --release --manifest-path rust/fmhash/Cargo.toml
+          cargo test --manifest-path rust/fmhash/Cargo.toml
 
       - name: Compile debug sources and run the JVM unit tests
         run: |

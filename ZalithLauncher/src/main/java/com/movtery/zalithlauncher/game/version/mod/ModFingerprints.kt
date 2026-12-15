@@ -81,8 +81,9 @@ private object ModFingerprintMemoryCache {
 suspend fun computeModFingerprints(file: File): ModFingerprints = withContext(Dispatchers.IO) {
     ModFingerprintMemoryCache.get(file)?.let { return@withContext it }
 
-    //本地实现（一次 mmap 同时算两个哈希）比下面这条纯 Kotlin 路径快很多；
-    //库不可用时（例如当前 ABI 没有打进 .so）自动退回 Kotlin 实现
+    //本地实现分块读文件、一遍算 SHA-1 和过滤长度、一遍算 MurmurHash2，
+    //内存占用和文件大小无关。库不可用、文件读不完整（例如正在被下载替换）
+    //都会退回下面这条纯 Kotlin 路径。
     NativeFmHash.fingerprints(file)?.let { native ->
         ModFingerprintMemoryCache.put(file, native)
         return@withContext native

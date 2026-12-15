@@ -24,9 +24,21 @@ public final class HorizonActivity extends android.app.NativeActivity {
     }
 
     @Override protected void onCreate(android.os.Bundle savedInstanceState) {
+        // 只在 debug 包里量：库加载耗时和到 super.onCreate 返回为止的启动耗时。
+        // 这两个数只说明我们这一侧的准备工作，不代表引擎内部速度，也不是首帧时间。
+        final boolean timing = com.movtery.zalithlauncher.BuildConfig.DEBUG;
+        final long startNanos = timing ? System.nanoTime() : 0L;
         loadGame();
+        final long loadedNanos = timing ? System.nanoTime() : 0L;
         super.onCreate(savedInstanceState);
         applyHighRefreshRate(this, 0);
+        if (timing) {
+            android.util.Log.d(
+                    "HorizonTiming",
+                    "library load " + (loadedNanos - startNanos) / 1_000_000L
+                            + " ms, activity onCreate " + (System.nanoTime() - startNanos) / 1_000_000L
+                            + " ms (launcher-side only; not engine speed, not first frame)");
+        }
     }
 
     private void loadGame() {
