@@ -22,8 +22,7 @@ import android.content.Context
 import android.content.Intent
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.components.jre.JavaFirstDecision
-import com.movtery.zalithlauncher.components.jre.JavaFirstPolicy
+import com.movtery.zalithlauncher.components.jre.JavaFirstGate
 import com.movtery.zalithlauncher.components.jre.Jre
 import com.movtery.zalithlauncher.components.jre.UnpackJreTask
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
@@ -632,14 +631,18 @@ class GameInstaller(
             .map { it.name to it.javaVersion }
         val available = Jre.entries.map { it.jreName to it.majorVersion }
 
-        when (val decision = JavaFirstPolicy.decide(required, installed, bundledRuntimes = false, available = available)) {
-            is JavaFirstDecision.NothingToDo -> return
-            is JavaFirstDecision.InstallFirst -> {
-                val jre = Jre.entries.first { it.jreName == decision.runtimeName }
-                UnpackJreTask(context, jre).run()
-            }
-            is JavaFirstDecision.Unavailable -> throw IllegalStateException(
-                "This version needs Java ${decision.requiredMajor} and no runtime provides it"
+        val outcome = JavaFirstGate.run(
+            requiredMajors = manifests.mapNotNull { it.javaVersion?.majorVersion },
+            installed = installed,
+            bundled = false,
+            available = available
+        ) { runtimeName ->
+            val jre = Jre.entries.first { it.jreName == runtimeName }
+            UnpackJreTask(context, jre).run()
+        }
+        if (outcome is JavaFirstGate.Outcome.Unavailable) {
+            throw IllegalStateException(
+                "This version needs Java ${outcome.requiredMajor} and no runtime provides it"
             )
         }
     }
