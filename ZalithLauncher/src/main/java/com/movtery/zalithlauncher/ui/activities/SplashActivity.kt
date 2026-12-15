@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.components.Components
@@ -217,16 +218,22 @@ class SplashActivity : BaseAppCompatActivity() {
                 )
             )
         }
-        Jre.entries.forEach { jre ->
-            val task = UnpackJreTask(this@SplashActivity, jre)
-            if (!task.isCheckFailed()) {
-                unpackItems.add(
-                    InstallableItem(
-                        jre.jreName,
-                        getString(jre.summary),
-                        task
+        // 离线版把所有运行时装在 APK 里，开机这一屏装完就能玩。
+        // 下载版不在开机时碰运行时的下载：四个都装等于一次拉走一百多兆，
+        // 而这次启动可能只需要其中一个。下载版留到启动游戏时按版本要求的
+        // Java 版本装一个（见 GameLauncher.ensureRuntimeInstalled）。
+        if (BuildConfig.BUNDLED_RUNTIMES) {
+            Jre.entries.forEach { jre ->
+                val task = UnpackJreTask(this@SplashActivity, jre)
+                if (!task.isCheckFailed()) {
+                    unpackItems.add(
+                        InstallableItem(
+                            jre.jreName,
+                            getString(jre.summary),
+                            task
+                        )
                     )
-                )
+                }
             }
         }
         unpackItems.add(
