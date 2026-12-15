@@ -363,7 +363,6 @@ impl Sha256State {
 // host build of this library, and the app loads the Android build.
 mod jni_bridge {
     use super::*;
-    use sha2::Digest as _;
     use jni::objects::{JByteArray, JObject, JString};
     use jni::sys::{jboolean, JNI_FALSE, JNI_TRUE};
     use jni::JNIEnv;

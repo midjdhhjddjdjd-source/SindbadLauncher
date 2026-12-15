@@ -66,3 +66,10 @@ jobs:
             ./gradlew --no-daemon -Darch=arm64 \
               :ZalithLauncher:compileDebugKotlin \
               :ZalithLauncher:testDebugUnitTest
+
+      - name: Print the diagnostic benchmark lines from the test reports
+        if: always()
+        run: |
+          # Gradle 默认吞掉测试的 stdout；吞吐量只是诊断数字，但得让它出现在日志里
+          find ZalithLauncher/build/test-results -name '*.xml' -print0 2>/dev/null \
+            | xargs -0 grep -h -o '\[sha256-bench\][^<]*' 2>/dev/null || true
