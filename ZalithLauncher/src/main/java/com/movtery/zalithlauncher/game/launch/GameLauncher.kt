@@ -33,6 +33,8 @@ import com.movtery.zalithlauncher.bridge.ZLBridge
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.movtery.zalithlauncher.components.InstallableItem
 import com.movtery.zalithlauncher.components.jre.Jre
+import com.movtery.zalithlauncher.components.jre.RuntimeCheckStore
+import com.movtery.zalithlauncher.components.jre.RuntimeRefreshPolicy
 import com.movtery.zalithlauncher.components.jre.UnpackJreTask
 import com.movtery.zalithlauncher.components.jre.findJnaLibraryVersion
 import com.movtery.zalithlauncher.components.jre.findJnaNativeDir
@@ -500,6 +502,14 @@ class GameLauncher(
         if (task.isCheckFailed()) return null
         if (task.checkState() == InstallableItem.State.FINISHED) {
             return RuntimesManager.getNearestJreName(targetJavaVersion)
+        }
+
+        // 装好的运行时最近三天检查过，就不再为它跑一次网络（规则移植自 MojoLauncher）
+        val installedVersion = RuntimesManager.loadInternalRuntimeVersion(jre.jreName)
+        if (installedVersion != null) {
+            val lastChecked = RuntimeCheckStore(File(activity.filesDir, "runtime-checks")).read(jre.jreName)
+            val fresh = !RuntimeRefreshPolicy.shouldRecheck(lastChecked, System.currentTimeMillis() / 1000L)
+            if (fresh) return RuntimesManager.getNearestJreName(targetJavaVersion)
         }
 
         appendInfo("Java runtime ${jre.jreName} is missing, installing it before launch")

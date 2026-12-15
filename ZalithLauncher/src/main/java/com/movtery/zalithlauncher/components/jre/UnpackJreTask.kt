@@ -42,6 +42,9 @@ import java.net.URI
 
 private const val TAG = "UnpackJreTask"
 
+/** 上次检查运行时版本的时间，放在应用私有目录里 */
+private const val CHECK_DIR = "runtime-checks"
+
 /** APK 里固定的运行时清单，记录每个包的大小和 SHA-256 */
 private const val MANIFEST_ASSET = "runtimes/manifest.txt"
 
@@ -149,6 +152,9 @@ class UnpackJreTask(
                 installFromDownload()
             }
             RuntimesManager.postPrepare(jre.jreName)
+            // 记下这次检查的时间：三天内不再为同一个运行时重复问远端（规则移植自 MojoLauncher）
+            RuntimeCheckStore(File(context.filesDir, CHECK_DIR))
+                .write(jre.jreName, System.currentTimeMillis() / 1000L)
         }.onFailure {
             Logger.error("UnpackJre", "Internal JRE unpack failed", it)
         }.getOrThrow()

@@ -36,6 +36,17 @@ were.
   bundles wgpu-hal and naga (MIT or Apache-2.0), and the Monocraft and Pixelify
   Sans fonts (SIL Open Font License 1.1).
 
+- MojoLauncher (https://github.com/MojoLauncher/MojoLauncher), LGPL-3.0, branch
+  v3_openjdk, commit 0a8e7042231e4fd45a08fb38d56b48a7655a94c7. The on-demand Java
+  runtime refresh rule (a runtime is not re-checked for three days after a
+  successful check) and the typed runtime failure states are ported from
+  `app_mojo/src/main/java/git/artdeell/mojo/NewJREUtil.java` and
+  `RuntimeSelectionException`. The port is rewritten as plain Kotlin in
+  `components/jre/RuntimeRefreshPolicy.kt`, keeps our own pinned-manifest digest
+  verification instead of their remote signature bundle, and does not call their
+  download service. LGPL-3.0 code is combined here under GPL-3.0, which the LGPL
+  permits; the ported file keeps a header naming the source, revision and changes.
+
 ## Source
 
 The source for this build is this repository, at the commit the release was built

@@ -11,6 +11,7 @@ on:
     branches:
       - 'compile-check'
       - 'compile-check-7'
+      - 'compile-check-71'
 
 permissions:
   contents: read
