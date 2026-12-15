@@ -37,9 +37,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: ./artifacts
-      - name: Ten APKs expected (5 architectures x light/offline)
+      - name: Five APKs expected (5 architectures, offline only)
         run: |
           find ./artifacts -name '*.apk' -type f | sort
           n=$(find ./artifacts -name '*.apk' -type f | wc -l)
           echo "APK count: $n"
-          [ "$n" -eq 10 ] || { echo "Expected 10 APKs" >&2; exit 1; }
+          [ "$n" -eq 5 ] || { echo "Expected 5 offline APKs" >&2; exit 1; }
