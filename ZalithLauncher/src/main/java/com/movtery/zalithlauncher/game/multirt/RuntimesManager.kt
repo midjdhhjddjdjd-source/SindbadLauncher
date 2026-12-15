@@ -61,7 +61,8 @@ object RuntimesManager {
         }
 
         return RUNTIME_FOLDER.listFiles()
-            ?.filter { it.isDirectory }
+            // 以点开头的是安装过程中的临时目录（staging / 备份），不是运行时
+            ?.filter { it.isDirectory && !it.name.startsWith(".") }
             ?.mapNotNull { loadRuntime(it.name, forceLoad = forceLoad) }
             ?.sortedWith { o1, o2 ->
                 val thisVer = o1.versionString ?: o1.name
@@ -216,19 +217,36 @@ object RuntimesManager {
         updateProgress: (Int, Array<Any>) -> Unit = { _, _ -> }
     ) = withContext(Dispatchers.IO) {
         val dest = RUNTIME_FOLDER.child(name)
+        // 先解到旁边的临时目录，全部成功后才替换掉原来的运行时。
+        // 以前是先把旧目录删掉再解包，解包中途失败（下载被截断、空间不够、
+        // 压缩包损坏）会把一个本来能用的运行时一起毁掉。
+        val staging = RUNTIME_FOLDER.child(".$name-installing")
+        val backup = RUNTIME_FOLDER.child(".$name-previous")
         try {
-            if (dest.exists()) FileUtils.deleteDirectory(dest)
-            installRuntimeNoRemove(universalFileInputStream, dest, updateProgress)
-            installRuntimeNoRemove(platformBinsInputStream, dest, updateProgress)
+            if (staging.exists()) FileUtils.deleteDirectory(staging)
+            if (backup.exists()) FileUtils.deleteDirectory(backup)
 
-            unpack200(PathManager.DIR_NATIVE_LIB, dest.absolutePath)
+            installRuntimeNoRemove(universalFileInputStream, staging, updateProgress)
+            installRuntimeNoRemove(platformBinsInputStream, staging, updateProgress)
 
-            val versionFile = File(dest, "version")
-            versionFile.writeText(binPackVersion)
+            unpack200(PathManager.DIR_NATIVE_LIB, staging.absolutePath)
+
+            File(staging, "version").writeText(binPackVersion)
+
+            val hadPrevious = dest.exists()
+            if (hadPrevious && !dest.renameTo(backup)) {
+                throw IOException("Could not move the existing runtime $name aside")
+            }
+            if (!staging.renameTo(dest)) {
+                // 换不上去就把旧的放回原位，至少留下一个能用的
+                if (hadPrevious && backup.exists()) backup.renameTo(dest)
+                throw IOException("Could not move the new runtime $name into place")
+            }
+            if (backup.exists()) FileUtils.deleteDirectory(backup)
 
             forceReload(name)
         } catch (e: Exception) {
-            FileUtils.deleteDirectory(dest)
+            if (staging.exists()) FileUtils.deleteDirectory(staging)
             throw e
         }
     }

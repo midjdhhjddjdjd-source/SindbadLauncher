@@ -1,0 +1,57 @@
+name: Compile check (no publish)
+
+# Compile-and-test only. Nothing is published, uploaded or signed here:
+# permissions are read-only, no secrets are used, and this file contains no
+# upload-artifact, no release step and no external service call.
+# It runs on a push to the dedicated 'compile-check' branch, or by hand.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'compile-check'
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk
+        run: |
+          version="4.1.2"
+          curl -sL "https://github.com/bbqsrc/cargo-ndk/releases/download/v${version}/cargo-ndk-x86_64-unknown-linux-gnu-v${version}.tgz" |
+            tar xz -C "$HOME/.cargo/bin" --strip-components=1
+          chmod +x "$HOME/.cargo/bin"/cargo-ndk*
+          cargo ndk --version
+
+      - name: Setup Android NDK
+        run: |
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+          if [ -z "$ndk" ] || [ ! -f "$ndk/source.properties" ]; then
+            sdkmanager --install "ndk;27.0.12077973"
+            ndk=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)
+          fi
+          echo "Using NDK at $ndk"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+
+      - name: Compile debug sources and run the JVM unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon -Darch=arm64 \
+            :ZalithLauncher:compileDebugKotlin \
+            :ZalithLauncher:testDebugUnitTest
