@@ -18,6 +18,15 @@ object DownloadTransportPolicy {
         return isHttps(url)
     }
 
+    /**
+     * 每一跳都要过同一套规则：起始地址是 https，不代表跳转后的地址还是 https。
+     * 没有可信哈希时，任何一跳掉回明文就拒绝这次下载。
+     */
+    fun isRedirectAcceptable(from: String, to: String, hasTrustedSha1: Boolean): Boolean {
+        if (hasTrustedSha1) return true
+        return isHttps(from) && isHttps(to)
+    }
+
     /** 只认 https；大小写不敏感，允许前后空白 */
     fun isHttps(url: String): Boolean = url.trim().startsWith("https://", ignoreCase = true)
 

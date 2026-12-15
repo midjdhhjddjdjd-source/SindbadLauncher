@@ -433,6 +433,13 @@ object Fetcher {
                     val target = currentUri.toURI().resolve(location).toURL()
                     seen.add(target)
                     if (!isHttpUri(target)) throw IOException("Redirected to non-HTTP URL: $target")
+                    //每一跳都按同一套规则检查，避免 https 起始、明文跳转
+                    if (!DownloadTransportPolicy.isRedirectAcceptable(
+                            currentUri.toString(), target.toString(), hasTrustedSha1 = !sha1.isNullOrBlank()
+                        )
+                    ) {
+                        throw IOException(DownloadTransportPolicy.refusalReason(target.toString()))
+                    }
                     currentUri = target
                 } else {
                     keep = true
