@@ -12,6 +12,7 @@ on:
       - 'compile-check'
       - 'compile-check-7'
       - 'compile-check-71'
+      - 'compile-check-9'
 
 permissions:
   contents: read

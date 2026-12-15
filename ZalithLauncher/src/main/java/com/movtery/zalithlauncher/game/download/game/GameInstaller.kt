@@ -20,7 +20,14 @@ package com.movtery.zalithlauncher.game.download.game
 
 import android.content.Context
 import android.content.Intent
+import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.components.jre.JavaFirstDecision
+import com.movtery.zalithlauncher.components.jre.JavaFirstPolicy
+import com.movtery.zalithlauncher.components.jre.Jre
+import com.movtery.zalithlauncher.components.jre.UnpackJreTask
+import com.movtery.zalithlauncher.game.multirt.RuntimesManager
+import com.movtery.zalithlauncher.game.versioninfo.models.GameManifest
 import com.movtery.zalithlauncher.context.GlobalContext
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskFlowExecutor
@@ -607,6 +614,36 @@ class GameInstaller(
     /**
      * 获取下载原版 Task
      */
+    /**
+     * 下载游戏文件之前先准备 Java。
+     *
+     * 顺序照 MojoLauncher：版本元数据已经读到，先装这台机器需要的 Java，
+     * 再去下资源、客户端和库。装 Java 本身还是 sndbad 自己的流程：
+     * 固定清单、摘要校验、分阶段安装。已经有合适的运行时就不动网络；
+     * 离线版所有运行时都在 APK 里，这里直接跳过。装不上就抛出去，
+     * 让安装任务失败并说清楚原因，而不是等启动时才发现没有 Java。
+     */
+    private suspend fun ensureJavaBeforeContent(manifests: List<GameManifest>) {
+        if (BuildConfig.BUNDLED_RUNTIMES) return
+
+        val required = manifests.mapNotNull { it.javaVersion?.majorVersion }.maxOrNull() ?: return
+        val installed = RuntimesManager.getRuntimes()
+            .filter { it.javaVersion > 0 }
+            .map { it.name to it.javaVersion }
+        val available = Jre.entries.map { it.jreName to it.majorVersion }
+
+        when (val decision = JavaFirstPolicy.decide(required, installed, bundledRuntimes = false, available = available)) {
+            is JavaFirstDecision.NothingToDo -> return
+            is JavaFirstDecision.InstallFirst -> {
+                val jre = Jre.entries.first { it.jreName == decision.runtimeName }
+                UnpackJreTask(context, jre).run()
+            }
+            is JavaFirstDecision.Unavailable -> throw IllegalStateException(
+                "This version needs Java ${decision.requiredMajor} and no runtime provides it"
+            )
+        }
+    }
+
     private fun createMinecraftDownloadTask(
         tempClientName: String,
         tempVersionsDir: File
@@ -616,7 +653,9 @@ class GameInstaller(
             version = info.gameVersion,
             customName = info.customVersionName,
             downloader = downloader,
-            onThrowable = { throw it }
+            onThrowable = { throw it },
+            // 元数据读完之后、游戏文件开始之前，先把这次要用的 Java 装好（顺序照 MojoLauncher）
+            beforeContentDownload = ::ensureJavaBeforeContent
         )
 
         return mcDownloader.getDownloadTask(tempClientName, tempVersionsDir)

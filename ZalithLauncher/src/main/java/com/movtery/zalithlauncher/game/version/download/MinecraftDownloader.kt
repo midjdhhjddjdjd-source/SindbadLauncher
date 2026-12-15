@@ -56,7 +56,13 @@ class MinecraftDownloader(
     private val onError: (message: String) -> Unit = {},
     private val onThrowable: ((throwable: Throwable) -> Unit)? = null,
     private val maxDownloadThreads: Int = DEFAULT_DOWNLOAD_THREADS,
-    private val jnaManifestProvider: (() -> GameManifest)? = null
+    private val jnaManifestProvider: (() -> GameManifest)? = null,
+    /**
+     * 版本元数据已经读到、真正的游戏文件还没开始下载之前的钩子。
+     * 9.0 用它先装好这次要用的 Java，顺序和 MojoLauncher 一致：
+     * 元数据 -> Java -> 资源/客户端/库。
+     */
+    private val beforeContentDownload: suspend (List<GameManifest>) -> Unit = {}
 ) {
     private var allDownloadTasks = mutableListOf<DownloadTask>()
     private val gameManifests = mutableListOf<GameManifest>()
@@ -92,6 +98,12 @@ class MinecraftDownloader(
                     val jsonText = jsonFile.readText()
                     val gameManifest = jsonText.parseTo(GameManifest::class.java)
                     progressDownloadTasks(gameManifest, clientName)
+                }
+
+                // 先把 Java 准备好，再去下游戏文件（顺序照 MojoLauncher）
+                if (mode == DownloadMode.DOWNLOAD && gameManifests.isNotEmpty()) {
+                    task.updateMessage(androidText(R.string.launch_check_environment))
+                    beforeContentDownload(gameManifests.toList())
                 }
 
                 if (allDownloadTasks.isNotEmpty()) {
