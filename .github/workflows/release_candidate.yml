@@ -1,7 +1,7 @@
 name: Release candidate (no publish)
 
-# Builds the full five-architecture offline matrix (runtimes inside the APK) with the
-# private Sindbad key, and checks
+# Builds the full five-architecture matrix in both modes (offline with the runtimes inside
+# the APK, light with the on-demand runtime install) with the private Sindbad key, and checks
 # every APK's certificate and package name (done inside build.yml). Artifacts only:
 # this workflow has no permission to write releases and never publishes.
 # Run it by pushing the 'release-candidate' branch, or by dispatching it once it is on the default branch.
@@ -29,17 +29,29 @@ jobs:
       CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
       LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
 
+  light:
+    uses: ./.github/workflows/build.yml
+    with:
+      variant: Release
+      runtime_mode: download
+    secrets:
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      SINDBAD_KEYSTORE_B64: ${{ secrets.SINDBAD_KEYSTORE_B64 }}
+      OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+      LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
 
   count:
-    needs: [offline]
+    needs: [offline, light]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
         with:
           path: ./artifacts
-      - name: Five APKs expected (5 architectures, offline only)
+      - name: Ten APKs expected (5 architectures, offline and light)
         run: |
           find ./artifacts -name '*.apk' -type f | sort
           n=$(find ./artifacts -name '*.apk' -type f | wc -l)
           echo "APK count: $n"
-          [ "$n" -eq 5 ] || { echo "Expected 5 offline APKs" >&2; exit 1; }
+          [ "$n" -eq 10 ] || { echo "Expected 10 APKs" >&2; exit 1; }
