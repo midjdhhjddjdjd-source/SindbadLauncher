@@ -13,6 +13,14 @@ object NativeSha256 {
     private const val LIB_NAME = "fmhash"
     private const val RESULT_SIZE = 32
 
+    /**
+     * 默认不开：本地实现现在只用于测量，正式校验还走 Kotlin。
+     * 等拿到正确的对比数据和真机结果再由上层决定是否默认启用。
+     */
+    fun isEnabled(): Boolean = System.getProperty(ENABLE_PROPERTY) == "true"
+
+    private const val ENABLE_PROPERTY = "sindbad.native.sha256"
+
     @Volatile
     private var available: Boolean? = null
 

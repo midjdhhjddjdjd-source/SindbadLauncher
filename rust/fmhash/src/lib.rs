@@ -162,16 +162,36 @@ pub fn fingerprints_of_file(path: &str) -> std::io::Result<(String, u32)> {
 /// SHA-256 of a whole file. Same bytes the Kotlin `MessageDigest` path produces;
 /// the point is one mapping and one pass instead of a 64 KiB copy loop.
 pub fn sha256(data: &[u8]) -> [u8; 32] {
-    use sha2::{Digest, Sha256};
-    let mut hasher = Sha256::new();
+    let mut hasher = Sha256State::new();
     hasher.update(data);
-    hasher.finalize().into()
+    hasher.finish()
+}
+
+/// 增量 SHA-256，给分块读文件用。
+pub struct Sha256State(sha2::Sha256);
+
+impl Sha256State {
+    pub fn new() -> Self {
+        use sha2::Digest;
+        Self(sha2::Sha256::new())
+    }
+
+    pub fn update(&mut self, data: &[u8]) {
+        use sha2::Digest;
+        self.0.update(data);
+    }
+
+    pub fn finish(self) -> [u8; 32] {
+        use sha2::Digest;
+        self.0.finalize().into()
+    }
 }
 
 // The JNI entry is compiled for every target: the JVM parity test loads a
 // host build of this library, and the app loads the Android build.
 mod jni_bridge {
     use super::*;
+    use sha2::Digest as _;
     use jni::objects::{JByteArray, JObject, JString};
     use jni::sys::{jboolean, JNI_FALSE, JNI_TRUE};
     use jni::JNIEnv;
@@ -191,10 +211,27 @@ mod jni_bridge {
                 .get_string(&path)
                 .map_err(|e| format!("bad path: {e}"))?
                 .into();
-            let file = std::fs::File::open(&path).map_err(|e| format!("open {path}: {e}"))?;
-            let map = unsafe { memmap2::Mmap::map(&file) }.map_err(|e| format!("mmap {path}: {e}"))?;
-
-            let digest = sha256(&map);
+            // 这里刻意不用 mmap：文件如果在校验过程中被截断，映射访问会触发 SIGBUS，
+            // 那是进程崩溃，Kotlin 侧的 try/catch 兜不住。改成定长缓冲读，
+            // 读到的字节数和 fstat 的长度对不上就报错，调用方退回 Kotlin。
+            let mut file = std::fs::File::open(&path).map_err(|e| format!("open {path}: {e}"))?;
+            let expected = file.metadata().map_err(|e| format!("stat {path}: {e}"))?.len();
+            let mut hasher = Sha256State::new();
+            let mut buf = vec![0u8; 256 * 1024];
+            let mut total: u64 = 0;
+            loop {
+                let read = std::io::Read::read(&mut file, &mut buf)
+                    .map_err(|e| format!("read {path}: {e}"))?;
+                if read == 0 {
+                    break;
+                }
+                hasher.update(&buf[..read]);
+                total += read as u64;
+            }
+            if total != expected {
+                return Err(format!("{path} changed while hashing: {total} of {expected} bytes"));
+            }
+            let digest = hasher.finish();
             let bytes: Vec<i8> = digest.iter().map(|b| *b as i8).collect();
             env.set_byte_array_region(&out, 0, &bytes)
                 .map_err(|e| format!("write result: {e}"))?;

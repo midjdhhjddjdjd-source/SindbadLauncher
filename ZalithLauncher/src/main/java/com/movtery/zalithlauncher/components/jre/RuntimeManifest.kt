@@ -210,8 +210,13 @@ object RuntimeDigest {
      * 先走本地实现（`rust/fmhash`，一次 mmap），库不可用或读失败时退回 Kotlin。
      * 两条路算的是同一份字节，核对结论不会因为走哪条路而变。
      */
-    fun sha256(file: File): String =
-        com.movtery.zalithlauncher.utils.file.NativeSha256.sha256(file) ?: sha256Kotlin(file)
+    fun sha256(file: File): String {
+        val native = com.movtery.zalithlauncher.utils.file.NativeSha256
+        if (native.isEnabled()) {
+            native.sha256(file)?.let { return it }
+        }
+        return sha256Kotlin(file)
+    }
 
     fun sha256Kotlin(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
