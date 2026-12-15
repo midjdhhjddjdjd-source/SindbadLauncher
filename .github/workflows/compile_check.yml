@@ -50,9 +50,14 @@ jobs:
           echo "Using NDK at $ndk"
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
 
+      - name: Build the host fmhash library for the parity test
+        run: cargo build --release --manifest-path rust/fmhash/Cargo.toml
+
       - name: Compile debug sources and run the JVM unit tests
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon -Darch=arm64 \
-            :ZalithLauncher:compileDebugKotlin \
-            :ZalithLauncher:testDebugUnitTest
+          # FmHashParityTest 在 CI 里要求 FMHASH_LIB 指向宿主机的 .so，和 build.yml 一样
+          FMHASH_LIB="$PWD/rust/fmhash/target/release/libfmhash.so" \
+            ./gradlew --no-daemon -Darch=arm64 \
+              :ZalithLauncher:compileDebugKotlin \
+              :ZalithLauncher:testDebugUnitTest
