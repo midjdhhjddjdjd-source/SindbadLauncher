@@ -50,7 +50,27 @@ object RuntimeRefreshPolicy {
     }
 
     /**
+     * 启动前该做什么。
+     *
+     * 装好的版本和 APK 里固定的清单版本一致，就什么都不用做：
+     * 时间戳过期、或者根本没有网络，都不该让它重新下一次一模一样的包。
+     * 只有版本对不上、或者根本没装，才去装。
+     */
+    fun decide(
+        installedVersion: String?,
+        pinnedVersion: String,
+        lastCheckedSeconds: Long,
+        nowSeconds: Long
+    ): LaunchDecision {
+        if (installedVersion != null && installedVersion == pinnedVersion) {
+            return LaunchDecision.NOTHING_TO_DO
+        }
+        return LaunchDecision.INSTALL
+    }
+
+    /**
      * 已装的版本和清单一致、而且刚检查过，就什么都不用做。
+     * 保留给以后带签名清单的远端检查用；APK 里清单是固定的，启动时走 [decide]。
      */
     fun needsInstall(
         installedVersion: String?,
@@ -63,6 +83,9 @@ object RuntimeRefreshPolicy {
         return shouldRecheck(lastCheckedSeconds, nowSeconds)
     }
 }
+
+/** 启动前的决定：什么都不用做，或者去装 */
+enum class LaunchDecision { NOTHING_TO_DO, INSTALL }
 
 /**
  * 每个运行时上次检查的时间，存在运行时目录旁边的一个小文件里。

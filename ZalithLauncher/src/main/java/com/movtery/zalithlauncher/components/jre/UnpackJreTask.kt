@@ -89,6 +89,9 @@ class UnpackJreTask(
 
     fun isCheckFailed() = isCheckFailed
 
+    /** APK 里这个运行时声明的版本，也就是固定清单里的版本 */
+    fun packagedVersion(): String? = launcherRuntimeVersion.takeIf { !isCheckFailed }
+
     override suspend fun checkState(): InstallableItem.State {
         if (isCheckFailed) return InstallableItem.State.NOT_EXISTS
 

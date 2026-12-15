@@ -33,6 +33,7 @@ import com.movtery.zalithlauncher.bridge.ZLBridge
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.movtery.zalithlauncher.components.InstallableItem
 import com.movtery.zalithlauncher.components.jre.Jre
+import com.movtery.zalithlauncher.components.jre.LaunchDecision
 import com.movtery.zalithlauncher.components.jre.RuntimeCheckStore
 import com.movtery.zalithlauncher.components.jre.RuntimeRefreshPolicy
 import com.movtery.zalithlauncher.components.jre.UnpackJreTask
@@ -504,12 +505,19 @@ class GameLauncher(
             return RuntimesManager.getNearestJreName(targetJavaVersion)
         }
 
-        // 装好的运行时最近三天检查过，就不再为它跑一次网络（规则移植自 MojoLauncher）
+        // 已装的版本就是清单里那个版本，就到此为止：时间戳过期或者没网，
+        // 都不该让启动去重下一模一样的包（规则移植自 MojoLauncher，判定放在纯函数里）。
         val installedVersion = RuntimesManager.loadInternalRuntimeVersion(jre.jreName)
-        if (installedVersion != null) {
-            val lastChecked = RuntimeCheckStore(File(activity.filesDir, "runtime-checks")).read(jre.jreName)
-            val fresh = !RuntimeRefreshPolicy.shouldRecheck(lastChecked, System.currentTimeMillis() / 1000L)
-            if (fresh) return RuntimesManager.getNearestJreName(targetJavaVersion)
+        val lastChecked = RuntimeCheckStore(File(activity.filesDir, "runtime-checks")).read(jre.jreName)
+        val pinnedVersion = task.packagedVersion()
+        if (pinnedVersion != null && RuntimeRefreshPolicy.decide(
+                installedVersion,
+                pinnedVersion,
+                lastChecked,
+                System.currentTimeMillis() / 1000L
+            ) == LaunchDecision.NOTHING_TO_DO
+        ) {
+            return RuntimesManager.getNearestJreName(targetJavaVersion)
         }
 
         appendInfo("Java runtime ${jre.jreName} is missing, installing it before launch")

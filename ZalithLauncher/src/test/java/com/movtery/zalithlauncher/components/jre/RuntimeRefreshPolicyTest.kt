@@ -70,4 +70,26 @@ class RuntimeRefreshPolicyTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun matchingInstalledRuntimeDoesNothingEvenWithAnExpiredTimestamp() {
+        val now = 1_000_000L
+        val stale = now - RuntimeRefreshPolicy.RECHECK_INTERVAL_SECONDS * 10
+        assertEquals(
+            LaunchDecision.NOTHING_TO_DO,
+            RuntimeRefreshPolicy.decide("17.0.21.1", "17.0.21.1", stale, now)
+        )
+        // 没有时间戳也一样：已装的版本就是清单版本，不需要任何网络动作
+        assertEquals(
+            LaunchDecision.NOTHING_TO_DO,
+            RuntimeRefreshPolicy.decide("17.0.21.1", "17.0.21.1", -1L, now)
+        )
+    }
+
+    @Test
+    fun installsWhenNothingIsInstalledOrThePinnedVersionDiffers() {
+        val now = 1_000_000L
+        assertEquals(LaunchDecision.INSTALL, RuntimeRefreshPolicy.decide(null, "17.0.21.1", now, now))
+        assertEquals(LaunchDecision.INSTALL, RuntimeRefreshPolicy.decide("17.0.20.0", "17.0.21.1", now, now))
+    }
 }
