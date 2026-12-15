@@ -224,6 +224,13 @@ object Fetcher {
         //已知连不通的源排到最后，避免每个文件都先等一次连接超时
         val candidates = urls.sortedBy { if (isUnreachable(it)) 1 else 0 }
         for (candidate in candidates) {
+            //没有可信哈希时只接受 https：结构检查只能说明压缩包能打开，不能证明内容没被换过
+            if (!DownloadTransportPolicy.isAcceptable(candidate, hasTrustedSha1 = !sha1.isNullOrBlank())) {
+                val reason = DownloadTransportPolicy.refusalReason(candidate)
+                Logger.warning(TAG, reason)
+                failures += DownloadException(candidate, IOException(reason))
+                continue
+            }
             val url = try {
                 URL(candidate)
             } catch (e: Exception) {
