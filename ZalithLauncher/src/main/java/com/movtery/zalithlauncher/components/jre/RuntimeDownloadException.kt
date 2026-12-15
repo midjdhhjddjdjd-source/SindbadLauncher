@@ -31,3 +31,15 @@ class RuntimeDownloadException(
     val url: String,
     cause: Throwable?
 ) : IOException("Failed to download runtime $runtimeName from $url", cause)
+
+/**
+ * 下载回来的运行时包没通过固定清单的核对：清单缺项、版本对不上、大小或摘要不符。
+ *
+ * 单独一个类型，界面和日志才能区分“网络没下来”和“下来的东西不对”。
+ */
+class RuntimeVerificationException(
+    val runtimeName: String,
+    val file: String,
+    val reason: String,
+    cause: Throwable? = null
+) : IOException("Runtime $runtimeName failed verification: $file ($reason)", cause)
