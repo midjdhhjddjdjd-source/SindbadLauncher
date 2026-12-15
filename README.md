@@ -16,7 +16,7 @@ Sindbad Launcher is a fork of [Zalith Launcher 2](https://github.com/ZalithLaunc
 
 - **Arabic UI.** The launcher's own screens are translated and reviewed in Arabic, not machine-translated, and Arabic is treated as a first-class language rather than a fallback.
 - **A profile for 3 GB phones.** A low-end video profile applied once on first launch, plus a per-version low-end button that rewrites that version's `options.txt` with a backup you can restore in one tap.
-- **Java runtimes downloaded on demand.** The light builds fetch the runtime the first time you need it, with resume: a dropped connection continues where it stopped instead of starting the 23–37 MB pack over, and the partial file is validated (length, magic bytes, source) before it is unpacked.
+- **Java runtimes inside the APK.** Every build carries Java 8, 17, 21 and 25 for its architecture, so a fresh install can launch a game without downloading a runtime first. The on-demand "light" build is retired: on a real phone it never offered the runtimes for install.
 - **Crash analysis that names the mod.** When a launch dies, the launcher reads the crash report and the log, matches what the exception names against your mods folder, and tells you which mod it was instead of showing a wall of log.
 - **Screen recorder.** Start and stop from the in-game menu, with a foreground service so recording survives the game window.
 - **Local capes** for offline and ely.by accounts, picked from your phone's gallery. Microsoft accounts keep their Mojang cape.
@@ -30,9 +30,7 @@ Work in progress on the `4.0-foundation` branch, not in a release yet: per-versi
 
 1. Open the [latest release](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/latest).
 2. Pick the APK for your phone's CPU architecture — `arm64` covers almost every phone made since 2017, `armeabi-v7a` is for older 32-bit devices, `x86`/`x86_64` for emulators and x86 tablets, `universal` if you do not want to think about it.
-3. Pick **light** or **offline**:
-   - **light** is smaller and downloads the Java runtime when you first need it. Needs a network connection once.
-   - **offline** carries the runtimes inside the APK and works with no connection at all. It is much bigger.
+3. Take the `offline` APK. It carries the Java runtimes inside the APK, so it works with no connection at all, including the first launch. The smaller `light` APKs on older releases download the runtime on demand; that path is retired and those downloads stay only for people who already have them.
 4. Install it. You will need to allow installs from your browser or file manager the first time.
 
 The APK is signed with the Sindbad release key. It installs alongside upstream Zalith Launcher 2 — different package name (`com.sindbad.launcher`), different app.

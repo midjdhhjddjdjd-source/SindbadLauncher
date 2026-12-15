@@ -16,7 +16,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       variant: Release
-      runtime_mode: download
+      runtime_mode: bundled
       archs: '["arm64"]'
       test_on: "arm64"
     secrets:
