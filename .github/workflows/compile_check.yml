@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - 'compile-check'
+      - 'compile-check-7'
 
 permissions:
   contents: read
