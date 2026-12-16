@@ -44,6 +44,14 @@ jobs:
           done < <(jq -r '.artifacts[] | select(.name|startswith("release apk")) | "\(.id) \(.name)"' artifacts/list.json)
           ls -l apks
 
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
       - name: Boot the emulator and start every installable APK
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
@@ -51,6 +59,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          disable-linux-hw-accel: false
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
             -camera-back none -camera-front none
