@@ -440,9 +440,9 @@ androidComponents {
                     val runtimeSuffix = if (bundledRuntimes) "-offline" else "-light"
                     // 文件名里带构建类型：release 不带前缀（发布名保持原样），其它类型用类型名，
                     // 这样 benchmark 包不会被误认成 debug 包
-                    val typePrefix = when (variant.buildType) {
-                        "release" -> ""
-                        else -> variant.buildType.replaceFirstChar { it.uppercase() } + "-"
+                    val typePrefix = when (val buildType = variant.buildType) {
+                        null, "release" -> ""
+                        else -> buildType.replaceFirstChar { it.uppercase() } + "-"
                     }
                     val baseName = "$launcherName-$typePrefix$launcherVersionName"
                     output.outputFileName =
