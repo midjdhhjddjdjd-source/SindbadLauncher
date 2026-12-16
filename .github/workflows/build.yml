@@ -81,7 +81,7 @@ jobs:
           java-version: "21"
 
       - name: Cache Gradle user home
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           # 六个架构 job 共用同一份 Gradle 用户目录缓存。
           # 插件和依赖只解析一次，其余 job 和重跑都从缓存里拿，
@@ -104,7 +104,7 @@ jobs:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
       - name: Cache Rust build
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry
