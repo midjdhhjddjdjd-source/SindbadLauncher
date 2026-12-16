@@ -253,8 +253,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/provider_paths" />
         </provider>
+        <!-- 只有带 arm64 引擎库的构建才注册这个 provider：其它 ABI 没有 libhorizon_android.so，
+             注册了就会在应用绑定阶段加载失败，整个进程直接挂掉 -->
         <provider
             android:name="dev.horizon.android.HorizonDocumentsProvider"
+            android:enabled="${horizonProviderEnabled}"
             android:authorities="${applicationId}.documents"
             android:exported="true"
             android:grantUriPermissions="true"

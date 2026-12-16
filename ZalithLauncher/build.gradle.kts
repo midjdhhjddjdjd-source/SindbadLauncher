@@ -274,6 +274,9 @@ android {
         versionCode = launcherVersionCode
         versionName = launcherVersionName
         manifestPlaceholders["launcher_name"] = launcherAPPName
+        // Horizon 引擎库只有 arm64 有；其它 ABI 的构建不能注册依赖它的 provider
+        manifestPlaceholders["horizonProviderEnabled"] =
+            (projectArch == "all" || projectArch == "arm64").toString()
         buildConfigField("boolean", "BUNDLED_RUNTIMES", bundledRuntimes.toString())
     }
 
