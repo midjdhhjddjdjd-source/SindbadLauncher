@@ -1,0 +1,72 @@
+name: Benchmark APK (no publish)
+
+# 只为一个目的存在：用和 release 相同的 R8/资源压缩打一个能跟正式版并存的 arm64 APK，
+# 好让性能对比测的是优化后的代码，而不是未压缩的 debug 包。
+# 手动触发；只上传一个 Actions artifact，不签名发布、不建 tag、不碰任何 release。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Install cargo-ndk
+        run: |
+          version="4.1.2"
+          curl -sL "https://github.com/bbqsrc/cargo-ndk/releases/download/v${version}/cargo-ndk-x86_64-unknown-linux-gnu-v${version}.tgz" |
+            tar xz -C "$HOME/.cargo/bin" --strip-components=1
+          chmod +x "$HOME/.cargo/bin"/cargo-ndk*
+          cargo ndk --version
+
+      - name: Setup Android NDK
+        run: |
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+          if [ -z "$ndk" ] || [ ! -f "$ndk/source.properties" ]; then
+            sdkmanager --install "ndk;27.0.12077973"
+            ndk=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)
+          fi
+          echo "Using NDK at $ndk"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+
+      - name: Cache Gradle user home
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-home-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-home-${{ runner.os }}-
+
+      - name: Build the benchmark APK (arm64, bundled runtimes)
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon -Darch=arm64 -Pruntime_mode=bundled \
+            :ZalithLauncher:assembleBenchmark
+
+      - name: Show what was produced
+        run: |
+          find ZalithLauncher/build/outputs/apk/benchmark -name '*.apk' -printf '%p %s bytes\n'
+
+      - name: Upload the benchmark APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark apk (arm64)
+          path: ZalithLauncher/build/outputs/apk/benchmark/*.apk

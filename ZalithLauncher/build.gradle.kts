@@ -293,6 +293,16 @@ android {
             versionNameSuffix = "-debug"
             signingConfig = signingConfigs.getByName("debugBuild")
         }
+        // 只给性能对比用的构建类型：跟 release 完全一样的 R8/资源压缩，但换 applicationId
+        // 并用自己的调试签名，这样能和已发布的正式版并存，测的才是优化后的代码。
+        // 正式发布永远走 assembleRelease，这个类型不会被发布流程选中。
+        create("benchmark") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".bench"
+            versionNameSuffix = "-bench"
+            signingConfig = signingConfigs.getByName("debugBuild")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     lint {
