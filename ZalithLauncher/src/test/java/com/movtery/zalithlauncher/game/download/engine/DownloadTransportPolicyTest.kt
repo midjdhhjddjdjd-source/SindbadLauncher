@@ -43,6 +43,16 @@ class DownloadTransportPolicyTest {
     }
 
     @Test
+    fun loopbackCleartextIsAllowedBecauseItNeverLeavesTheDevice() {
+        assertTrue(DownloadTransportPolicy.isAcceptable("http://127.0.0.1:8080/file.jar"))
+        assertTrue(DownloadTransportPolicy.isAcceptable("http://localhost:9/x"))
+        assertTrue(DownloadTransportPolicy.isAcceptable("http://[::1]:8080/x"))
+        // 非回环的明文照旧拒绝
+        assertFalse(DownloadTransportPolicy.isAcceptable("http://192.168.1.5/x"))
+        assertFalse(DownloadTransportPolicy.isAcceptable("http://127.0.0.1.evil.invalid/x"))
+    }
+
+    @Test
     fun aMissingSchemeIsNotTreatedAsHttps() {
         assertFalse(DownloadTransportPolicy.isHttps("example.invalid/a.jar"))
         assertFalse(DownloadTransportPolicy.isAcceptable("example.invalid/a.jar"))
