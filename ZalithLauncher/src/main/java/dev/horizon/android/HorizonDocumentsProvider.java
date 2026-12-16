@@ -33,7 +33,12 @@ public final class HorizonDocumentsProvider extends DocumentsProvider {
      * 加载失败就退化成「这个 provider 什么也不提供」，调用点会得到 FileNotFoundException。
      */
     @Override public boolean onCreate() {
-        libraryLoaded = runCatching { System.loadLibrary("horizon_android") }.isSuccess;
+        try {
+            System.loadLibrary("horizon_android");
+            libraryLoaded = true;
+        } catch (Throwable error) {
+            libraryLoaded = false;
+        }
         if (!libraryLoaded) {
             android.util.Log.w("HorizonDocuments", "engine library is not in this build; provider is inert");
         }
