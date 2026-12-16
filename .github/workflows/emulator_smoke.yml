@@ -1,0 +1,66 @@
+name: Emulator smoke test (no publish)
+
+# 从某次 release candidate 构建取十个 APK，逐个装进 x86_64 模拟器并启动。
+# 模拟器装不上的 ABI 会标成 SKIP_ABI，绝不当成通过。只上传证据，不发布。
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Release candidate run id to take the APKs from'
+        required: true
+  push:
+    branches:
+      - 'emulator-smoke'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Fetch the APKs from the release candidate run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts apks
+          RUN_ID="${RUN_ID:-$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/release_candidate.yml/runs?per_page=1" | jq -r '.workflow_runs[0].id')}"
+          echo "using run $RUN_ID"
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=50" > artifacts/list.json
+          while read -r id name; do
+            url=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o /dev/null -w '%{redirect_url}')
+            curl -sSL "$url" -o "artifacts/$id.zip"
+            unzip -oq "artifacts/$id.zip" -d apks
+          done < <(jq -r '.artifacts[] | select(.name|startswith("release apk")) | "\(.id) \(.name)"' artifacts/list.json)
+          ls -l apks
+
+      - name: Boot the emulator and start every installable APK
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+            -camera-back none -camera-front none
+          script: |
+            bash ci/emulator-smoke.sh apks evidence
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-evidence
+          path: evidence
+          if-no-files-found: warn
