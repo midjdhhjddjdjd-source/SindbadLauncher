@@ -6,6 +6,10 @@ name: Benchmark APK (no publish)
 
 on:
   workflow_dispatch:
+  # workflow_dispatch 只认默认分支上的文件，所以这个分支推送也触发一次，方便从工作分支构建
+  push:
+    branches:
+      - 'benchmark-apk'
 
 permissions:
   contents: read
