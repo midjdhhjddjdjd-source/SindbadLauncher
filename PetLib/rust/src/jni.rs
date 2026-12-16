@@ -1,12 +1,14 @@
 //! Android JNI 桥，`com.movtery.petlib.PetLibNative` 的原生实现。
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::LazyLock;
 
 use jni::objects::{JByteArray, JClass, JObject, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::JNIEnv;
 
 use crate::animation::AnimationId;
+use crate::handles::{self, HandleGuard, HandleTable};
 use crate::api::{LightingParams, Model, PetModel};
 use crate::scene::{Camera, CameraMode, Scene};
 use crate::skin::ArmModel;
@@ -116,25 +118,22 @@ fn animation_from(code: jint) -> Option<AnimationId> {
     }
 }
 
-/// # Safety
-/// `ptr` 必须是此前 `nativeCreate` 返回且尚未销毁的句柄，或为 0。
-unsafe fn model_from(ptr: jlong) -> Option<&'static mut PetModel> {
-    if ptr == 0 {
-        None
-    } else {
-        Some(&mut *(ptr as *mut PetModel))
-    }
+/// 句柄表：三类对象各一张，标签区分，编号只增不复用。
+/// JNI 边界只认表里的句柄，裸指针不再离开本模块。
+static PET_MODELS: LazyLock<HandleTable<PetModel>> = LazyLock::new(HandleTable::new);
+static SCENES: LazyLock<HandleTable<Scene>> = LazyLock::new(HandleTable::new);
+static MODELS: LazyLock<HandleTable<Model>> = LazyLock::new(HandleTable::new);
+
+/// 校验并借出独立预览模型。未知、已释放、类型不符都返回 None。
+fn pet_model(handle: jlong) -> Option<HandleGuard<'static, PetModel>> {
+    PET_MODELS.get(handle as u64, handles::KIND_PET_MODEL)
 }
 
-/// # Safety
-/// 同 `model_from`：句柄未销毁且由宿主渲染线程独占使用。
-unsafe fn scene_from(ptr: jlong) -> Option<&'static mut Scene> {
-    if ptr == 0 {
-        None
-    } else {
-        Some(&mut *(ptr as *mut Scene))
-    }
+/// 校验并借出场景。
+fn scene_of(handle: jlong) -> Option<HandleGuard<'static, Scene>> {
+    SCENES.get(handle as u64, handles::KIND_SCENE)
 }
+
 
 /// 读取 Java 字符串，null 或解码失败返回 None。
 fn read_jstring(env: &mut JNIEnv, s: &JString) -> Option<String> {
@@ -145,14 +144,17 @@ fn read_jstring(env: &mut JNIEnv, s: &JString) -> Option<String> {
 }
 
 /// 场景 + 实例双定位（实例级 JNI 操作的公共前置）。
-///
-/// # Safety
-/// 句柄由宿主渲染线程独占使用。
-unsafe fn scene_model(scene: jlong, id: jint) -> Result<&'static mut Model, String> {
-    let scene = scene_from(scene).ok_or_else(|| "Invalid scene handle.".to_string())?;
-    scene
-        .model_mut(id as usize)
-        .ok_or_else(|| format!("Invalid instance handle {id}."))
+/// 场景句柄校验失败或实例不存在时返回错误，调用方不再拿到可解引用的裸指针。
+fn with_scene_model<R>(
+    scene: jlong,
+    id: jint,
+    op: impl FnOnce(&mut Model) -> R,
+) -> Result<R, String> {
+    let mut scene = scene_of(scene).ok_or_else(|| "Invalid scene handle.".to_string())?;
+    match scene.model_mut(id as usize) {
+        Some(model) => Ok(op(model)),
+        None => Err(format!("Invalid instance handle {id}.")),
+    }
 }
 
 /// 剪辑操作的公共骨架：定位实例 → 按名取动画对象 → 执行。
@@ -168,17 +170,15 @@ fn with_clip(
         return Some("Clip name is required.".to_string());
     };
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        let model = match unsafe { scene_model(scene, id) } {
-            Ok(model) => model,
-            Err(message) => return Some(message),
-        };
-        match model.animation(&name) {
+        match with_scene_model(scene, id, |model| match model.animation(&name) {
             Some(mut anim) => {
                 op(&mut anim);
                 None
             }
             None => Some(format!("Clip {name:?} not found.")),
+        }) {
+            Ok(result) => result,
+            Err(message) => Some(message),
         }
     })
 }
@@ -228,7 +228,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeCreate<'local>
             return 0;
         };
         match PetModel::new(&bytes, arm_from(arm)) {
-            Ok(model) => Box::into_raw(Box::new(model)) as jlong,
+            Ok(model) => PET_MODELS.insert(handles::KIND_PET_MODEL, model) as jlong,
             Err(e) => {
                 throw(&mut env, &e);
                 0
@@ -244,10 +244,8 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeDestroy(
     ptr: jlong,
 ) {
     guard(|| {
-        // SAFETY: 宿主约定句柄只销毁一次。
-        if ptr != 0 {
-            drop(unsafe { Box::from_raw(ptr as *mut PetModel) });
-        }
+        // 句柄由表校验：重复销毁或未知句柄只会拿到 None，不会二次 free。
+        drop(PET_MODELS.take(ptr as u64, handles::KIND_PET_MODEL));
     })
 }
 
@@ -260,8 +258,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetSkin<'local
     arm: jint,
 ) -> JString<'local> {
     let error = guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        let Some(model) = (unsafe { model_from(ptr) }) else {
+        let Some(mut model) = pet_model(ptr) else {
             return Some("Invalid model handle.".to_string());
         };
         let Some(data) = read_bytes(&mut env, &bytes) else {
@@ -280,8 +277,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetCape<'local
     bytes: JByteArray,
 ) -> JString<'local> {
     let error = guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        let Some(model) = (unsafe { model_from(ptr) }) else {
+        let Some(mut model) = pet_model(ptr) else {
             return Some("Invalid model handle.".to_string());
         };
         let data = read_bytes(&mut env, &bytes);
@@ -301,8 +297,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetLighting(
     softness: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.set_lighting(LightingParams {
                 azimuth,
                 elevation,
@@ -321,8 +316,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetSuperSample
     value: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.set_super_sample(value);
         }
     })
@@ -336,8 +330,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetCameraDista
     value: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.set_camera_distance(value);
         }
     })
@@ -351,8 +344,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetOuterLayer(
     enabled: jboolean,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.set_outer_layer(enabled != 0);
         }
     })
@@ -369,8 +361,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetTau(
     recenter: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.set_tau(gaze, yaw, anim, recenter);
         }
     })
@@ -385,8 +376,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetHeadRange(
     y: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.set_head_range(x, y);
         }
     })
@@ -400,8 +390,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetSquashDepth
     depth: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.set_squash_depth(depth);
         }
     })
@@ -417,8 +406,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetGaze(
     has_target: jboolean,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.set_gaze(if has_target != 0 { Some((x, y)) } else { None });
         }
     })
@@ -432,8 +420,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetYaw(
     yaw: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.set_model_yaw(yaw);
         }
     })
@@ -446,8 +433,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeGetYaw(
     ptr: jlong,
 ) -> jfloat {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        unsafe { model_from(ptr) }.map_or(0., |model| model.model_yaw())
+        pet_model(ptr).map_or(0., |model| model.model_yaw())
     })
 }
 
@@ -461,8 +447,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativePlayAnimation(
     head_follow: jboolean,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let (Some(model), Some(id)) = (unsafe { model_from(ptr) }, animation_from(id)) {
+        if let (Some(mut model), Some(id)) = (pet_model(ptr), animation_from(id)) {
             model.play_animation(id, speed, head_follow != 0);
         }
     })
@@ -475,8 +460,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeStopAnimation(
     ptr: jlong,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.stop_animation();
         }
     })
@@ -490,8 +474,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSquashTap(
     now: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.squash_tap(now);
         }
     })
@@ -505,8 +488,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativePlaySwing(
     now: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.play_swing(now);
         }
     })
@@ -519,8 +501,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativePlayInteract(
     ptr: jlong,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        if let Some(mut model) = pet_model(ptr) {
             model.play_interact();
         }
     })
@@ -538,8 +519,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeRender<'local>
     bitmap: JObject<'local>,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        let Some(model) = (unsafe { model_from(ptr) }) else {
+        let Some(mut model) = pet_model(ptr) else {
             return;
         };
         let pixels = match bitmap::lock(&mut env, &bitmap, width as usize, height as usize) {
@@ -570,8 +550,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeGlRender<'loca
     dt: jfloat,
 ) -> JString<'local> {
     let error = catch_unwind(AssertUnwindSafe(|| {
-        // SAFETY: GL 调用与模型句柄均由当前 EGL 渲染线程独占。
-        let Some(model) = (unsafe { model_from(ptr) }) else {
+        let Some(mut model) = pet_model(ptr) else {
             return Some("Invalid model handle.".to_string());
         };
         if width <= 0 || height <= 0 {
@@ -590,8 +569,8 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeGlRelease(
     ptr: jlong,
 ) {
     guard(|| {
-        // SAFETY: 宿主在当前 EGL 上下文所在渲染线程调用释放。
-        if let Some(model) = unsafe { model_from(ptr) } {
+        // 宿主在当前 EGL 上下文所在的渲染线程调用释放。
+        if let Some(mut model) = pet_model(ptr) {
             model.release_gl();
         }
     })
@@ -606,8 +585,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeHitTest(
     y: jfloat,
 ) -> jboolean {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        unsafe { model_from(ptr) }.is_some_and(|model| model.hit_test_current(x, y)) as jboolean
+        pet_model(ptr).is_some_and(|mut model| model.hit_test_current(x, y)) as jboolean
     })
 }
 
@@ -623,7 +601,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneCreate(
     _env: JNIEnv,
     _class: JClass,
 ) -> jlong {
-    guard(|| Box::into_raw(Box::new(Scene::new())) as jlong)
+    guard(|| SCENES.insert(handles::KIND_SCENE, Scene::new()) as jlong)
 }
 
 #[no_mangle]
@@ -633,10 +611,8 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneDestroy(
     ptr: jlong,
 ) {
     guard(|| {
-        // SAFETY: 宿主约定句柄只销毁一次。
-        if ptr != 0 {
-            drop(unsafe { Box::from_raw(ptr as *mut Scene) });
-        }
+        // 句柄由表校验：重复销毁或未知句柄只会拿到 None，不会二次 free。
+        drop(SCENES.take(ptr as u64, handles::KIND_SCENE));
     })
 }
 
@@ -653,7 +629,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeModelCreatePla
             return 0;
         };
         match Model::builtin_player(&bytes, arm_from(arm)) {
-            Ok(model) => Box::into_raw(Box::new(model)) as jlong,
+            Ok(model) => MODELS.insert(handles::KIND_MODEL, model) as jlong,
             Err(e) => {
                 throw(&mut env, &e);
                 0
@@ -674,7 +650,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeModelCreatePro
             return 0;
         };
         match Model::from_glb(&bytes) {
-            Ok(model) => Box::into_raw(Box::new(model)) as jlong,
+            Ok(model) => MODELS.insert(handles::KIND_MODEL, model) as jlong,
             Err(e) => {
                 throw(&mut env, &e);
                 0
@@ -700,7 +676,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeModelCreatePro
             return 0;
         };
         match Model::from_glb_with_skin(&glb, &skin, arm_from(arm)) {
-            Ok(model) => Box::into_raw(Box::new(model)) as jlong,
+            Ok(model) => MODELS.insert(handles::KIND_MODEL, model) as jlong,
             Err(e) => {
                 throw(&mut env, &e);
                 0
@@ -716,10 +692,8 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeModelDestroy(
     ptr: jlong,
 ) {
     guard(|| {
-        // SAFETY: 宿主约定未加入场景的模型句柄只销毁一次。
-        if ptr != 0 {
-            drop(unsafe { Box::from_raw(ptr as *mut Model) });
-        }
+        // 句柄由表校验：重复销毁或未知句柄只会拿到 None，不会二次 free。
+        drop(MODELS.take(ptr as u64, handles::KIND_MODEL));
     })
 }
 
@@ -731,16 +705,14 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneAddModel(
     model: jlong,
 ) -> jint {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        let Some(scene) = (unsafe { scene_from(scene) }) else {
+        let Some(mut scene) = scene_of(scene) else {
             return -1;
         };
-        if model == 0 {
+        // 模型句柄由本调用消费：从表里取走所有权，重复加入拿到的是 -1。
+        let Some(model) = MODELS.take(model as u64, handles::KIND_MODEL) else {
             return -1;
-        }
-        // SAFETY: 模型句柄由本调用消费，所有权仅此一次转入场景。
-        let model = unsafe { Box::from_raw(model as *mut Model) };
-        scene.add(*model) as jint
+        };
+        scene.add(model) as jint
     })
 }
 
@@ -752,8 +724,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneRemoveMod
     id: jint,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(scene) = unsafe { scene_from(scene) } {
+        if let Some(mut scene) = scene_of(scene) {
             drop(scene.remove(id as usize));
         }
     })
@@ -776,8 +747,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetCamera
     zoom_or_fov: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        let Some(scene) = (unsafe { scene_from(scene) }) else {
+        let Some(mut scene) = scene_of(scene) else {
             return;
         };
         let mode = match mode {
@@ -810,8 +780,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetLighti
     softness: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(scene) = unsafe { scene_from(scene) } {
+        if let Some(mut scene) = scene_of(scene) {
             scene.set_lighting(LightingParams {
                 azimuth,
                 elevation,
@@ -830,8 +799,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetSuperS
     value: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Some(scene) = unsafe { scene_from(scene) } {
+        if let Some(mut scene) = scene_of(scene) {
             scene.set_super_sample(value);
         }
     })
@@ -850,9 +818,8 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetSkin<'
         let Some(data) = read_bytes(&mut env, &bytes) else {
             return Some("Skin data is required.".to_string());
         };
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        match unsafe { scene_model(scene, id) } {
-            Ok(model) => model.set_skin(&data, arm_from(arm)).err(),
+        match with_scene_model(scene, id, |model| model.set_skin(&data, arm_from(arm))) {
+            Ok(result) => result.err(),
             Err(message) => Some(message),
         }
     });
@@ -868,11 +835,9 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetCape<'
     bytes: JByteArray,
 ) -> JString<'local> {
     let error = guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        match unsafe { scene_model(scene, id) } {
-            Ok(model) => model
-                .set_cape(read_bytes(&mut env, &bytes).as_deref())
-                .err(),
+        let cape = read_bytes(&mut env, &bytes);
+        match with_scene_model(scene, id, |model| model.set_cape(cape.as_deref())) {
+            Ok(result) => result.err(),
             Err(message) => Some(message),
         }
     });
@@ -895,9 +860,8 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetTextur
         ) else {
             return Some("Material name and texture data are required.".to_string());
         };
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        match unsafe { scene_model(scene, id) } {
-            Ok(model) => model.set_texture(&material, &data).err(),
+        match with_scene_model(scene, id, |model| model.set_texture(&material, &data)) {
+            Ok(result) => result.err(),
             Err(message) => Some(message),
         }
     });
@@ -915,10 +879,9 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetPositi
     z: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Ok(model) = unsafe { scene_model(scene, id) } {
+        let _ = with_scene_model(scene, id, |model| {
             model.set_position(x, y, z);
-        }
+        });
     })
 }
 
@@ -933,10 +896,9 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetRotati
     roll: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Ok(model) = unsafe { scene_model(scene, id) } {
+        let _ = with_scene_model(scene, id, |model| {
             model.set_rotation_degrees(pitch, yaw, roll);
-        }
+        });
     })
 }
 
@@ -949,10 +911,9 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetScale(
     scale: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Ok(model) = unsafe { scene_model(scene, id) } {
+        let _ = with_scene_model(scene, id, |model| {
             model.set_scale(scale);
-        }
+        });
     })
 }
 
@@ -965,10 +926,9 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetOuterL
     enabled: jboolean,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Ok(model) = unsafe { scene_model(scene, id) } {
+        let _ = with_scene_model(scene, id, |model| {
             model.set_outer_layer(enabled != 0);
-        }
+        });
     })
 }
 
@@ -983,10 +943,9 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetGazeSc
     has_target: jboolean,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Ok(model) = unsafe { scene_model(scene, id) } {
+        let _ = with_scene_model(scene, id, |model| {
             model.set_gaze_screen(if has_target != 0 { Some((x, y)) } else { None });
-        }
+        });
     })
 }
 
@@ -1002,14 +961,13 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetGazeSc
     has_target: jboolean,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Ok(model) = unsafe { scene_model(scene, id) } {
+        let _ = with_scene_model(scene, id, |model| {
             model.set_gaze_scene(if has_target != 0 {
                 Some([x, y, z])
             } else {
                 None
             });
-        }
+        });
     })
 }
 
@@ -1101,11 +1059,12 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneClipIsPla
         let Some(name) = read_jstring(&mut env, &name) else {
             return 0;
         };
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        let Ok(model) = (unsafe { scene_model(scene, id) }) else {
-            return 0;
-        };
-        model.animation(&name).is_some_and(|anim| anim.is_playing()) as jboolean
+        match with_scene_model(scene, id, |model| {
+            model.animation(&name).is_some_and(|anim| anim.is_playing()) as jboolean
+        }) {
+            Ok(playing) => playing,
+            Err(_) => 0,
+        }
     })
 }
 
@@ -1118,10 +1077,9 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSquashTap
     now: jfloat,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Ok(model) = unsafe { scene_model(scene, id) } {
+        let _ = with_scene_model(scene, id, |model| {
             model.skeleton.squash_tap(now);
-        }
+        });
     })
 }
 
@@ -1133,10 +1091,9 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeScenePlayInter
     id: jint,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        if let Ok(model) = unsafe { scene_model(scene, id) } {
+        let _ = with_scene_model(scene, id, |model| {
             model.skeleton.play_interact();
-        }
+        });
     })
 }
 
@@ -1151,8 +1108,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneRender<'l
     bitmap: JObject<'local>,
 ) {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        let Some(scene) = (unsafe { scene_from(scene) }) else {
+        let Some(mut scene) = scene_of(scene) else {
             return;
         };
         let pixels = match bitmap::lock(&mut env, &bitmap, width as usize, height as usize) {
@@ -1183,8 +1139,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneHitTest(
     y: jfloat,
 ) -> jint {
     guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        unsafe { scene_from(scene) }
+        scene_of(scene)
             .and_then(|scene| scene.hit_test(x, y))
             .map_or(-1, |id| id as jint)
     })
