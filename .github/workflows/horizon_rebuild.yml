@@ -74,7 +74,24 @@ jobs:
       - name: Build the engine library for ${{ matrix.abi }}
         run: |
           cd horizon
-          python3 tools/android_build.py --abi '${{ matrix.abi }}' --rust-only --profile fast 2>&1 | tee /tmp/build.log
+          python3 tools/android_build.py --abi '${{ matrix.abi }}' --rust-only --profile release 2>&1 | tee /tmp/build.log
+
+      # 发布用的库是 strip 过的：和随包发出去的那份一致，而不是带符号的调试产物。
+      - name: Strip the library the way the shipped engine is stripped
+        if: always()
+        run: |
+          cd horizon
+          lib=$(find target -name 'libhorizon_android.so' | head -1)
+          strip_tool="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          if [ -n "$lib" ] && [ -x "$strip_tool" ]; then
+            cp "$lib" /tmp/lib-unstripped.so
+            "$strip_tool" --strip-unneeded "$lib"
+            echo "stripped with $strip_tool"
+            file "$lib"
+            ls -l /tmp/lib-unstripped.so "$lib"
+          else
+            echo "no library or no llvm-strip at $strip_tool"
+          fi
 
       - name: Check what the library says about itself
         if: always()
