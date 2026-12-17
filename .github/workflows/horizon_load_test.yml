@@ -61,7 +61,9 @@ jobs:
         run: |
           mkdir -p /tmp/loader
           javac -d /tmp/loader ci/Loader.java
-          d8 --output /tmp/loader /tmp/loader/Loader.class
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          echo "build-tools: $bt"
+          "$bt/d8" --output /tmp/loader /tmp/loader/Loader.class
           cp /tmp/loader/classes.dex loader.dex
           ls -l loader.dex
 
