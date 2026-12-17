@@ -568,8 +568,8 @@ tasks.named("preBuild") {
 // 只在实验分支上启用：Java 启动路径完全不受影响。
 val horizonEngineDir = layout.buildDirectory.dir("horizon-engine")
 val horizonEngineApkUrl =
-    "https://github.com/GoyDevv/Horizon-Android/releases/download/v1.0.1/Horizon-Android-v1.0.1-arm64-v8a.apk"
-val horizonEngineApkSha256 = "712f83a8f74651e66a813e8680289e2918b932de998d28e312ece961910fb3ed"
+    "https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/download/horizon-engine-48.0.11/Horizon-Android-48.0.11-arm64-v8a.apk"
+val horizonEngineApkSha256 = "45e1538e92fda3a71a21252f031c29ef49091aae67f588cf0e8f418b375d2567"
 
 val fetchHorizonEngine = tasks.register("fetchHorizonEngine") {
     group = "build"
@@ -581,9 +581,9 @@ val fetchHorizonEngine = tasks.register("fetchHorizonEngine") {
         val dir = horizonEngineDir.get().asFile.apply { mkdirs() }
         val jniDir = File(dir, "jniLibs/arm64-v8a").apply { mkdirs() }
         val assetDir = File(dir, "assets/horizon").apply { mkdirs() }
-        val apk = File(dir, "horizon-arm64-v1.0.1.apk")
+        val apk = File(dir, "horizon-arm64-48.0.11.apk")
         if (!apk.isFile || apk.length() == 0L) {
-            val part = File(dir, "horizon-arm64-v1.0.1.apk.part")
+            val part = File(dir, "horizon-arm64-48.0.11.apk.part")
             println("Downloading $horizonEngineApkUrl")
             URI(horizonEngineApkUrl).toURL().openStream().use { input ->
                 part.outputStream().use { output -> input.copyTo(output) }
