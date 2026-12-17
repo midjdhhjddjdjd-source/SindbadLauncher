@@ -57,6 +57,14 @@ jobs:
             strings -a "$f" | grep -oE 'wasmtime-48\.0\.[0-9]+' | sort -u || true
           done
 
+      - name: Build the tiny loader used on the device
+        run: |
+          mkdir -p /tmp/loader
+          javac -d /tmp/loader ci/Loader.java
+          d8 --output /tmp/loader /tmp/loader/Loader.class
+          cp /tmp/loader/classes.dex loader.dex
+          ls -l loader.dex
+
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -77,21 +85,7 @@ jobs:
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
             -camera-back none -camera-front none
           script: |
-            set -uo pipefail
-            mkdir -p evidence
-            adb wait-for-device
-            adb shell getprop sys.boot_completed
-            for f in libs/*.so; do
-              echo "== pushing $f"
-              adb push "$f" "/data/local/tmp/$(basename "$f")"
-            done
-            adb shell ls -l /data/local/tmp
-            for f in libs/*.so; do
-              n=$(basename "$f")
-              echo "===== linker --list $n"
-              adb shell "/system/bin/linker64 --list /data/local/tmp/$n" 2>&1 | tee "evidence/$n.linker.txt" || true
-              echo "exit=$?"
-            done
+            bash ci/horizon-load.sh evidence
 
       - name: Upload the load evidence
         if: always()
