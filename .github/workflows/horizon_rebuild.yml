@@ -1,7 +1,7 @@
 name: Horizon rebuild with patched deps (no publish)
 
 # 目的：在不动 Sindbad 任何发布物的前提下，从 Horizon-Android 源码（v1.0.1，f1a105d27）
-# 重新编 arm64 引擎，只把三个有安全公告的依赖抬到修复版本：wasmtime>=48.0.9、url 2.5.9、rustix 1.1.6。
+# 重新编引擎，只把有安全公告的依赖抬到修复版本：wasmtime>=48.0.11、url 2.5.9、rustix 1.1.6。
 # 产物只作为 artifact 上传，供评估；不发布、不替换 Sindbad 里固定的 APK。
 
 on:
@@ -17,6 +17,10 @@ jobs:
   rebuild:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
     steps:
       - uses: actions/checkout@v6
 
@@ -26,10 +30,25 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android
+      - name: Clone the pinned engine source
+        run: |
+          git clone --quiet https://github.com/GoyDevv/Horizon-Android.git horizon
+          cd horizon
+          git checkout --quiet f1a105d27
+          git log --oneline -1
+          cp Cargo.lock /tmp/Cargo.lock.orig
+
+      # 仓库自带 rust-toolchain.toml（channel = "1.95.0"）。cargo 在这个目录里会强制用那个
+      # toolchain，所以 Android target 必须装在它上面，装在 stable 上没用（上一轮 E0463 的原因）。
+      - name: Install the repository's pinned Rust toolchain and Android targets
+        run: |
+          cd horizon
+          channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          echo "pinned channel: $channel"
+          rustup toolchain install "$channel" --profile minimal --component clippy --component rustfmt
+          rustup target add --toolchain "$channel" aarch64-linux-android x86_64-linux-android
+          rustup target list --installed --toolchain "$channel"
+          cargo --version
 
       - name: Setup Android NDK
         run: |
@@ -42,50 +61,58 @@ jobs:
           echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ndk" >> "$GITHUB_ENV"
 
-      - name: Clone the pinned engine source
-        run: |
-          git clone --quiet https://github.com/GoyDevv/Horizon-Android.git horizon
-          cd horizon
-          git checkout --quiet f1a105d27
-          git log --oneline -1
-          cp Cargo.lock /tmp/Cargo.lock.orig
-
-      - name: Raise the three advisory-affected dependencies
+      - name: Raise the advisory-affected dependencies
         run: |
           cd horizon
           set -x
-          cargo update -p wasmtime --precise 48.0.9 2>&1 | tee /tmp/update-wasmtime.log || true
+          cargo update -p wasmtime --precise 48.0.11 2>&1 | tee /tmp/update-wasmtime.log || true
           cargo update -p url --precise 2.5.9 2>&1 | tee /tmp/update-url.log || true
           cargo update -p rustix@1.1.5 --precise 1.1.6 2>&1 | tee /tmp/update-rustix.log || true
           grep -A1 -E '^name = "(wasmtime|url|rustix)"' Cargo.lock | grep -E 'name|version' | paste - - | tee /tmp/pins.txt
           diff -u /tmp/Cargo.lock.orig Cargo.lock > /tmp/Cargo.lock.diff || true
 
-      - name: Build the arm64 engine
+      - name: Build the engine library for ${{ matrix.abi }}
         run: |
           cd horizon
-          python3 tools/android_build.py --abi arm64-v8a 2>&1 | tee /tmp/build.log
-        continue-on-error: true
+          python3 tools/android_build.py --abi '${{ matrix.abi }}' --rust-only --profile fast 2>&1 | tee /tmp/build.log
 
-      - name: Collect what came out
+      - name: Check what the library says about itself
+        if: always()
+        run: |
+          cd horizon
+          lib=$(find target -name 'libhorizon_android.so' | head -1)
+          echo "library: $lib"
+          if [ -n "$lib" ]; then
+            file "$lib"
+            ls -l "$lib"
+            sha256sum "$lib" | tee "/tmp/lib.sha256"
+            strings -a "$lib" | grep -oE 'wasmtime-48\.0\.[0-9]+' | sort -u | tee /tmp/lib-wasmtime.txt
+            readelf -d "$lib" | grep NEEDED | tee /tmp/lib-needed.txt
+          fi
+
+      - name: Collect logs
         if: always()
         run: |
           {
+            echo "== abi: ${{ matrix.abi }}"
             echo "== pins after update"; cat /tmp/pins.txt 2>/dev/null || true
             echo; echo "== cargo update logs"; for f in /tmp/update-*.log; do echo "--- $f"; tail -n 15 "$f" 2>/dev/null; done
-            echo; echo "== build log tail"; tail -n 80 /tmp/build.log 2>/dev/null || echo "no build log"
+            echo; echo "== build log tail"; tail -n 60 /tmp/build.log 2>/dev/null || echo "no build log"
+            echo; echo "== library"; cat /tmp/lib.sha256 2>/dev/null; cat /tmp/lib-wasmtime.txt 2>/dev/null; cat /tmp/lib-needed.txt 2>/dev/null
           } | tee /tmp/summary.txt
-          find horizon -name 'libhorizon*.so' -o -name '*.apk' | head -20 | tee /tmp/artifacts.txt
 
-      - name: Upload the rebuilt library, lock diff and logs
+      - name: Upload the rebuilt library and logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: horizon-rebuild
+          name: horizon-rebuild-${{ matrix.abi }}
           path: |
             /tmp/summary.txt
             /tmp/Cargo.lock.diff
             /tmp/pins.txt
             /tmp/build.log
-            horizon/**/libhorizon*.so
-            horizon/**/*.apk
+            /tmp/lib.sha256
+            /tmp/lib-wasmtime.txt
+            /tmp/lib-needed.txt
+            horizon/**/libhorizon_android.so
           if-no-files-found: warn
