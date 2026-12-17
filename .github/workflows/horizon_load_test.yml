@@ -1,0 +1,102 @@
+name: Horizon rebuilt engine load test (no publish)
+
+# 目的：证明重编出来的引擎库真的能被 Android 的动态链接器装进来。
+# 只做验证：不发布、不动任何 release、不动固定的 APK。
+# x86_64 的库在 x86_64 模拟器上直接验证；arm64 的库这里只能做静态检查（宿主是 x86_64）。
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'horizon-rebuild run id to take the libraries from'
+        required: true
+  push:
+    branches:
+      - 'horizon-load'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Fetch the rebuilt libraries
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p libs
+          RUN_ID="${RUN_ID:-$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/horizon_rebuild.yml/runs?per_page=1" | jq -r '.workflow_runs[0].id')}"
+          echo "using run $RUN_ID"
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=50" > /tmp/list.json
+          jq -r '.artifacts[] | select(.name|startswith("horizon-rebuild")) | "\(.id) \(.name)"' /tmp/list.json
+          while read -r id name; do
+            url=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o /dev/null -w '%{redirect_url}')
+            curl -sSL "$url" -o "/tmp/$id.zip"
+            unzip -oq "/tmp/$id.zip" -d "/tmp/$name"
+            find "/tmp/$name" -name 'libhorizon_android.so' -exec cp {} "libs/$name.so" \;
+          done < <(jq -r '.artifacts[] | select(.name|startswith("horizon-rebuild")) | "\(.id) \(.name)"' /tmp/list.json)
+          ls -l libs
+          for f in libs/*.so; do file "$f"; sha256sum "$f"; done
+
+      - name: Static check of both libraries
+        run: |
+          for f in libs/*.so; do
+            echo "== $f"
+            readelf -h "$f" | grep -E 'Class|Machine|Type'
+            readelf -d "$f" | grep NEEDED || true
+            strings -a "$f" | grep -oE 'wasmtime-48\.0\.[0-9]+' | sort -u || true
+          done
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Boot the emulator and load the x86_64 engine library
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+            -camera-back none -camera-front none
+          script: |
+            set -uo pipefail
+            mkdir -p evidence
+            adb wait-for-device
+            adb shell getprop sys.boot_completed
+            for f in libs/*.so; do
+              echo "== pushing $f"
+              adb push "$f" "/data/local/tmp/$(basename "$f")"
+            done
+            adb shell ls -l /data/local/tmp
+            for f in libs/*.so; do
+              n=$(basename "$f")
+              echo "===== linker --list $n"
+              adb shell "/system/bin/linker64 --list /data/local/tmp/$n" 2>&1 | tee "evidence/$n.linker.txt" || true
+              echo "exit=$?"
+            done
+
+      - name: Upload the load evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: horizon-load-evidence
+          path: evidence
+          if-no-files-found: warn
