@@ -1,0 +1,161 @@
+name: Horizon v1.0.2 rebuild (libs and engine data, no publish)
+
+# 目的：在不动任何发布物的前提下，从 GoyDevv/Horizon-Android android 分支 HEAD（5ad955a95，v1.0.2）
+# 重新编 arm64 和 x86_64 引擎，并把有安全公告的依赖抬到修复版本；
+# 同时用他自带的工具重新生成 engine-data.zip，因为 v1.0.2 没有发布 APK 可以抽。
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'horizon-rebuild-v102'
+
+permissions:
+  contents: read
+
+jobs:
+  libs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Clone Horizon v1.0.2 (android branch HEAD)
+        run: |
+          git clone --quiet --branch android https://github.com/GoyDevv/Horizon-Android.git horizon
+          cd horizon
+          git checkout --quiet 5ad955a955
+          git log --oneline -1
+          cp Cargo.lock /tmp/Cargo.lock.orig
+
+      - name: Install the repository's pinned Rust toolchain and Android targets
+        run: |
+          cd horizon
+          channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          echo "pinned channel: $channel"
+          rustup toolchain install "$channel" --profile minimal --component clippy --component rustfmt
+          rustup target add --toolchain "$channel" aarch64-linux-android x86_64-linux-android
+          rustup target list --installed --toolchain "$channel"
+
+      - name: Setup Android NDK
+        run: |
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+          if [ -z "$ndk" ] || [ ! -f "$ndk/source.properties" ]; then
+            sdkmanager --install "ndk;27.0.12077973"
+            ndk=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)
+          fi
+          echo "Using NDK at $ndk"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ndk" >> "$GITHUB_ENV"
+
+      - name: Raise the advisory-affected dependencies
+        run: |
+          cd horizon
+          set -x
+          cargo update -p wasmtime --precise 48.0.11 2>&1 | tee /tmp/update-wasmtime.log || true
+          cargo update -p url --precise 2.5.9 2>&1 | tee /tmp/update-url.log || true
+          cargo update -p rustix@1.1.5 --precise 1.1.6 2>&1 | tee /tmp/update-rustix.log || true
+          grep -A1 -E '^name = "(wasmtime|url|rustix)"' Cargo.lock | grep -E 'name|version' | paste - - | tee /tmp/pins.txt
+          diff -u /tmp/Cargo.lock.orig Cargo.lock > /tmp/Cargo.lock.diff || true
+
+      - name: Build the engine library for ${{ matrix.abi }}
+        run: |
+          cd horizon
+          python3 tools/android_build.py --abi '${{ matrix.abi }}' --rust-only --profile release 2>&1 | tee /tmp/build.log
+
+      - name: Strip the library like the shipped one
+        if: always()
+        run: |
+          cd horizon
+          strip_tool="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          for lib in target/*/release/libhorizon_android.so; do
+            [ -f "$lib" ] || continue
+            cp "$lib" "/tmp/$(echo "$lib" | tr '/' '_').unstripped"
+            "$strip_tool" --strip-unneeded "$lib"
+            file "$lib"; ls -l "$lib"; sha256sum "$lib"
+          done | tee /tmp/lib-report.txt
+
+      - name: Check what the library says about itself
+        if: always()
+        run: |
+          cd horizon
+          for lib in target/*/release/libhorizon_android.so; do
+            echo "== $lib"
+            [ -f "$lib" ] || { echo "missing"; continue; }
+            sha256sum "$lib"
+            strings -a "$lib" | grep -oE 'wasmtime-48\.0\.[0-9]+' | sort -u
+            readelf -d "$lib" | grep NEEDED
+          done | tee /tmp/lib-info.txt
+
+      - name: Upload the rebuilt library and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: horizon-v102-${{ matrix.abi }}
+          path: |
+            /tmp/pins.txt
+            /tmp/Cargo.lock.diff
+            /tmp/build.log
+            /tmp/lib-report.txt
+            /tmp/lib-info.txt
+            horizon/**/libhorizon_android.so
+          if-no-files-found: warn
+
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Clone Horizon v1.0.2 (android branch HEAD)
+        run: |
+          git clone --quiet --branch android https://github.com/GoyDevv/Horizon-Android.git horizon
+          cd horizon
+          git checkout --quiet 5ad955a955
+          git log --oneline -1
+
+      - name: Prepare the pinned vanilla inputs and engine tables
+        run: |
+          cd horizon
+          python3 tools/android_prepare.py 2>&1 | tee /tmp/prepare.log
+
+      - name: Build engine-data.zip with his own packer
+        run: |
+          cd horizon
+          python3 - <<'PY' 2>&1 | tee /tmp/data.log
+          import sys, hashlib, pathlib
+          sys.path.insert(0, 'tools')
+          import android_build
+          for public in (False, True):
+              path = pathlib.Path(android_build.engine_data(public))
+              data = path.read_bytes()
+              print(f"public={public} path={path.name} size={len(data)} sha256={hashlib.sha256(data).hexdigest()}")
+          PY
+          ls -l .local/android/*.zip
+
+      - name: Upload the engine data
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: horizon-v102-data
+          path: |
+            /tmp/prepare.log
+            /tmp/data.log
+            horizon/.local/android/*.zip
+          if-no-files-found: warn
