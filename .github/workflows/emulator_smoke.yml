@@ -46,6 +46,11 @@ jobs:
 
       - name: Boot the emulator and start every installable APK
         uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          # Runners without KVM get -accel off; the emulator refuses software CPU
+          # emulation unless this is set. Test-only: this branch exists to get one
+          # TCG run of the smoke test and is not part of any release.
+          ANDROID_I_WANT_MY_TCG: yes
         with:
           api-level: 30
           arch: x86_64
