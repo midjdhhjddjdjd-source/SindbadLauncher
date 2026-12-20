@@ -6,7 +6,15 @@ public final class HorizonActivity extends android.app.NativeActivity {
     private static final String RELEASE_SIGNER =
             "b83e95a3ff2ff82509300f132506d61b1ca3572a61e80b8588f8be815f7b9b05";
     private boolean loaded;
+    private boolean firstFrameShown;
     private java.io.File nativeLibrary;
+    private volatile int preferredRefreshHz = 0;
+    private volatile float targetRefreshRate = 0.0f;
+    private android.view.SurfaceHolder surfaceHolder;
+    private android.hardware.display.DisplayManager displayManager;
+    private android.hardware.display.DisplayManager.DisplayListener displayListener;
+    private android.hardware.input.InputManager inputManager;
+    private android.hardware.input.InputManager.InputDeviceListener inputDeviceListener;
 
     private static volatile boolean sCancelFolderCopy = false;
     private static volatile int sCopyFilesDone = 0;
@@ -14,6 +22,8 @@ public final class HorizonActivity extends android.app.NativeActivity {
     private static volatile String sCopyCurrentFile = "";
 
     private native void nativeDocumentResult(int request, int result, String uri);
+    private native void nativeDisplayRotationChanged(int rotation);
+    private native void nativeInputDevicesChanged();
 
     public static void cancelFolderCopy() {
         sCancelFolderCopy = true;
@@ -24,21 +34,18 @@ public final class HorizonActivity extends android.app.NativeActivity {
     }
 
     @Override protected void onCreate(android.os.Bundle savedInstanceState) {
-        // 只在 debug 包里量：库加载耗时和到 super.onCreate 返回为止的启动耗时。
-        // 这两个数只说明我们这一侧的准备工作，不代表引擎内部速度，也不是首帧时间。
-        final boolean timing = com.movtery.zalithlauncher.BuildConfig.DEBUG;
-        final long startNanos = timing ? System.nanoTime() : 0L;
         loadGame();
-        final long loadedNanos = timing ? System.nanoTime() : 0L;
         super.onCreate(savedInstanceState);
-        applyHighRefreshRate(this, 0);
-        if (timing) {
-            android.util.Log.d(
-                    "HorizonTiming",
-                    "library load " + (loadedNanos - startNanos) / 1_000_000L
-                            + " ms, activity onCreate " + (System.nanoTime() - startNanos) / 1_000_000L
-                            + " ms (launcher-side only; not engine speed, not first frame)");
+        android.view.Window window = getWindow();
+        if (window != null) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
+        applyPerformanceMode(true);
+        applyGameState(true);
+        registerPlatformListeners();
+        pushDisplayRotation();
+        notifyInputDevicesChanged();
+        applyHighRefreshRate(this, preferredRefreshHz);
     }
 
     private void loadGame() {
@@ -103,6 +110,8 @@ public final class HorizonActivity extends android.app.NativeActivity {
     }
 
     public void firstFrame() {
+        firstFrameShown = true;
+        applyGameState(false);
         NativeMods.started(this);
         askModPermissions();
     }
@@ -167,24 +176,196 @@ public final class HorizonActivity extends android.app.NativeActivity {
 
     @Override protected void onResume() {
         super.onResume();
-        applyHighRefreshRate(this, 0);
+        applyPerformanceMode(true);
+        applyGameState(!firstFrameShown);
+        pushDisplayRotation();
+        notifyInputDevicesChanged();
+        applyHighRefreshRate(this, preferredRefreshHz);
+    }
+
+    @Override protected void onPause() {
+        applyPerformanceMode(false);
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        unregisterPlatformListeners();
+        surfaceHolder = null;
+        super.onDestroy();
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        pushDisplayRotation();
+    }
+
+    @Override public void surfaceCreated(android.view.SurfaceHolder holder) {
+        surfaceHolder = holder;
+        super.surfaceCreated(holder);
+        applySurfaceFrameRate(holder, targetRefreshRate);
+    }
+
+    @Override public void surfaceDestroyed(android.view.SurfaceHolder holder) {
+        if (surfaceHolder == holder) {
+            surfaceHolder = null;
+        }
+        super.surfaceDestroyed(holder);
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
-            applyHighRefreshRate(this, 0);
+            applyPerformanceMode(true);
+            pushDisplayRotation();
+            applyHighRefreshRate(this, preferredRefreshHz);
         }
+    }
+
+    private android.view.Display resolveDisplay() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            try {
+                android.view.Display d = getDisplay();
+                if (d != null) return d;
+            } catch (Throwable ignored) {}
+        }
+        android.view.Window window = getWindow();
+        if (window != null && window.getWindowManager() != null) {
+            return window.getWindowManager().getDefaultDisplay();
+        }
+        return null;
+    }
+
+    private void pushDisplayRotation() {
+        try {
+            android.view.Display display = resolveDisplay();
+            if (display != null) {
+                nativeDisplayRotationChanged(display.getRotation());
+            }
+        } catch (UnsatisfiedLinkError ignored) {
+        } catch (Throwable ignored) {}
+    }
+
+    private void notifyInputDevicesChanged() {
+        try {
+            nativeInputDevicesChanged();
+        } catch (UnsatisfiedLinkError ignored) {
+        } catch (Throwable ignored) {}
+    }
+
+    private void registerPlatformListeners() {
+        android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        try {
+            displayManager = (android.hardware.display.DisplayManager)
+                    getSystemService(android.content.Context.DISPLAY_SERVICE);
+            if (displayManager != null && displayListener == null) {
+                displayListener = new android.hardware.display.DisplayManager.DisplayListener() {
+                    @Override public void onDisplayAdded(int displayId) {}
+                    @Override public void onDisplayRemoved(int displayId) {}
+                    @Override public void onDisplayChanged(int displayId) {
+                        pushDisplayRotation();
+                    }
+                };
+                displayManager.registerDisplayListener(displayListener, mainHandler);
+            }
+        } catch (Throwable ignored) {}
+        try {
+            inputManager = (android.hardware.input.InputManager)
+                    getSystemService(android.content.Context.INPUT_SERVICE);
+            if (inputManager != null && inputDeviceListener == null) {
+                inputDeviceListener = new android.hardware.input.InputManager.InputDeviceListener() {
+                    @Override public void onInputDeviceAdded(int deviceId) {
+                        notifyInputDevicesChanged();
+                    }
+                    @Override public void onInputDeviceRemoved(int deviceId) {
+                        notifyInputDevicesChanged();
+                    }
+                    @Override public void onInputDeviceChanged(int deviceId) {
+                        notifyInputDevicesChanged();
+                    }
+                };
+                inputManager.registerInputDeviceListener(inputDeviceListener, mainHandler);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void unregisterPlatformListeners() {
+        if (displayManager != null && displayListener != null) {
+            try {
+                displayManager.unregisterDisplayListener(displayListener);
+            } catch (Throwable ignored) {}
+            displayListener = null;
+        }
+        if (inputManager != null && inputDeviceListener != null) {
+            try {
+                inputManager.unregisterInputDeviceListener(inputDeviceListener);
+            } catch (Throwable ignored) {}
+            inputDeviceListener = null;
+        }
+    }
+
+    private void applyPerformanceMode(final boolean enable) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    android.view.Window window = getWindow();
+                    if (window == null) return;
+                    android.os.PowerManager pm = (android.os.PowerManager)
+                            getSystemService(android.content.Context.POWER_SERVICE);
+                    if (pm != null && pm.isSustainedPerformanceModeSupported()) {
+                        window.setSustainedPerformanceMode(enable);
+                    }
+                } catch (Throwable ignored) {}
+            }
+        });
+    }
+
+    private void applyGameState(final boolean isLoading) {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        try {
+            android.app.GameManager gm = getSystemService(android.app.GameManager.class);
+            if (gm != null) {
+                gm.setGameState(new android.app.GameState(
+                        isLoading,
+                        android.app.GameState.MODE_GAMEPLAY_INTERRUPTIBLE));
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static void applySurfaceFrameRate(android.view.SurfaceHolder holder, float targetRate) {
+        if (holder == null || targetRate <= 0.0f || android.os.Build.VERSION.SDK_INT < 30) return;
+        try {
+            android.view.Surface surface = holder.getSurface();
+            if (surface == null || !surface.isValid()) return;
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                surface.setFrameRate(
+                        targetRate,
+                        android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                        android.view.Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS);
+            } else {
+                surface.setFrameRate(
+                        targetRate,
+                        android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+            }
+        } catch (Throwable ignored) {}
     }
 
     public static void applyHighRefreshRate(final android.app.Activity activity, final int preferredHz) {
         if (activity == null) return;
+        if (activity instanceof HorizonActivity) {
+            ((HorizonActivity) activity).preferredRefreshHz = preferredHz;
+        }
         activity.runOnUiThread(new Runnable() {
             @Override public void run() {
                 try {
                     android.view.Window window = activity.getWindow();
                     if (window == null) return;
-                    android.view.Display display = window.getWindowManager().getDefaultDisplay();
+                    android.view.Display display = null;
+                    if (activity instanceof HorizonActivity) {
+                        display = ((HorizonActivity) activity).resolveDisplay();
+                    }
+                    if (display == null) {
+                        display = window.getWindowManager().getDefaultDisplay();
+                    }
                     if (display == null) return;
                     android.view.Display.Mode current = display.getMode();
                     android.view.Display.Mode[] modes = display.getSupportedModes();
@@ -203,33 +384,24 @@ public final class HorizonActivity extends android.app.NativeActivity {
                         }
                     }
                     android.view.WindowManager.LayoutParams lp = window.getAttributes();
+                    int targetModeId = lp.preferredDisplayModeId;
                     float targetRate = 0.0f;
                     if (best != null) {
-                        lp.preferredDisplayModeId = best.getModeId();
-                        lp.preferredRefreshRate = best.getRefreshRate();
+                        targetModeId = best.getModeId();
                         targetRate = best.getRefreshRate();
                     } else if (preferredHz > 0) {
-                        lp.preferredRefreshRate = (float) preferredHz;
                         targetRate = (float) preferredHz;
                     }
-                    window.setAttributes(lp);
-
-                    if (android.os.Build.VERSION.SDK_INT >= 30) {
-                        try {
-                            android.view.View decor = window.getDecorView();
-                            if (decor instanceof android.view.ViewGroup) {
-                                android.view.ViewGroup vg = (android.view.ViewGroup) decor;
-                                for (int i = 0; i < vg.getChildCount(); i++) {
-                                    android.view.View child = vg.getChildAt(i);
-                                    if (child instanceof android.view.SurfaceView) {
-                                        android.view.Surface s = ((android.view.SurfaceView) child).getHolder().getSurface();
-                                        if (s != null && s.isValid()) {
-                                            s.setFrameRate(targetRate, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
-                                        }
-                                    }
-                                }
-                            }
-                        } catch (Throwable ignored) {}
+                    if (lp.preferredDisplayModeId != targetModeId
+                            || Math.abs(lp.preferredRefreshRate - targetRate) > 0.01f) {
+                        lp.preferredDisplayModeId = targetModeId;
+                        lp.preferredRefreshRate = targetRate;
+                        window.setAttributes(lp);
+                    }
+                    if (activity instanceof HorizonActivity) {
+                        HorizonActivity ha = (HorizonActivity) activity;
+                        ha.targetRefreshRate = targetRate;
+                        applySurfaceFrameRate(ha.surfaceHolder, targetRate);
                     }
                 } catch (Throwable ignored) {}
             }
@@ -485,21 +657,141 @@ public final class HorizonActivity extends android.app.NativeActivity {
         }
     }
 
-    public static void installApk(android.content.Context context, String apkFilePath) {
-        java.io.File file = new java.io.File(apkFilePath);
-        if (!file.exists()) return;
-        try {
-            java.lang.reflect.Method m = android.os.StrictMode.class.getMethod("disableDeathOnFileUriExposure");
-            m.invoke(null);
-        } catch (Throwable ignored) {}
-        android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW);
-        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-        intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        intent.setDataAndType(android.net.Uri.fromFile(file), "application/vnd.android.package-archive");
-        try {
-            context.startActivity(intent);
-        } catch (Throwable error) {
-            android.util.Log.e("HorizonActivity", "Failed to launch package installer", error);
+    /**
+     * Installs an APK from app-private storage via Android's PackageInstaller session API
+     * (compatible with Android 9-15 / API 28-35) without blocking the UI thread.
+     */
+    @SuppressWarnings("deprecation")
+    public static void installApk(android.content.Context context, final String apkFilePath) {
+        if (context == null || apkFilePath == null || apkFilePath.isEmpty()) return;
+        final android.content.Context appContext = context.getApplicationContext() != null
+                ? context.getApplicationContext()
+                : context;
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            try {
+                if (!appContext.getPackageManager().canRequestPackageInstalls()) {
+                    android.content.Intent perm = new android.content.Intent(
+                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            android.net.Uri.parse("package:" + appContext.getPackageName()));
+                    perm.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                    appContext.startActivity(perm);
+                    return;
+                }
+            } catch (Throwable err) {
+                android.util.Log.w("HorizonActivity", "Failed checking unknown-sources permission", err);
+            }
         }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                java.io.File file = new java.io.File(apkFilePath);
+                if (!file.exists() || !file.isFile()) return;
+                long fileSize = file.length();
+                if (fileSize <= 0) return;
+
+                android.content.pm.PackageInstaller.Session session = null;
+                android.content.BroadcastReceiver receiver = null;
+                boolean receiverRegistered = false;
+                boolean committed = false;
+                try {
+                    android.content.pm.PackageInstaller installer =
+                            appContext.getPackageManager().getPackageInstaller();
+                    android.content.pm.PackageInstaller.SessionParams params =
+                            new android.content.pm.PackageInstaller.SessionParams(
+                                    android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                    params.setAppPackageName(appContext.getPackageName());
+                    params.setSize(fileSize);
+                    if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        params.setRequireUserAction(
+                                android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                    }
+                    int sessionId = installer.createSession(params);
+                    session = installer.openSession(sessionId);
+
+                    try (java.io.InputStream in = new java.io.FileInputStream(file);
+                         java.io.OutputStream out = session.openWrite("horizon_update.apk", 0, fileSize)) {
+                        byte[] buf = new byte[65536];
+                        int read;
+                        while ((read = in.read(buf)) != -1) {
+                            out.write(buf, 0, read);
+                        }
+                        session.fsync(out);
+                    }
+
+                    final String action = appContext.getPackageName() + ".ACTION_INSTALL_COMMIT_" + sessionId;
+                    receiver = new android.content.BroadcastReceiver() {
+                        @Override
+                        public void onReceive(android.content.Context ctx, android.content.Intent intent) {
+                            if (intent == null) return;
+                            int status = intent.getIntExtra(
+                                    android.content.pm.PackageInstaller.EXTRA_STATUS,
+                                    android.content.pm.PackageInstaller.STATUS_FAILURE);
+                            if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                                android.content.Intent confirmIntent = android.os.Build.VERSION.SDK_INT >= 33
+                                        ? intent.getParcelableExtra(
+                                                android.content.Intent.EXTRA_INTENT,
+                                                android.content.Intent.class)
+                                        : (android.content.Intent) intent.getParcelableExtra(
+                                                android.content.Intent.EXTRA_INTENT);
+                                if (confirmIntent != null) {
+                                    confirmIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                                    try {
+                                        appContext.startActivity(confirmIntent);
+                                        return;
+                                    } catch (Throwable err) {
+                                        android.util.Log.e("HorizonActivity", "Failed to open install confirmation", err);
+                                    }
+                                }
+                            } else if (status == android.content.pm.PackageInstaller.STATUS_SUCCESS) {
+                                android.util.Log.i("HorizonActivity", "APK update installed successfully");
+                            } else {
+                                String msg = intent.getStringExtra(
+                                        android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE);
+                                android.util.Log.w("HorizonActivity", "APK install status " + status + ": " + msg);
+                            }
+                            try {
+                                appContext.unregisterReceiver(this);
+                            } catch (Throwable ignored) {}
+                        }
+                    };
+                    android.content.IntentFilter filter = new android.content.IntentFilter(action);
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        appContext.registerReceiver(receiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED);
+                    } else {
+                        appContext.registerReceiver(receiver, filter);
+                    }
+                    receiverRegistered = true;
+
+                    android.content.Intent callbackIntent = new android.content.Intent(action);
+                    callbackIntent.setPackage(appContext.getPackageName());
+                    int pendingFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+                    if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        pendingFlags |= android.app.PendingIntent.FLAG_MUTABLE;
+                    }
+                    android.app.PendingIntent pendingIntent = android.app.PendingIntent.getBroadcast(
+                            appContext, sessionId, callbackIntent, pendingFlags);
+                    session.commit(pendingIntent.getIntentSender());
+                    committed = true;
+                } catch (Throwable error) {
+                    android.util.Log.e("HorizonActivity", "Failed to launch package installer", error);
+                    if (session != null && !committed) {
+                        try {
+                            session.abandon();
+                        } catch (Throwable ignored) {}
+                    }
+                    if (receiverRegistered && receiver != null && !committed) {
+                        try {
+                            appContext.unregisterReceiver(receiver);
+                        } catch (Throwable ignored) {}
+                    }
+                } finally {
+                    if (session != null) {
+                        try {
+                            session.close();
+                        } catch (Throwable ignored) {}
+                    }
+                }
+            }
+        }, "ApkInstaller").start();
     }
 }
