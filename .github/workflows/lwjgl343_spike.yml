@@ -1,0 +1,118 @@
+name: LWJGL 3.4.3 Android spike (no publish)
+
+# Feasibility spike only: can we build the LWJGL natives we would need for
+# Minecraft 26.3+ (LWJGL 3.4.3) with the NDK we already use?
+# Nothing here ships and nothing is published.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'lwjgl343-spike'
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            target: aarch64-linux-android28
+            define: LWJGL_ARM64
+          - abi: x86_64
+            target: x86_64-linux-android28
+            define: LWJGL_X64
+    steps:
+      - name: Clone LWJGL 3.4.3
+        run: |
+          git clone --quiet --depth 1 --branch 3.4.3 https://github.com/LWJGL/lwjgl3.git lwjgl3
+          cd lwjgl3 && git log --oneline -1
+
+      - name: Find the NDK
+        run: |
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+          echo "NDK: $ndk"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version | head -2
+
+      - name: Compile LWJGL core for ${{ matrix.abi }}
+        run: |
+          set -x
+          C="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=${{ matrix.target }}"
+          M=lwjgl3/modules/lwjgl/core/src/main
+          OUT=out/${{ matrix.abi }}; mkdir -p "$OUT"
+          COMMON="-O2 -fPIC -shared -pthread -DNDEBUG -DLWJGL_LINUX -D${{ matrix.define }} -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64"
+          INC="-I$M/c -I$M/c/linux -I$M/c/dependencies/miniz -I$M/c/libffi"
+          case "${{ matrix.abi }}" in
+            arm64-v8a) INC="$INC -I$M/c/libffi/aarch64" ;;
+            x86_64) INC="$INC -I$M/c/libffi/x86 -DX86_64" ;;
+          esac
+          # 1) everything except the libffi-based upcalls
+          $C $COMMON $INC -o "$OUT/liblwjgl.so" \
+            $M/c/*.c \
+            lwjgl3/modules/lwjgl/core/src/generated/c/*.c \
+            lwjgl3/modules/lwjgl/core/src/generated/c/linux/*.c \
+            $M/c/dependencies/miniz/*.c \
+            2> "$OUT/core.log" || true
+          echo "== core without upcalls: $([ -f "$OUT/liblwjgl.so" ] && echo BUILT || echo FAILED)"
+          tail -30 "$OUT/core.log"
+          # 2) with the upcalls file, to see exactly what libffi is missing
+          $C $COMMON $INC -o "$OUT/liblwjgl-with-upcalls.so" \
+            $M/c/*.c \
+            lwjgl3/modules/lwjgl/core/src/generated/c/*.c \
+            lwjgl3/modules/lwjgl/core/src/generated/c/linux/*.c \
+            $M/c/dependencies/miniz/*.c \
+            2> "$OUT/core-upcalls.log" || true
+          echo "== core with upcalls: $([ -f "$OUT/liblwjgl-with-upcalls.so" ] && echo BUILT || echo FAILED)"
+          grep -m5 -i 'fatal error\|undefined\|error:' "$OUT/core-upcalls.log" || true
+
+      - name: What the library says about itself
+        if: always()
+        run: |
+          OUT=out/${{ matrix.abi }}
+          for f in "$OUT"/*.so; do
+            [ -f "$f" ] || continue
+            echo "== $f $(stat -c%s "$f") bytes"; sha256sum "$f"
+            file "$f"
+            readelf -d "$f" | grep NEEDED || true
+            nm -D --defined-only "$f" | grep -c 'Java_' || true
+            nm -D --defined-only "$f" | grep 'Java_' | head -10 || true
+          done
+
+      - name: Compile LWJGL opengl for ${{ matrix.abi }}
+        if: always()
+        run: |
+          set -x
+          C="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=${{ matrix.target }}"
+          M=lwjgl3/modules/lwjgl/opengl/src/main
+          G=lwjgl3/modules/lwjgl/opengl/src/generated
+          OUT=out/${{ matrix.abi }}
+          ls "$G/c" | head
+          $C -O2 -fPIC -shared -pthread -DNDEBUG -DLWJGL_LINUX -D${{ matrix.define }} -D_GNU_SOURCE \
+            -I"$M/c" -I"$M/c/linux" -I lwjgl3/modules/lwjgl/core/src/main/c -I lwjgl3/modules/lwjgl/core/src/main/c/linux \
+            -o "$OUT/liblwjgl_opengl.so" \
+            "$G"/c/*.c "$G"/c/linux/*.c 2> "$OUT/opengl.log" || true
+          echo "== opengl: $([ -f "$OUT/liblwjgl_opengl.so" ] && echo BUILT || echo FAILED)"
+          tail -20 "$OUT/opengl.log"
+          [ -f "$OUT/liblwjgl_opengl.so" ] && { sha256sum "$OUT/liblwjgl_opengl.so"; nm -D --defined-only "$OUT/liblwjgl_opengl.so" | grep -c Java_; }
+
+      - name: What the 3.4.3 Java modules look like
+        if: always()
+        run: |
+          for m in lwjgl lwjgl-opengl lwjgl-sdl lwjgl-glfw lwjgl-vulkan lwjgl-shaderc lwjgl-spvc lwjgl-vma; do
+            echo "== $m"; ls lwjgl3/modules/lwjgl/${m#lwjgl-}/src/main/c 2>/dev/null | head -3 || echo "   (no C sources)"
+            find lwjgl3/modules/lwjgl/${m#lwjgl-} -name '*.c' | wc -l
+          done
+
+      - name: Upload what was produced
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lwjgl343-${{ matrix.abi }}
+          path: out/${{ matrix.abi }}
+          if-no-files-found: warn
