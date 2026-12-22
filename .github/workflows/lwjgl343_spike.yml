@@ -88,21 +88,21 @@ jobs:
           M=lwjgl3/modules/lwjgl/opengl/src/main
           G=lwjgl3/modules/lwjgl/opengl/src/generated
           OUT=out/${{ matrix.abi }}
-          ls "$G/c" | head
           $C -O2 -fPIC -shared -pthread -DNDEBUG -DLWJGL_LINUX -D${{ matrix.define }} -D_GNU_SOURCE \
             -I"$M/c" -I"$M/c/linux" -I lwjgl3/modules/lwjgl/core/src/main/c -I lwjgl3/modules/lwjgl/core/src/main/c/linux \
             -o "$OUT/liblwjgl_opengl.so" \
-            "$G"/c/*.c "$G"/c/linux/*.c 2> "$OUT/opengl.log" || true
+            "$G"/c/*.c 2> "$OUT/opengl.log" || true
           echo "== opengl: $([ -f "$OUT/liblwjgl_opengl.so" ] && echo BUILT || echo FAILED)"
           tail -20 "$OUT/opengl.log"
           [ -f "$OUT/liblwjgl_opengl.so" ] && { sha256sum "$OUT/liblwjgl_opengl.so"; nm -D --defined-only "$OUT/liblwjgl_opengl.so" | grep -c Java_; }
 
-      - name: What the 3.4.3 Java modules look like
+      - name: Which 3.4.3 modules carry C at all
         if: always()
         run: |
-          for m in lwjgl lwjgl-opengl lwjgl-sdl lwjgl-glfw lwjgl-vulkan lwjgl-shaderc lwjgl-spvc lwjgl-vma; do
-            echo "== $m"; ls lwjgl3/modules/lwjgl/${m#lwjgl-}/src/main/c 2>/dev/null | head -3 || echo "   (no C sources)"
-            find lwjgl3/modules/lwjgl/${m#lwjgl-} -name '*.c' | wc -l
+          for m in core opengl sdl glfw vulkan shaderc spvc vma; do
+            n=$(find "lwjgl3/modules/lwjgl/$m" -name '*.c' 2>/dev/null | wc -l)
+            main=$(ls "lwjgl3/modules/lwjgl/$m/src/main/c" 2>/dev/null | wc -l)
+            echo "$m: $n .c files, $main entries under src/main/c"
           done
 
       - name: Upload what was produced
