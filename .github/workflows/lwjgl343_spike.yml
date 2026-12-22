@@ -88,10 +88,13 @@ jobs:
           M=lwjgl3/modules/lwjgl/opengl/src/main
           G=lwjgl3/modules/lwjgl/opengl/src/generated
           OUT=out/${{ matrix.abi }}
+          # Windows and X11 bindings cannot compile for Android; filter them like the io_uring ones.
+          SRC=$(ls "$G"/c/*.c | grep -v -E 'WGL|Win32|X11|GLX')
+          echo "opengl sources: $(echo "$SRC" | wc -l) of $(ls "$G"/c/*.c | wc -l)"
           $C -O2 -fPIC -shared -pthread -DNDEBUG -DLWJGL_LINUX -D${{ matrix.define }} -D_GNU_SOURCE \
             -I"$M/c" -I"$M/c/linux" -I lwjgl3/modules/lwjgl/core/src/main/c -I lwjgl3/modules/lwjgl/core/src/main/c/linux \
             -o "$OUT/liblwjgl_opengl.so" \
-            "$G"/c/*.c 2> "$OUT/opengl.log" || true
+            $SRC 2> "$OUT/opengl.log" || true
           echo "== opengl: $([ -f "$OUT/liblwjgl_opengl.so" ] && echo BUILT || echo FAILED)"
           tail -20 "$OUT/opengl.log"
           [ -f "$OUT/liblwjgl_opengl.so" ] && { sha256sum "$OUT/liblwjgl_opengl.so"; nm -D --defined-only "$OUT/liblwjgl_opengl.so" | grep -c Java_; }
