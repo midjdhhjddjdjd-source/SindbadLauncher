@@ -43,8 +43,10 @@ jobs:
       - name: Compile LWJGL core for ${{ matrix.abi }}
         run: |
           set -x
-          C="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=${{ matrix.target }}"
+          CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          C="$CC --target=${{ matrix.target }}"
           M=lwjgl3/modules/lwjgl/core/src/main
+          G=lwjgl3/modules/lwjgl/core/src/generated/c
           OUT=out/${{ matrix.abi }}; mkdir -p "$OUT"
           COMMON="-O2 -fPIC -shared -pthread -DNDEBUG -DLWJGL_LINUX -D${{ matrix.define }} -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64"
           INC="-I$M/c -I$M/c/linux -I$M/c/dependencies/miniz -I$M/c/libffi"
@@ -52,24 +54,18 @@ jobs:
             arm64-v8a) INC="$INC -I$M/c/libffi/aarch64" ;;
             x86_64) INC="$INC -I$M/c/libffi/x86 -DX86_64" ;;
           esac
-          # 1) everything except the libffi-based upcalls
-          $C $COMMON $INC -o "$OUT/liblwjgl.so" \
-            $M/c/*.c \
-            lwjgl3/modules/lwjgl/core/src/generated/c/*.c \
-            lwjgl3/modules/lwjgl/core/src/generated/c/linux/*.c \
-            $M/c/dependencies/miniz/*.c \
-            2> "$OUT/core.log" || true
-          echo "== core without upcalls: $([ -f "$OUT/liblwjgl.so" ] && echo BUILT || echo FAILED)"
-          tail -30 "$OUT/core.log"
-          # 2) with the upcalls file, to see exactly what libffi is missing
-          $C $COMMON $INC -o "$OUT/liblwjgl-with-upcalls.so" \
-            $M/c/*.c \
-            lwjgl3/modules/lwjgl/core/src/generated/c/*.c \
-            lwjgl3/modules/lwjgl/core/src/generated/c/linux/*.c \
-            $M/c/dependencies/miniz/*.c \
-            2> "$OUT/core-upcalls.log" || true
+          # Android has no io_uring: drop its generated bindings and the libffi upcalls.
+          SRC=$(ls $M/c/*.c $G/*.c $G/linux/*.c $M/c/dependencies/miniz/*.c | grep -v 'liburing' | grep -v 'Upcalls' | grep -v 'libffi_')
+          echo "sources: $(echo "$SRC" | wc -l)"
+          $C $COMMON $INC -o "$OUT/liblwjgl.so" $SRC 2> "$OUT/core.log"
+          echo "== core without io_uring and upcalls: $([ -f "$OUT/liblwjgl.so" ] && echo BUILT || echo FAILED)"
+          grep -m10 -i 'error:\|undefined' "$OUT/core.log" || echo "   no errors"
+          ls -l "$OUT"/liblwjgl.so 2>/dev/null || true
+          # and once more with the upcalls file kept, to see what libffi still wants
+          SRC2=$(ls $M/c/*.c $G/*.c $G/linux/*.c $M/c/dependencies/miniz/*.c | grep -v 'liburing')
+          $C $COMMON $INC -o "$OUT/liblwjgl-with-upcalls.so" $SRC2 2> "$OUT/core-upcalls.log" || true
           echo "== core with upcalls: $([ -f "$OUT/liblwjgl-with-upcalls.so" ] && echo BUILT || echo FAILED)"
-          grep -m5 -i 'fatal error\|undefined\|error:' "$OUT/core-upcalls.log" || true
+          grep -m5 -i 'fatal error\|undefined reference' "$OUT/core-upcalls.log" || true
 
       - name: What the library says about itself
         if: always()
