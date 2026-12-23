@@ -84,27 +84,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            set -x
-            echo "=== apk outputs"
-            find ZalithLauncher/build/outputs -name '*.apk' | head -20
-            APK=$(find ZalithLauncher/build/outputs -name '*.apk' | head -1)
-            echo "apk=$APK"
-            test -n "$APK"
-            adb install -r "$APK"
-            adb shell pm list packages | grep sindbad || true
-            adb logcat -c
-            adb shell am start -n com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.sdlharness.SdlHarnessActivity
-            sleep 120
-            adb logcat -d > logcat.txt
-            grep -a 'SDLHARNESS' logcat.txt || true
-            echo "=== jvm log files"
-            adb shell 'find /sdcard/Android/data/com.sindbad.launcher.app.debug -name "*.log" -o -name "*.txt" 2>/dev/null' | tee jvmlogs.txt || true
-            while read -r remote; do
-              [ -n "$remote" ] || continue
-              adb pull "$remote" "jvm-$(basename "$remote")" || true
-            done < jvmlogs.txt
-            echo "=== process still alive?"
-            adb shell pidof com.sindbad.launcher.app.debug || echo "app process gone"
+            bash ci/sdl-harness.sh
 
       - name: Upload evidence
         if: always()

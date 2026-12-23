@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# SDL harness evidence run. Installs the debug APK, starts the harness entry,
+# and collects whatever the run wrote: logcat and the launcher's own JVM log.
+set -uo pipefail
+
+APK=$(find ZalithLauncher/build/outputs -name '*.apk' | head -1)
+echo "apk=$APK"
+if [ -z "$APK" ]; then
+  echo "RESULT FAIL no debug apk was produced"
+  exit 1
+fi
+
+adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
+adb shell pm list packages | grep sindbad || true
+
+adb logcat -c
+adb shell am start -n com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.sdlharness.SdlHarnessActivity \
+  || echo "RESULT FAIL harness activity did not start"
+
+sleep 150
+
+adb logcat -d > logcat.txt
+echo "=== [SDLHARNESS] lines from logcat"
+grep -a 'SDLHARNESS' logcat.txt || echo "(none in logcat)"
+
+echo "=== files under the app's external dir"
+adb shell 'find /sdcard/Android/data/com.sindbad.launcher.app.debug -type f 2>/dev/null' > jvmlogs.txt || true
+cat jvmlogs.txt
+while read -r remote; do
+  [ -n "$remote" ] || continue
+  adb pull "$remote" "jvm-$(basename "$remote")" >/dev/null 2>&1 || true
+done < jvmlogs.txt
+for pulled in jvm-*; do
+  [ -f "$pulled" ] || continue
+  echo "=== $pulled"
+  grep -a 'SDLHARNESS' "$pulled" || true
+done
+
+echo "=== process state"
+adb shell pidof com.sindbad.launcher.app.debug || echo "app process gone"
