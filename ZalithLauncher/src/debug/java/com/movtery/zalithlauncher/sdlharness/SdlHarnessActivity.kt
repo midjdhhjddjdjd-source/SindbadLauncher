@@ -1,5 +1,8 @@
 /*
  * Sindbad Launcher - debug-only SDL harness entry. Not part of release builds.
+ *
+ * 这一版故意不碰启动器的 JVM 启动路径：直接用 ProcessBuilder 起 java，
+ * 让 SDL 的成败只取决于 SDL 本身。
  */
 
 package com.movtery.zalithlauncher.sdlharness
@@ -11,22 +14,12 @@ import androidx.lifecycle.lifecycleScope
 import com.movtery.zalithlauncher.components.jre.Jre
 import com.movtery.zalithlauncher.components.jre.UnpackJreTask
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
-import com.movtery.zalithlauncher.game.renderer.Renderers
-import com.movtery.zalithlauncher.notification.NotificationChannelData
-import com.movtery.zalithlauncher.setting.RendererSettings
-import com.movtery.zalithlauncher.notification.NotificationManager
-import com.movtery.zalithlauncher.game.launch.JvmLaunchInfo
-import com.movtery.zalithlauncher.game.launch.JvmLauncher
 import com.movtery.zalithlauncher.utils.device.Architecture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/**
- * 把 harness 的 jar 放进缓存，确保有 Java 8 可用，然后交给启动器自己的 JVM 启动路径去跑。
- * VMActivity 负责把 Surface 交给 SDL，所以这里不自己造窗口。
- */
 class SdlHarnessActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,7 +30,6 @@ class SdlHarnessActivity : AppCompatActivity() {
                     jar.outputStream().use { output -> input.copyTo(output) }
                 }
 
-                // 冷启动时可能还没有解包任何运行时；这里自己补上，别依赖启动屏
                 withContext(Dispatchers.IO) {
                     if (RuntimesManager.getExactJreName(8) == null) {
                         Log.i(TAG, "[SDLHARNESS] no Java 8 runtime yet, unpacking it")
@@ -45,57 +37,54 @@ class SdlHarnessActivity : AppCompatActivity() {
                         RuntimesManager.forceReload(Jre.JRE_8.jreName)
                     }
                 }
-                Log.i(TAG, "[SDLHARNESS] java8=${RuntimesManager.getExactJreName(8)}")
-                // GameService 起前台服务要有通知渠道，冷启动这条路径没人建过，先补上
-                NotificationManager.createNotificationChannel(this@SdlHarnessActivity, NotificationChannelData.GAME_SERVICE_CHANNEL)
 
-                val components = File(filesDir, "components")
+                val home = RuntimesManager.getRuntimeHome(Jre.JRE_8.jreName)
+                val java = File(home, "bin/java")
                 val abi = Architecture.archAsStringAndroid(Architecture.getDeviceArchitecture())
-                val natives = File(components, "lwjgl/3.4.3/natives/$abi").absolutePath
-                val args = "-Dorg.lwjgl.sdl.libname=${applicationInfo.nativeLibraryDir}/libSDL3.so " +
-                    "-Djava.library.path=$natives"
-                // 冷启动这条路径没人初始化渲染器，而 VMActivity 起 JVM 前要读它
-                // VMActivity 跑在单独的进程里，内存里的渲染器状态带不过去，只能写持久设置
-                RendererSettings.renderer.save("opengles3")
-                runCatching {
-                    Renderers.init()
-                    Renderers.setCurrentRenderer(Renderers.getRenderers().first().getUniqueIdentifier())
-                    Log.i(TAG, "[SDLHARNESS] renderer=${Renderers.getCurrentRenderer().getUniqueIdentifier()}")
-                }.onFailure { Log.w(TAG, "[SDLHARNESS] renderer setup failed: ${it.message}") }
+                val natives = File(filesDir, "components/lwjgl/3.4.3/natives/$abi")
+                val lwjglJars = File(filesDir, "components/lwjgl/3.4.3")
+                    .listFiles { f -> f.isFile && f.name.endsWith(".jar") }
+                    ?.joinToString(File.pathSeparator) { it.absolutePath }
+                    .orEmpty()
 
-                Log.i(TAG, "[SDLHARNESS] jar=${jar.absolutePath} bytes=${jar.length()} args=$args")
-                // 直接在本进程起 JVM：VMActivity 在另一个进程里，渲染器和 Surface 都带不过去
-                val launcher = JvmLauncher(
-                    context = this@SdlHarnessActivity,
-                    jvmLaunchInfo = JvmLaunchInfo(jvmArgs = "$args -jar ${jar.absolutePath}", jreName = null, useUserJvm = false),
-                    onExit = { code, signal ->
-                        Log.i(TAG, "[SDLHARNESS] jvm exit code=$code signal=$signal")
-                        dumpLogs()
-                    },
-                    openPath = { }
+                val classpath = listOf(jar.absolutePath, lwjglJars)
+                    .filter { it.isNotEmpty() }
+                    .joinToString(File.pathSeparator)
+                val sdlLib = File(applicationInfo.nativeLibraryDir, "libSDL3.so")
+
+                val command = listOf(
+                    java.absolutePath,
+                    "-cp", classpath,
+                    "-Dorg.lwjgl.sdl.libname=${sdlLib.absolutePath}",
+                    "-Djava.library.path=${natives.absolutePath}",
+                    "-Dorg.lwjgl.util.Debug=true",
+                    "com.sindbad.sdlharness.SdlHarness"
                 )
-                val exitCode = launcher.launch(androidx.compose.ui.unit.IntSize(1280, 720))
-                Log.i(TAG, "[SDLHARNESS] jvm returned $exitCode")
+                Log.i(TAG, "[SDLHARNESS] java=${java.absolutePath} exists=${java.isFile}")
+                Log.i(TAG, "[SDLHARNESS] cmd=" + command.joinToString(" "))
+
+                val libPath = listOf(
+                    File(home, "lib"), File(home, "lib/server"), File(home, "lib/amd64"),
+                    File(home, "lib/amd64/server"), File(home, "lib/aarch64"), File(home, "lib/aarch64/server"),
+                    natives
+                ).filter { it.isDirectory }.joinToString(":") { it.absolutePath }
+
+                withContext(Dispatchers.IO) {
+                    val process = ProcessBuilder(command)
+                        .redirectErrorStream(true)
+                        .also { it.environment()["LD_LIBRARY_PATH"] = libPath }
+                        .start()
+                    process.inputStream.bufferedReader().forEachLine { line ->
+                        Log.i(TAG, "[SDLHARNESS] > $line")
+                    }
+                    val code = process.waitFor()
+                    Log.i(TAG, "[SDLHARNESS] exit=$code")
+                }
             }.onFailure {
                 Log.e(TAG, "[SDLHARNESS] RESULT FAIL launcher: ${it.message}", it)
             }
+            finish()
         }
-    }
-
-    /**
-     * JVM 的输出写在启动器自己的日志里，adb 在 Android 11 上读不到，所以由应用自己读出来。
-     */
-    private fun dumpLogs() {
-        runCatching {
-            val root = getExternalFilesDir(null) ?: return
-            val logs = File(root, "logs").takeIf { it.isDirectory } ?: root
-            val files = logs.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: emptyList()
-            Log.i(TAG, "[SDLHARNESS] log files: " + files.joinToString { "${it.name}:${it.length()}" })
-            files.take(3).forEach { file ->
-                Log.i(TAG, "[SDLHARNESS] log ${file.absolutePath} (${file.length()} bytes)")
-                file.readLines().takeLast(200).forEach { line -> Log.i(TAG, "[SDLHARNESS] | $line") }
-            }
-        }.onFailure { Log.w(TAG, "[SDLHARNESS] could not read the logs: ${it.message}") }
     }
 
     companion object {
