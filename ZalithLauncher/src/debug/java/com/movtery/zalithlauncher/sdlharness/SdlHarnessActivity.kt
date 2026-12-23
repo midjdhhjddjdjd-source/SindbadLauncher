@@ -65,8 +65,14 @@ class SdlHarnessActivity : AppCompatActivity() {
                 val components = File(filesDir, "components")
                 val abi = Architecture.archAsStringAndroid(Architecture.getDeviceArchitecture())
                 val natives = File(components, "lwjgl/3.4.3/natives/$abi").absolutePath
+                // LWJGL 核心本地库也要能被找到：先看 APK 的 lib 目录，再看 3.4.3 组件目录
+                val nativeDirs = "${applicationInfo.nativeLibraryDir}:$natives"
+                listOf(File(applicationInfo.nativeLibraryDir), File(natives)).forEach { dir ->
+                    Log.i(TAG, "[SDLHARNESS] natives ${dir.absolutePath}: " +
+                        (dir.listFiles { f -> f.name.endsWith(".so") }?.joinToString { it.name } ?: "none"))
+                }
                 val args = "-Dorg.lwjgl.sdl.libname=${applicationInfo.nativeLibraryDir}/libSDL3.so " +
-                    "-Djava.library.path=$natives"
+                    "-Djava.library.path=$nativeDirs -Dorg.lwjgl.librarypath=$nativeDirs"
                 // 冷启动这条路径没人初始化渲染器，而 VMActivity 起 JVM 前要读它
                 // VMActivity 跑在单独的进程里，内存里的渲染器状态带不过去，只能写持久设置
                 RendererSettings.renderer.save("opengles3")
