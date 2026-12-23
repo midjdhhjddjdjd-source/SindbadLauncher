@@ -51,14 +51,26 @@ adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
 adb logcat -c
 adb shell am start -n "$PKG/com.movtery.zalithlauncher.ui.activities.SplashActivity" || true
 
-# Wait for something that is not the splash screen, up to 4 minutes (the offline build unpacks runtimes first)
-for i in $(seq 1 48); do
+# 启动屏会要求点一次 Install 才解包运行时；先点，再等它离开启动屏
+for i in $(seq 1 12); do
   sleep 5
+  tap_text '^install$|تثبيت' && echo "tapped install" || true
   focus=$(current_focus)
   echo "focus[$i]=$focus"
   case "$focus" in
     *SplashActivity*) continue ;;
     *"$PKG"*) break ;;
+  esac
+done
+
+# 等启动屏真正消失，最多 8 分钟（离线版要解包四个运行时）
+for i in $(seq 1 96); do
+  focus=$(current_focus)
+  echo "wait[$i]=$focus"
+  case "$focus" in
+    *SplashActivity*) sleep 5 ;;
+    *"$PKG"*) break ;;
+    *) sleep 5 ;;
   esac
 done
 
