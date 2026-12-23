@@ -332,9 +332,21 @@ for m in re.finditer(r'public\s+static\s+(?!native)([A-Za-z0-9_<>\[\]\.]+)\s+([A
 if not stubs:
     print("  no missing callbacks")
     sys.exit(0)
-idx = src.rstrip().rfind('}')
-src = src[:idx] + "\n" + "\n".join(stubs) + "\n}\n"
-open(java_path, 'w').write(src)
+# insert inside the SDLActivity class body, not at the end of the file: the template
+# keeps a second top-level class (SDLMain) after it, and stubs dropped there compile
+# but land on the wrong class, which is exactly the failure we are fixing.
+lines = src.splitlines(True)
+start = next(i for i, l in enumerate(lines) if 'public class SDLActivity' in l)
+depth, end = 0, None
+for i in range(start, len(lines)):
+    depth += lines[i].count('{') - lines[i].count('}')
+    if depth == 0 and i > start:
+        end = i
+        break
+if end is None:
+    sys.exit("could not find the end of the SDLActivity class in " + java_path)
+lines[end:end] = ["\n"] + [st + "\n" for st in stubs]
+open(java_path, 'w').write(''.join(lines))
 print("  added %d callback stubs from their jni_bindings class: %s" % (
     len(stubs), ', '.join(x.split('(')[0].split()[-1] for x in stubs)))
 PY3
