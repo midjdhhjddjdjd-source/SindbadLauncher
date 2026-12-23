@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import com.movtery.zalithlauncher.components.jre.Jre
 import com.movtery.zalithlauncher.components.jre.UnpackJreTask
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
+import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.notification.NotificationChannelData
 import com.movtery.zalithlauncher.notification.NotificationManager
 import com.movtery.zalithlauncher.ui.activities.runJar
@@ -51,6 +52,13 @@ class SdlHarnessActivity : AppCompatActivity() {
                 val natives = File(components, "lwjgl/3.4.3/natives/$abi").absolutePath
                 val args = "-Dorg.lwjgl.sdl.libname=${applicationInfo.nativeLibraryDir}/libSDL3.so " +
                     "-Djava.library.path=$natives"
+                // 冷启动这条路径没人初始化渲染器，而 VMActivity 起 JVM 前要读它
+                runCatching {
+                    Renderers.init()
+                    Renderers.setCurrentRenderer(Renderers.getRenderers().first().uniqueIdentifier)
+                    Log.i(TAG, "[SDLHARNESS] renderer=${Renderers.getCurrentRenderer().uniqueIdentifier}")
+                }.onFailure { Log.w(TAG, "[SDLHARNESS] renderer setup failed: ${it.message}") }
+
                 Log.i(TAG, "[SDLHARNESS] jar=${jar.absolutePath} bytes=${jar.length()} args=$args")
                 runJar(this@SdlHarnessActivity, jar, null, args)
             }.onFailure {
