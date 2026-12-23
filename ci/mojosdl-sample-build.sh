@@ -286,6 +286,39 @@ print("  total: %d rewritten, %d added" % (total_fixed, total_added))
 PY3
 }
 
+
+# Fourth mismatch: their native looks up callbacks on the Activity class that the
+# template does not define - nativeSetupJNI does GetStaticMethodID("onSDLInit") and
+# dies with NoSuchMethodError the same way. Their own jni_bindings class is the
+# reference for what the library expects, so add a no-op stub for each public static
+# method it declares that the template lacks. The stubs only keep registration alive;
+# the control does not depend on them.
+patch_missing_callbacks() { # template java file, their jni_bindings SDLActivity.java
+  python3 - "$1" "$2" <<'PY3'
+import re, sys
+java_path, ref_path = sys.argv[1], sys.argv[2]
+ref = open(ref_path).read()
+src = open(java_path).read()
+stubs = []
+for m in re.finditer(r'public\s+static\s+(?!native)([A-Za-z0-9_<>\[\]\.]+)\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)\s*\{', ref):
+    ret, name, params = m.group(1), m.group(2), m.group(3).strip()
+    if re.search(r'\b' + name + r'\s*\(', src):
+        continue
+    body = {'void': '{ }', 'boolean': '{ return false; }', 'int': '{ return 0; }',
+            'long': '{ return 0; }', 'float': '{ return 0f; }'}.get(ret, '{ return null; }')
+    stubs.append('    // added by the sample control: their native looks this up on the Activity\n'
+                 '    public static %s %s(%s) %s' % (ret, name, params, body))
+if not stubs:
+    print("  no missing callbacks")
+    sys.exit(0)
+idx = src.rstrip().rfind('}')
+src = src[:idx] + "\n" + "\n".join(stubs) + "\n}\n"
+open(java_path, 'w').write(src)
+print("  added %d callback stubs from their jni_bindings class: %s" % (
+    len(stubs), ', '.join(x.split('(')[0].split()[-1] for x in stubs)))
+PY3
+}
+
 make_variant() { # name pkg appid mainlib pkgrename
   local name=$1 pkg=$2 appid=$3 mainlib=$4 rename=$5
   local V="variant-$name"
@@ -303,6 +336,7 @@ make_variant() { # name pkg appid mainlib pkgrename
       | xargs -r sed -i 's/org\.libsdl\.app/git.mojo.sdl/g'
     patch_setupjni "$V/app/src/main/java/git/mojo/sdl/SDLActivity.java" || return 1
     patch_jni_declarations "$V/app/src/main/java/git/mojo/sdl" MojoSDL/src/core/android/SDL_android.c || return 1
+    patch_missing_callbacks "$V/app/src/main/java/git/mojo/sdl/SDLActivity.java" MojoSDL/jni_bindings/src/main/java/git/mojo/sdl/SDLActivity.java || return 1
   fi
   mkdir -p "$V/app/src/main/jniLibs/$ABI"
   cp "$OUT/libSDL3.so" "$OUT/libmojoexec.so" "$V/app/src/main/jniLibs/$ABI/"
@@ -338,6 +372,7 @@ echo "  2. sample-pkgfix / window-probe: sample Java package org.libsdl.app -> g
 echo "     JNI package their own native registers against."
 echo "  3. sample-pkgfix / window-probe: SDL.setupJNI() called before the onCreate version check, because"
 echo "     their libSDL3.so exports only nativeSetupJNI dynamically and binds the rest via RegisterNatives."
-echo "     sample-pkgfix / window-probe also get every JNI declaration taken from their own tables (SDLActivity differs in 4)."
+echo "     sample-pkgfix / window-probe also get every JNI declaration taken from their own tables (SDLActivity differs in 4)"
+echo "     plus a no-op stub for each public static callback their own jni_bindings class declares and theirs lacks."
 echo "  4. window-probe: their main() extended with SDL_CreateWindow + logs (our addition, control stays sample-pkgfix)."
 echo "RESULT OK build"
