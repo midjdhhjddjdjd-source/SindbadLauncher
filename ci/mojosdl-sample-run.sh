@@ -2,6 +2,7 @@
 # Install each sample APK built by ci/mojosdl-sample-build.sh, start their Activity,
 # and collect evidence. Runs on the emulator inside the workflow.
 set -uo pipefail
+err() { echo "::error::$*"; }
 
 OUT=mojosdl-sample-out
 EV=evidence
@@ -49,6 +50,7 @@ for apk in "$OUT"/*.apk; do
 
   if ! adb install -r -t "$apk" >> "$EV/$name-result.txt" 2>&1; then
     echo "INSTALL FAILED" | tee -a "$EV/$name-result.txt"
+    err "$name: adb install failed"
     continue
   fi
 
@@ -85,3 +87,4 @@ done
 adb pull /data/tombstones "$EV/tombstones" >/dev/null 2>&1 || echo "no tombstones pulled"
 ls -l "$EV" | sed 's/^/  /'
 echo "RESULT OK run"
+exit 0

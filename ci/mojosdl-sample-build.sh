@@ -14,6 +14,13 @@
 #      renames the sample's Java package to match their own native.
 set -uo pipefail
 
+# Every failure also becomes a GitHub annotation, because the job log itself needs
+# a token to read; annotations are readable without one.
+err() { echo "::error::$*"; }
+dump() { # logfile lines prefix
+  tail -"${2:-8}" "$1" 2>/dev/null | sed 's/^/::error::  /'
+}
+
 MOJOSDL_SHA="${MOJOSDL_SHA:-b997051f89c348168788730e732979e1af2aa995}"
 MOJOEXEC_SHA="${MOJOEXEC_SHA:-9ec4b836e93900135bad823eaac16ebc81cf6b98}"
 MOJOSDL_REPO="${MOJOSDL_REPO:-https://github.com/MojoLauncher/MojoSDL.git}"
@@ -26,6 +33,7 @@ mkdir -p "$OUT"
 : "${ANDROID_NDK_HOME:=${ANDROID_NDK_LATEST_HOME:-}}"
 if [ -z "${ANDROID_NDK_HOME:-}" ] || [ ! -d "$ANDROID_NDK_HOME" ]; then
   echo "RESULT FAIL no NDK (ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-})"
+  err "no NDK: ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-} ANDROID_NDK_LATEST_HOME=${ANDROID_NDK_LATEST_HOME:-}"
   exit 1
 fi
 TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -36,7 +44,7 @@ echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "${GITHUB_ENV:-/dev/null}"
 # ---------------------------------------------------------------- pinned sources
 fetch() { # repo sha dir
   rm -rf "$3"; git init -q "$3"; git -C "$3" remote add origin "$1"
-  git -C "$3" fetch -q --depth 1 origin "$2" || { echo "RESULT FAIL fetch $1 $2"; exit 1; }
+  git -C "$3" fetch -q --depth 1 origin "$2" || { echo "RESULT FAIL fetch $1 $2"; err "git fetch failed for $1 at $2"; exit 1; }
   git -C "$3" checkout -q FETCH_HEAD
   echo "  $3 = $(git -C "$3" rev-parse HEAD)"
 }
@@ -81,11 +89,11 @@ cmake -S MojoSDL -B "build-$ABI" \
   > "$OUT/configure-$ABI.log" 2>&1
 cfg=$?
 echo "configure exit=$cfg"
-if [ $cfg -ne 0 ]; then tail -40 "$OUT/configure-$ABI.log"; echo "RESULT FAIL configure"; exit 1; fi
+if [ $cfg -ne 0 ]; then tail -40 "$OUT/configure-$ABI.log"; err "MojoSDL cmake configure failed"; dump "$OUT/configure-$ABI.log" 10; echo "RESULT FAIL configure"; exit 1; fi
 cmake --build "build-$ABI" --parallel 4 > "$OUT/build-$ABI.log" 2>&1
 bld=$?
 echo "build exit=$bld"
-if [ $bld -ne 0 ]; then grep -i -m 25 'error:' "$OUT/build-$ABI.log"; echo "RESULT FAIL build"; exit 1; fi
+if [ $bld -ne 0 ]; then grep -i -m 25 'error:' "$OUT/build-$ABI.log"; err "MojoSDL build failed"; dump "$OUT/build-$ABI.log" 10; echo "RESULT FAIL build"; exit 1; fi
 sdlso=$(find "build-$ABI" -name 'libSDL3.so' | head -1)
 [ -n "$sdlso" ] || { echo "RESULT FAIL no libSDL3.so"; exit 1; }
 cp "$sdlso" "$OUT/libSDL3.so"                 # unstripped: kept for addr2line
@@ -106,6 +114,7 @@ CC="$TOOLCHAIN/${ABI}-linux-android${API}-clang"
 build_main() { # src out
   "$CC" -shared -fPIC -O1 -o "$2" "$1" -IMojoSDL/include -L"$OUT" -lSDL3 2>&1 | head -20
   echo "  $(basename "$2") bytes=$(stat -c%s "$2" 2>/dev/null) main-symbol=$("$TOOLCHAIN/llvm-nm" -D --defined-only "$2" 2>/dev/null | grep -c ' T SDL_main$')"
+  [ -f "$2" ] || { err "could not compile $(basename "$2") from $1"; return 1; }
 }
 build_main MojoSDL/android-project/app/jni/src/YourSourceHere.c "$OUT/libmain-sample.so"
 build_main ci/mojosdl-sample-window-probe.c "$OUT/libmain-window.so"
@@ -131,6 +140,9 @@ while i < len(src):
     out.append(line)
     i += 1
 src = ''.join(out)
+# no native build happens here, so the template's pinned NDK is irrelevant and
+# would only make AGP try to resolve it
+src = re.sub(r'\n\s*ndkVersion\s*=.*', '', src)
 src = re.sub(r'namespace\s*=\s*"[^"]*"', 'namespace = "%s"' % pkg, src)
 src = re.sub(r'(versionName\s+"1\.0")', r'\1\n        applicationId "%s"' % appid, src, count=1)
 open(path, 'w').write(src)
@@ -165,6 +177,8 @@ make_variant() { # name pkg appid mainlib pkgrename
   if [ $g -ne 0 ] || [ ! -f "$apk" ]; then
     echo "  RESULT $name FAIL no apk"
     grep -i -m 20 -E 'error|FAILURE|what went wrong' "$OUT/gradle-$name.log" | sed 's/^/    /'
+    err "gradle build failed for $name"
+    grep -i -m 8 -E 'error|FAILURE:|What went wrong|Caused by' "$OUT/gradle-$name.log" | sed 's/^/::error::  /'
     return 1
   fi
   cp "$apk" "$OUT/$name.apk"
@@ -174,8 +188,8 @@ make_variant() { # name pkg appid mainlib pkgrename
 }
 
 make_variant sample-asis   org.libsdl.app  org.libsdl.app         libmain-sample.so no  || echo "note: sample-asis did not build"
-make_variant sample-pkgfix git.mojo.sdl    git.mojo.sdl.sample    libmain-sample.so yes || { echo "RESULT FAIL sample-pkgfix"; exit 1; }
-make_variant window-probe  git.mojo.sdl    git.mojo.sdl.window    libmain-window.so yes || { echo "RESULT FAIL window-probe"; exit 1; }
+make_variant sample-pkgfix git.mojo.sdl    git.mojo.sdl.sample    libmain-sample.so yes || { err "sample-pkgfix did not build"; echo "RESULT FAIL sample-pkgfix"; exit 1; }
+make_variant window-probe  git.mojo.sdl    git.mojo.sdl.window    libmain-window.so yes || { err "window-probe did not build"; echo "RESULT FAIL window-probe"; exit 1; }
 
 echo "=== adaptations applied to their template (nothing else changed)"
 echo "  1. app/build.gradle: dropped the applicationVariants hook that depends on externalNativeBuild;"

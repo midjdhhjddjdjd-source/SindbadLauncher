@@ -22,7 +22,7 @@ on:
       - 'mojosdl-sample-control'
 
 permissions:
-  contents: read
+  contents: write   # only to publish this run's evidence to its own branch
 
 jobs:
   sample:
@@ -51,7 +51,17 @@ jobs:
         env:
           MOJOSDL_SHA: ${{ github.event.inputs.mojosdl_sha || 'b997051f89c348168788730e732979e1af2aa995' }}
           MOJOEXEC_SHA: ${{ github.event.inputs.mojoexec_sha || '9ec4b836e93900135bad823eaac16ebc81cf6b98' }}
-        run: bash ci/mojosdl-sample-build.sh
+        run: |
+          set -o pipefail
+          bash ci/mojosdl-sample-build.sh 2>&1 | tee build.log
+          rc=${PIPESTATUS[0]}
+          {
+            echo "### build exit $rc"
+            echo '```'
+            tail -80 build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
 
       - name: Enable KVM for the emulator
         run: |
@@ -72,7 +82,15 @@ jobs:
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
             -camera-back none -camera-front none
           script: |
-            bash ci/mojosdl-sample-run.sh
+            bash ci/mojosdl-sample-run.sh 2>&1 | tee run.log
+            rc=${PIPESTATUS[0]}
+            {
+              echo "### run exit $rc"
+              echo '```'
+              tail -80 run.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit $rc
 
       - name: Upload evidence
         if: always()
@@ -85,3 +103,22 @@ jobs:
             mojosdl-sample-out/*.apk
             mojosdl-sample-out/*.log
           if-no-files-found: warn
+
+      - name: Publish this run's evidence to its own branch
+        if: always()
+        run: |
+          set -uo pipefail
+          rm -rf pub && mkdir -p pub
+          cp -a build.log pub/ 2>/dev/null || true
+          cp -a run.log pub/ 2>/dev/null || true
+          cp -a evidence pub/ 2>/dev/null || true
+          mkdir -p pub/out
+          cp -a mojosdl-sample-out/*.log pub/out/ 2>/dev/null || true
+          cp -a mojosdl-sample-out/*.so  pub/out/ 2>/dev/null || true
+          du -sh pub || true
+          git config user.email "actions@users.noreply.github.com"
+          git config user.name "sample control CI"
+          git checkout -q -B mojosdl-sample-evidence
+          git add -f pub
+          git commit -q -m "evidence: run ${{ github.run_id }} (${{ job.status }})" || echo "nothing to commit"
+          git push --force origin mojosdl-sample-evidence
