@@ -56,6 +56,20 @@ class SdlHarnessActivity : AppCompatActivity() {
                         ).run()
                     }.onFailure { Log.w(TAG, "[SDLHARNESS] cacio unpack failed: ${it.message}") }
                 }
+                // harness 的 jar 是 LWJGL 3.4.3，而应用自带的本地库是 3.3.3（没有 SDL 模块），
+                // 所以要把 3.4.3 的原生包也解出来，否则 LWJGL 找不到 liblwjgl.so
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        com.movtery.zalithlauncher.components.UnpackComponentsTask(
+                            this@SdlHarnessActivity,
+                            com.movtery.zalithlauncher.components.Components.LWJGL343
+                        ).run()
+                    }.onFailure { Log.w(TAG, "[SDLHARNESS] lwjgl 3.4.3 unpack failed: ${it.message}") }
+                }
+                val lwjgl343 = File(filesDir, "components/lwjgl/3.4.3/natives")
+                Log.i(TAG, "[SDLHARNESS] lwjgl343 dir=${lwjgl343.absolutePath} exists=${lwjgl343.isDirectory} " +
+                    "abis=" + (lwjgl343.list()?.joinToString() ?: "none"))
+
                 val cacioDir = File(filesDir, "components/caciocavallo")
                 Log.i(TAG, "[SDLHARNESS] cacio dir=${cacioDir.absolutePath} exists=${cacioDir.isDirectory} jars=" +
                     (cacioDir.listFiles { f -> f.isFile && f.name.endsWith(".jar") }?.joinToString { it.name } ?: "none"))
