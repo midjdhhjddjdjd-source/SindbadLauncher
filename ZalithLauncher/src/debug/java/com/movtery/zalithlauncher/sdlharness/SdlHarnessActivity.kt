@@ -15,7 +15,8 @@ import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.notification.NotificationChannelData
 import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.notification.NotificationManager
-import com.movtery.zalithlauncher.ui.activities.runJar
+import com.movtery.zalithlauncher.game.launch.JvmLaunchInfo
+import com.movtery.zalithlauncher.game.launch.JvmLauncher
 import com.movtery.zalithlauncher.utils.device.Architecture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,7 +64,15 @@ class SdlHarnessActivity : AppCompatActivity() {
                 }.onFailure { Log.w(TAG, "[SDLHARNESS] renderer setup failed: ${it.message}") }
 
                 Log.i(TAG, "[SDLHARNESS] jar=${jar.absolutePath} bytes=${jar.length()} args=$args")
-                runJar(this@SdlHarnessActivity, jar, null, args)
+                // 直接在本进程起 JVM：VMActivity 在另一个进程里，渲染器和 Surface 都带不过去
+                val launcher = JvmLauncher(
+                    context = this@SdlHarnessActivity,
+                    jvmLaunchInfo = JvmLaunchInfo(jvmArgs = "$args -jar ${jar.absolutePath}", jreName = null, useUserJvm = false),
+                    onExit = { code, signal -> Log.i(TAG, "[SDLHARNESS] jvm exit code=$code signal=$signal") },
+                    openPath = { }
+                )
+                val exitCode = launcher.launch(androidx.compose.ui.unit.IntSize(1280, 720))
+                Log.i(TAG, "[SDLHARNESS] jvm returned $exitCode")
             }.onFailure {
                 Log.e(TAG, "[SDLHARNESS] RESULT FAIL launcher: ${it.message}", it)
             }
