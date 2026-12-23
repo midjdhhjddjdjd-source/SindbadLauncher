@@ -5,7 +5,10 @@
 package com.movtery.zalithlauncher.sdlharness
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import com.movtery.zalithlauncher.components.jre.Jre
 import com.movtery.zalithlauncher.components.jre.UnpackJreTask
@@ -24,33 +27,75 @@ import java.io.File
 
 /**
  * 把 harness 的 jar 放进缓存，确保有 Java 8 可用，然后交给启动器自己的 JVM 启动路径去跑。
- * VMActivity 负责把 Surface 交给 SDL，所以这里不自己造窗口。
+ * 他们自己的 SDLActivity 负责建 Surface，所以这里不自己造窗口，只等它的 Surface 真的可用。
  */
 class ProbeActivity : org.libsdl.app.SDLActivity() {
     private var started = false
+    private var pollScheduled = false
+    private var pollCount = 0
+    private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 这里不再自己造 Surface：MojoSDL 的 SDLActivity 自己建 SDLSurface，
-        // 也自己维护 Android_WindowAvailable；我们只在它的窗口有焦点之后启动 JVM。
+        // 屏幕别灭：Surface 一销毁就再也等不到了
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Log.w(TAG, "[SDLHARNESS] PROBE BUILD: SDL host is MojoSDL's; input, cursor and gamepad are STUBBED. " +
             "This answers only whether their host can create a window in our process - it is not a working integration.")
         Log.i(TAG, "[SDLHARNESS] probe created, superclass=${this.javaClass.superclass?.name}")
         logSdlMappings("probe onCreate")
     }
 
-    // 他们的 Activity 自己实现 SurfaceHolder.Callback；surface 一建好就开始跑 JVM，
-    // onWindowFocusChanged 只当兜底（上一轮它没触发，窗口其实已经建好了）。
-    override fun surfaceCreated(holder: android.view.SurfaceHolder) {
-        super.surfaceCreated(holder)
-        Log.i(TAG, "[SDLHARNESS] probe surfaceCreated from their Activity")
-        maybeStart()
+    // 他们自己实现了 SurfaceHolder.Callback（在 SDLSurface 里），Activity 上没有 surfaceCreated 可重写，
+    // 所以这里改成轮询他们自己的 Surface：onResume 之后开始，onWindowFocusChanged 只用来记一行日志。
+    override fun onResume() {
+        super.onResume()
+        Log.i(TAG, "[SDLHARNESS] probe onResume, polling for their surface")
+        startSurfacePoll()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        Log.i(TAG, "[SDLHARNESS] probe onWindowFocusChanged hasFocus=$hasFocus")
         if (!hasFocus) return
-        maybeStart()
+        startSurfacePoll()
+    }
+
+    private fun startSurfacePoll() {
+        if (started || pollScheduled) return
+        pollScheduled = true
+        handler.postDelayed(surfacePoll, POLL_INTERVAL_MS)
+    }
+
+    /**
+     * 等他们的 SDLSurface 真的拿到可用的 Surface（surfaceCreated 和 surfaceChanged 都过了）再起 JVM。
+     * 起之前把 surface 的类名、非空、isValid 和尺寸写进日志：这一行就是这个探针要证明的前提。
+     */
+    private val surfacePoll = object : Runnable {
+        override fun run() {
+            if (started) return
+            pollCount++
+            val surface = org.libsdl.app.SDLActivity.getNativeSurface()
+            val size = surface?.let { "${it.width}x${it.height}" } ?: "none"
+            if (surface != null && surface.isValid && surface.width > 0 && surface.height > 0) {
+                Log.i(TAG, "[SDLHARNESS] SURFACE READY before JVM start: class=${surface.javaClass.name} " +
+                    "nonNull=true isValid=true size=$size focus=${org.libsdl.app.SDLActivity.mHasFocus} " +
+                    "resumed=${org.libsdl.app.SDLActivity.mIsResumedCalled} polls=$pollCount")
+                maybeStart()
+                return
+            }
+            if (pollCount % 10 == 0) {
+                Log.i(TAG, "[SDLHARNESS] waiting for their surface: polls=$pollCount " +
+                    "class=${surface?.javaClass?.name ?: "null"} nonNull=${surface != null} " +
+                    "isValid=${surface?.isValid} size=$size")
+            }
+            if (pollCount >= MAX_POLLS) {
+                Log.e(TAG, "[SDLHARNESS] RESULT FAIL surface never became usable after " +
+                    "${MAX_POLLS * POLL_INTERVAL_MS / 1000}s: class=${surface?.javaClass?.name ?: "null"} " +
+                    "nonNull=${surface != null} isValid=${surface?.isValid} size=$size - not starting the JVM")
+                return
+            }
+            handler.postDelayed(this, POLL_INTERVAL_MS)
+        }
     }
 
     private fun maybeStart() {
@@ -59,6 +104,19 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
         Log.i(TAG, "[SDLHARNESS] probe window ready, starting the game JVM")
         logSdlMappings("probe start")
         startHarness()
+    }
+
+    /**
+     * 起 JVM 之前再看一眼 surface：解包那段时间里它可能已经被销毁。
+     */
+    private fun logSurfaceNow(label: String) {
+        runCatching {
+            val surface = org.libsdl.app.SDLActivity.getNativeSurface()
+            val size = if (surface == null) "none" else "${surface.width}x${surface.height}"
+            Log.i(TAG, "[SDLHARNESS] surface $label: class=${surface?.javaClass?.name ?: "null"} " +
+                "nonNull=${surface != null} isValid=${surface?.isValid} size=$size " +
+                "focus=${org.libsdl.app.SDLActivity.mHasFocus} resumed=${org.libsdl.app.SDLActivity.mIsResumedCalled}")
+        }.onFailure { Log.w(TAG, "[SDLHARNESS] could not read the surface state: ${it.message}") }
     }
 
     private fun startHarness() {
@@ -129,6 +187,7 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
                 }.onFailure { Log.w(TAG, "[SDLHARNESS] renderer setup failed: ${it.message}") }
 
                 Log.i(TAG, "[SDLHARNESS] jar=${jar.absolutePath} bytes=${jar.length()} args=$args")
+                logSurfaceNow("right before the JVM start")
                 // 直接在本进程起 JVM：VMActivity 在另一个进程里，渲染器和 Surface 都带不过去
                 val launcher = JvmLauncher(
                     context = this@ProbeActivity,
@@ -182,5 +241,8 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
 
     companion object {
         private const val TAG = "SDLHARNESS"
+        private const val POLL_INTERVAL_MS = 100L
+        private const val MAX_POLLS = 200
     }
 }
+

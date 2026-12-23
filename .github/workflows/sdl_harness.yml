@@ -137,3 +137,4 @@ jobs:
             logcat.txt
             jvmlogs.txt
             jvm-*
+            mojosdl-out/libSDL3-x86_64.so
