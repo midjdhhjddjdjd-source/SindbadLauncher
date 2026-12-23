@@ -338,6 +338,8 @@ android {
     // 不设这个属性时行为与原来完全一致。
     if ((findProperty("probe") as String?)?.toBoolean() == true) {
         sourceSets.getByName("debug").java.srcDir("src/probe")
+        // ProbeActivity 是 Kotlin，AGP 的 java.srcDir 不保证把 .kt 交给 Kotlin 编译，两个都加上
+        sourceSets.getByName("debug").kotlin.srcDir("src/probe")
         // 只排除 main 源集里的这三个文件（探针在 src/probe 提供同名类），
         // 按绝对路径匹配，避免把 src/probe 里的替换版一起排掉。
         tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
