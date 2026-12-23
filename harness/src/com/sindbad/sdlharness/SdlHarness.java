@@ -44,7 +44,7 @@ public final class SdlHarness {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 SDL_Event out = SDL_Event.calloc(stack);
                 out.type(SDLEvents.SDL_EVENT_USER);
-                boolean pushed = SDLEvents.SDL_PushEvent(out);
+                int pushed = SDLEvents.SDL_PushEvent(out);
                 log("step=push_event ok=" + pushed);
                 SDLEvents.SDL_PumpEvents();
                 SDL_Event in = SDL_Event.calloc(stack);
