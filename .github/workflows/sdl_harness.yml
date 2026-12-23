@@ -81,8 +81,11 @@ jobs:
             bash ci/mojosdl-build.sh
             cp mojosdl-out/libSDL3-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libSDL3.so
             cp mojosdl-out/libmojoexec-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libmojoexec.so
-            cp -r MojoSDL/jni_bindings/src/main/java/git ZalithLauncher/src/debug/java/
             cp -r MojoSDL/android-project/app/src/main/java/org ZalithLauncher/src/debug/java/
+            # 探针的宿主不能停在 org.libsdl.app：libSDL3.so 把整张 JNI 表注册在
+            # git/mojo/sdl/SDLActivity 上，只导出 nativeSetupJNI。这个脚本把模板 Java
+            # 搬进那个包，并补上 control（51463340274）验证过的三处契约修正。
+            MOJOSDL_DIR=$PWD/MojoSDL bash ci/mojosdl-probe-host.sh
             echo "revision: $(git -C MojoSDL rev-parse HEAD)"
           else
             # MojoLauncher 发布版 justicia-h2 里自带的 x86_64 库，以及它对应的 host 源码
@@ -96,14 +99,21 @@ jobs:
             git -C /tmp/mojosdl-rel remote add origin https://github.com/MojoLauncher/MojoSDL.git
             git -C /tmp/mojosdl-rel fetch -q --depth 1 origin b997051f89c348168788730e732979e1af2aa995
             git -C /tmp/mojosdl-rel checkout -q FETCH_HEAD
-            cp -r /tmp/mojosdl-rel/jni_bindings/src/main/java/git ZalithLauncher/src/debug/java/
+            cp -r /tmp/mojosdl-rel/android-project/app/src/main/java/org ZalithLauncher/src/debug/java/
+            MOJOSDL_DIR=/tmp/mojosdl-rel bash ci/mojosdl-probe-host.sh
             echo "revision: $(git -C /tmp/mojosdl-rel rev-parse HEAD)"
           fi
           echo "=== native libs going into the debug APK"
           sha256sum ZalithLauncher/src/debug/jniLibs/x86_64/*.so
           ls -l ZalithLauncher/src/debug/jniLibs/x86_64/
-          echo "=== host classes staged"
-          find ZalithLauncher/src/debug/java/git -name '*.java' | wc -l
+          echo "=== host classes staged (git.mojo.sdl)"
+          find ZalithLauncher/src/debug/java/git -name '*.java' | sort | sed 's/^/  /'
+          grep -q 'SDL.setupJNI(getInitSubsystems());' \
+            ZalithLauncher/src/debug/java/git/mojo/sdl/SDLActivity.java \
+            || { echo "RESULT FAIL host is missing the setupJNI fix"; exit 1; }
+          grep -rl 'org\.libsdl' ZalithLauncher/src/debug/java/git/ \
+            && { echo "RESULT FAIL host still references org.libsdl"; exit 1; } \
+            || echo "host package: git.mojo.sdl only"
 
       - name: Build debug APK (x86_64, runtimes bundled)
         run: |
@@ -138,3 +148,4 @@ jobs:
             jvmlogs.txt
             jvm-*
             mojosdl-out/libSDL3-x86_64.so
+

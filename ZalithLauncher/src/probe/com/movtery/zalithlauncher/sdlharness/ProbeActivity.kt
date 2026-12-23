@@ -27,9 +27,17 @@ import java.io.File
 
 /**
  * 把 harness 的 jar 放进缓存，确保有 Java 8 可用，然后交给启动器自己的 JVM 启动路径去跑。
- * 他们自己的 SDLActivity 负责建 Surface，所以这里不自己造窗口，只等它的 Surface 真的可用。
+ * 宿主是 git.mojo.sdl.SDLActivity：他们自己的 SDLActivity 负责建 Surface，所以这里不自己造窗口，
+ * 只等它的 Surface 真的可用。
+ *
+ * 为什么不是 org.libsdl.app：libSDL3.so 把整张 JNI 表注册在 git/mojo/sdl/SDLActivity 上
+ * （SDL_android.c: SDL_JAVA_PREFIX git_mojo_sdl），而且只导出 nativeSetupJNI 一个符号，
+ * 其余靠 RegisterNatives。他们 android-project 模板的 Java 在 org.libsdl.app，
+ * 于是 org.libsdl.app.SDLActivity.nativeGetVersion() 没有实现，onCreate 里就抛 UnsatisfiedLinkError。
+ * 所以构建时用 ci/mojosdl-probe-host.sh 把模板 Java 搬进 git.mojo.sdl 并补上契约
+ * （setupJNI 提前、按他们的 JNINativeMethod 表校正声明、补齐回调），探针继承的就是它。
  */
-class ProbeActivity : org.libsdl.app.SDLActivity() {
+class ProbeActivity : git.mojo.sdl.SDLActivity() {
     private var started = false
     private var pollScheduled = false
     private var pollCount = 0
@@ -70,9 +78,9 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
      * 每个字段单独 runCatching：没注册的 native 方法只让这一项变成 unavailable，不影响别的。
      */
     private fun hostState(): String = listOf(
-        runCatching { "brokenLibraries=${org.libsdl.app.SDLActivity.mBrokenLibraries}" },
-        runCatching { "compiledSubsystems=0x${Integer.toHexString(org.libsdl.app.SDLActivity.nativeGetCompiledSubsystems())}" },
-        runCatching { "surfaceNull=${org.libsdl.app.SDLActivity.getNativeSurface() == null}" }
+        runCatching { "brokenLibraries=${git.mojo.sdl.SDLActivity.mBrokenLibraries}" },
+        runCatching { "compiledSubsystems=0x${Integer.toHexString(git.mojo.sdl.SDLActivity.nativeGetCompiledSubsystems())}" },
+        runCatching { "surfaceNull=${git.mojo.sdl.SDLActivity.getNativeSurface() == null}" }
     ).joinToString(" ") { it.getOrElse { e -> "unavailable(${e::class.java.simpleName})" } }
 
     // 他们自己实现了 SurfaceHolder.Callback（在 SDLSurface 里），Activity 上没有 surfaceCreated 可重写，
@@ -113,15 +121,15 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
         override fun run() {
             if (started) return
             pollCount++
-            val surface = org.libsdl.app.SDLActivity.getNativeSurface()
+            val surface = git.mojo.sdl.SDLActivity.getNativeSurface()
             // android.view.Surface 上没有公开的 width/height（只有 SurfaceView 才有），
             // 尺寸只能从 decorView 取：他们的 SDLSurface 就是 content view，两者同尺寸。
             val (decorW, decorH) = surfaceSize()
             val size = if (surface == null) "none" else "${decorW}x${decorH}(decorView)"
             if (surface != null && surface.isValid && decorW > 0 && decorH > 0) {
                 Log.i(TAG, "[SDLHARNESS] SURFACE READY before JVM start: class=${surface.javaClass.name} " +
-                    "nonNull=true isValid=true size=$size focus=${org.libsdl.app.SDLActivity.mHasFocus} " +
-                    "resumed=${org.libsdl.app.SDLActivity.mIsResumedCalled} polls=$pollCount")
+                    "nonNull=true isValid=true size=$size focus=${git.mojo.sdl.SDLActivity.mHasFocus} " +
+                    "resumed=${git.mojo.sdl.SDLActivity.mIsResumedCalled} polls=$pollCount")
                 maybeStart()
                 return
             }
@@ -154,12 +162,12 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
      */
     private fun logSurfaceNow(label: String) {
         runCatching {
-            val surface = org.libsdl.app.SDLActivity.getNativeSurface()
+            val surface = git.mojo.sdl.SDLActivity.getNativeSurface()
             val (decorW, decorH) = surfaceSize()
             val size = if (surface == null) "none" else "${decorW}x${decorH}(decorView)"
             Log.i(TAG, "[SDLHARNESS] surface $label: class=${surface?.javaClass?.name ?: "null"} " +
                 "nonNull=${surface != null} isValid=${surface?.isValid} size=$size " +
-                "focus=${org.libsdl.app.SDLActivity.mHasFocus} resumed=${org.libsdl.app.SDLActivity.mIsResumedCalled}")
+                "focus=${git.mojo.sdl.SDLActivity.mHasFocus} resumed=${git.mojo.sdl.SDLActivity.mIsResumedCalled}")
         }.onFailure { Log.w(TAG, "[SDLHARNESS] could not read the surface state: ${it.message}") }
     }
 
@@ -289,4 +297,5 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
         private const val MAX_POLLS = 200
     }
 }
+
 
