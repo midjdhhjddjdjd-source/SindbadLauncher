@@ -337,8 +337,14 @@ android {
     // -Pprobe=true 时把 SDL 宿主换成 MojoSDL 的 org.libsdl.app（见 sdl-harness 工作流）。
     // 不设这个属性时行为与原来完全一致。
     if ((findProperty("probe") as String?)?.toBoolean() == true) {
-        sourceSets["main"].java.exclude("org/libsdl/app/**")
         sourceSets.getByName("debug").java.srcDir("src/probe")
+        // 编译期排除我们自己的 SDL 宿主，改由 debug 源集里的 MojoSDL 宿主提供同名类
+        tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+            exclude("org/libsdl/app/**")
+        }
+        tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+            exclude("org/libsdl/app/**")
+        }
     }
 
     compileOptions {
