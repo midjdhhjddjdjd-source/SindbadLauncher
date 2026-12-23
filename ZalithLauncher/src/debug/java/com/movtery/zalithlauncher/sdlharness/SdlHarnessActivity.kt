@@ -89,6 +89,8 @@ class SdlHarnessActivity : AppCompatActivity() {
                 )
                 val exitCode = launcher.launch(androidx.compose.ui.unit.IntSize(1280, 720))
                 Log.i(TAG, "[SDLHARNESS] jvm returned $exitCode")
+                // JLI 返回 1 时 onExit 回调不会被调用，所以这里主动把 jli.log 读出来
+                dumpLogs()
             }.onFailure {
                 Log.e(TAG, "[SDLHARNESS] RESULT FAIL launcher: ${it.message}", it)
             }
