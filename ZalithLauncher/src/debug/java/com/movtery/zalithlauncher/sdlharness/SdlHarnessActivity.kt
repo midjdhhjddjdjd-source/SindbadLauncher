@@ -46,6 +46,19 @@ class SdlHarnessActivity : AppCompatActivity() {
                     }
                 }
                 Log.i(TAG, "[SDLHARNESS] java8=${RuntimesManager.getExactJreName(8)}")
+                // 启动器拼 -Xbootclasspath/p:<cacio jars> 时依赖这个组件已解包；
+                // 没解包时参数会退化成裸的 -Xbootclasspath/p，Java 8 的 JLI 会直接 exit(1)
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        com.movtery.zalithlauncher.components.UnpackComponentsTask(
+                            this@SdlHarnessActivity,
+                            com.movtery.zalithlauncher.components.Components.CACIOCAVALLO
+                        ).run()
+                    }.onFailure { Log.w(TAG, "[SDLHARNESS] cacio unpack failed: ${it.message}") }
+                }
+                val cacioDir = File(filesDir, "components/caciocavallo")
+                Log.i(TAG, "[SDLHARNESS] cacio dir=${cacioDir.absolutePath} exists=${cacioDir.isDirectory} jars=" +
+                    (cacioDir.listFiles { f -> f.isFile && f.name.endsWith(".jar") }?.joinToString { it.name } ?: "none"))
                 // GameService 起前台服务要有通知渠道，冷启动这条路径没人建过，先补上
                 NotificationManager.createNotificationChannel(this@SdlHarnessActivity, NotificationChannelData.GAME_SERVICE_CHANNEL)
 
@@ -89,6 +102,12 @@ class SdlHarnessActivity : AppCompatActivity() {
         runCatching {
             val root = getExternalFilesDir(null) ?: return
             val logs = File(root, "logs").takeIf { it.isDirectory } ?: root
+            // JLI 的报错走 stderr，jre_launcher.c 把它重定向到了 $TMPDIR/jli.log
+            runCatching {
+                val jli = File(cacheDir, "jli.log")
+                Log.i(TAG, "[SDLHARNESS] jli.log exists=${jli.isFile} bytes=${jli.length()}")
+                if (jli.isFile) jli.readLines().takeLast(80).forEach { line -> Log.i(TAG, "[SDLHARNESS] JLI| $line") }
+            }
             val files = logs.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: emptyList()
             Log.i(TAG, "[SDLHARNESS] log files: " + files.joinToString { "${it.name}:${it.length()}" })
             files.take(3).forEach { file ->

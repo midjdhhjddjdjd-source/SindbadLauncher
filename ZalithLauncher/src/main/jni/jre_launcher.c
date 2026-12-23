@@ -170,6 +170,15 @@ static jint launchJVM(int margc, char** margv) {
 
    LOG_TO_D("Calling JLI_Launch");
 
+   // JLI 的报错只写 stderr，进程一退就没了；转到应用缓存目录里的文件，跑完由应用读出来
+   const char *tmpdir = getenv("TMPDIR");
+   if (tmpdir != NULL) {
+       char jli_log[512];
+       snprintf(jli_log, sizeof(jli_log), "%s/jli.log", tmpdir);
+       HLOG("redirecting JLI stdout/stderr to %s", jli_log);
+       freopen(jli_log, "a", stdout);
+       freopen(jli_log, "a", stderr);
+   }
    HLOG("calling JLI_Launch");
    jint jli_result = pJLI_Launch(margc, margv,
                    0, NULL, // sizeof(const_jargs) / sizeof(char *), const_jargs,
