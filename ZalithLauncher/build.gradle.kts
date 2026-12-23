@@ -338,16 +338,20 @@ android {
     // 不设这个属性时行为与原来完全一致。
     if ((findProperty("probe") as String?)?.toBoolean() == true) {
         sourceSets.getByName("debug").java.srcDir("src/probe")
-        // 编译期排除我们自己的 SDL 宿主，改由 debug 源集里的 MojoSDL 宿主提供同名类
+        // 只排除 main 源集里的这三个文件（探针在 src/probe 提供同名类），
+        // 按绝对路径匹配，避免把 src/probe 里的替换版一起排掉。
         tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
-            exclude("org/libsdl/app/**")
-            // 这两个文件和宿主强耦合，探针版本放在 src/probe 里（带 PROBE STUB 注释），
-            // 只在这个变体里替换 main 的实现。
-            exclude("org/lwjgl/glfw/CallbackBridge.java")
-            exclude("com/movtery/zalithlauncher/ui/control/input/TouchCharInput.java")
+            exclude { el ->
+                val p = el.file.absolutePath.replace('\\', '/')
+                p.contains("/src/main/java/org/libsdl/app/") ||
+                    p.endsWith("/src/main/java/org/lwjgl/glfw/CallbackBridge.java") ||
+                    p.endsWith("/src/main/java/com/movtery/zalithlauncher/ui/control/input/TouchCharInput.java")
+            }
         }
         tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-            exclude("org/libsdl/app/**")
+            exclude { el ->
+                el.file.absolutePath.replace('\\', '/').contains("/src/main/java/org/libsdl/app/")
+            }
         }
     }
 
