@@ -183,7 +183,6 @@ object LwjglOnDemand {
                         output.parentFile?.mkdirs()
                         FileOutputStream(output).use { tar.copyTo(it) }
                     }
-                    tar.closeEntry()
                 }
             }
             val manifest = readManifest(File(staging, MANIFEST_FILE))
