@@ -52,9 +52,11 @@ jobs:
           MOJOSDL_SHA: ${{ github.event.inputs.mojosdl_sha || 'b997051f89c348168788730e732979e1af2aa995' }}
           MOJOEXEC_SHA: ${{ github.event.inputs.mojoexec_sha || '9ec4b836e93900135bad823eaac16ebc81cf6b98' }}
         run: |
-          set -o pipefail
-          bash ci/mojosdl-sample-build.sh 2>&1 | tee build.log
-          rc=${PIPESTATUS[0]}
+          # no PIPESTATUS and no pipefail here: the emulator step is run by the action
+          # under /bin/sh, so the same shape is used in both places and stays portable
+          bash ci/mojosdl-sample-build.sh > build.log 2>&1
+          rc=$?
+          cat build.log
           {
             echo "### build exit $rc"
             echo '```'
@@ -82,8 +84,9 @@ jobs:
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
             -camera-back none -camera-front none
           script: |
-            bash ci/mojosdl-sample-run.sh 2>&1 | tee run.log
-            rc=${PIPESTATUS[0]}
+            bash ci/mojosdl-sample-run.sh > run.log 2>&1
+            rc=$?
+            cat run.log
             {
               echo "### run exit $rc"
               echo '```'
