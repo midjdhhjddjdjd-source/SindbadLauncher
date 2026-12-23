@@ -88,14 +88,13 @@ class SdlHarnessActivity : AppCompatActivity() {
     private fun dumpLogs() {
         runCatching {
             val root = getExternalFilesDir(null) ?: return
-            root.walkTopDown().filter { it.isFile && it.length() < 4L * 1024 * 1024 }.take(20).forEach { file ->
+            val logs = File(root, "logs").takeIf { it.isDirectory } ?: root
+            val files = logs.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: emptyList()
+            Log.i(TAG, "[SDLHARNESS] log files: " + files.joinToString { "${it.name}:${it.length()}" })
+            files.take(3).forEach { file ->
                 Log.i(TAG, "[SDLHARNESS] log ${file.absolutePath} (${file.length()} bytes)")
-                file.readLines().takeLast(120).forEach { line -> Log.i(TAG, "[SDLHARNESS] | $line") }
+                file.readLines().takeLast(200).forEach { line -> Log.i(TAG, "[SDLHARNESS] | $line") }
             }
         }.onFailure { Log.w(TAG, "[SDLHARNESS] could not read the logs: ${it.message}") }
-    }
-
-    companion object {
-        private const val TAG = "SDLHARNESS"
     }
 }
