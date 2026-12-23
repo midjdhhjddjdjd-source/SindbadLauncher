@@ -1,7 +1,7 @@
 package com.sindbad.sdlharness;
 
 import org.lwjgl.sdl.SDLError;
-import org.lwjgl.sdl.SDLEvent;
+import org.lwjgl.sdl.SDL_Event;
 import org.lwjgl.sdl.SDLEvents;
 import org.lwjgl.sdl.SDLInit;
 import org.lwjgl.sdl.SDLVideo;
@@ -42,12 +42,12 @@ public final class SdlHarness {
 
             step = 3;
             try (MemoryStack stack = MemoryStack.stackPush()) {
-                SDLEvent out = SDLEvent.calloc(stack);
+                SDL_Event out = SDL_Event.calloc(stack);
                 out.type(SDLEvents.SDL_EVENT_USER);
                 boolean pushed = SDLEvents.SDL_PushEvent(out);
                 log("step=push_event ok=" + pushed);
                 SDLEvents.SDL_PumpEvents();
-                SDLEvent in = SDLEvent.calloc(stack);
+                SDL_Event in = SDL_Event.calloc(stack);
                 int polled = SDLEvents.SDL_PollEvent(in);
                 int type = polled > 0 ? in.type() : -1;
                 log("step=poll_event count=" + polled + " type=" + type);
