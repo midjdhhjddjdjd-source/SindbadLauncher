@@ -29,6 +29,16 @@ echo "license: $(head -1 "$SRC/LICENSE.txt")"
 # MojoSDL 的 CMakeLists 在 export() 里引用了一个本项目里并不存在的 mojoexec 目标
 # （Mojo 自己的集成库提供的）。用 CMAKE_PROJECT_INCLUDE 补一个空的 INTERFACE 目标，
 # 不改上游源码就能配置通过。
+# MojoSDL 依赖 MojoLauncher/mojoexec（MIT）的头文件和库：先按同一 ABI 构建它
+MOJOEXEC_REPO="${MOJOEXEC_REPO:-https://github.com/MojoLauncher/mojoexec.git}"
+MOJOEXEC_SHA="${MOJOEXEC_SHA:-52e770a6699b44ed708f74316e01fc43a98666da}"
+rm -rf MojoExec
+git init -q MojoExec
+git -C MojoExec remote add origin "$MOJOEXEC_REPO"
+git -C MojoExec fetch -q --depth 1 origin "$MOJOEXEC_SHA" || { echo "RESULT FAIL fetch mojoexec"; exit 1; }
+git -C MojoExec checkout -q FETCH_HEAD
+echo "mojoexec $(git -C MojoExec rev-parse HEAD) license=$(head -1 MojoExec/LICENSE)"
+
 STUB="$PWD/mojoexec-stub.cmake"
 cat > "$STUB" <<'CMAKE'
 if(NOT TARGET mojoexec)
@@ -42,8 +52,21 @@ for ABI in arm64-v8a x86_64; do
   echo "================ build $ABI"
   BUILD="build-$ABI"
   rm -rf "$BUILD"
+  MJB="mjbuild-$ABI"
+  rm -rf "$MJB"
+  cmake -S MojoExec -B "$MJB" \
+    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release \
+    > "$OUT/mojoexec-configure-$ABI.log" 2>&1
+  echo "mojoexec configure exit=$?"
+  cmake --build "$MJB" --parallel 4 > "$OUT/mojoexec-build-$ABI.log" 2>&1
+  echo "mojoexec build exit=$?"
+  ls -l "$MJB"/*.so 2>/dev/null | sed 's/^/  /'
+  for f in "$MJB"/lib*.so; do [ -f "$f" ] && cp "$f" "$OUT/$(basename "$f" .so)-$ABI.so"; done
   cmake -S "$SRC" -B "$BUILD" \
     -DCMAKE_PROJECT_INCLUDE="$STUB" \
+    -DCMAKE_C_FLAGS="-I$PWD/MojoExec/include" \
+    -DCMAKE_SHARED_LINKER_FLAGS="-L$PWD/$MJB -lmojoexec" \
     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$ABI" \
     -DANDROID_PLATFORM=android-24 \
