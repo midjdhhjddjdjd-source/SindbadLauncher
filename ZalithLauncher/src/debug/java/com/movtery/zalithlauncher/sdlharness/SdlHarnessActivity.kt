@@ -49,12 +49,14 @@ class SdlHarnessActivity : AppCompatActivity() {
                 if (started) return
                 started = true
                 Log.i(TAG, "[SDLHARNESS] surface created valid=${holder.surface.isValid}")
+                logSdlMappings("before attach")
                 runCatching {
                     val host = git.mojo.sdl.HarnessBridge.attach(this@SdlHarnessActivity, holder.surface)
                     Log.i(TAG, "[SDLHARNESS] MojoSDL host attached to our Surface via $host")
                 }.onFailure {
                     Log.e(TAG, "[SDLHARNESS] MojoSDL host attach failed: ${it.message}", it)
                 }
+                logSdlMappings("after attach")
                 startHarness()
             }
 
@@ -176,6 +178,15 @@ class SdlHarnessActivity : AppCompatActivity() {
                 file.readLines().takeLast(200).forEach { line -> Log.i(TAG, "[SDLHARNESS] | $line") }
             }
         }.onFailure { Log.w(TAG, "[SDLHARNESS] could not read the logs: ${it.message}") }
+    }
+
+    /** 记录 libSDL3 在进程里被映射了几次、来自哪个路径。 */
+    private fun logSdlMappings(whenLabel: String) {
+        runCatching {
+            val lines = File("/proc/self/maps").readLines().filter { it.contains("libSDL3") || it.contains("libmojoexec") }
+            Log.i(TAG, "[SDLHARNESS] maps $whenLabel: ${lines.size} mapping(s)")
+            lines.forEach { Log.i(TAG, "[SDLHARNESS] map $whenLabel| $it") }
+        }.onFailure { Log.w(TAG, "[SDLHARNESS] could not read maps: ${it.message}") }
     }
 
     companion object {

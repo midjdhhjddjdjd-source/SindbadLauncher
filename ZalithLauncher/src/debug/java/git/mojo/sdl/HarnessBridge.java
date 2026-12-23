@@ -1,9 +1,13 @@
 /*
  * Sindbad Launcher - debug-only bridge into MojoSDL's host.
  *
- * MojoSDL 的 host 类在仓库里改过名：发布版（MojoSDL b997051）叫 git.mojo.sdl.SDLActivity，
- * main（4c885be）叫 git.mojo.sdl.SDL。两个版本都把 setContext 声明成包内可见，
- * 所以这个桥必须放在同一个包里，并用反射兼容两种类名。
+ * MojoSDL 的 host 类改过名：发布版（MojoSDL b997051）叫 git.mojo.sdl.SDLActivity，
+ * main（4c885be）叫 git.mojo.sdl.SDL。用反射兼容两种，避免 debug 构建只认一个版本。
+ *
+ * 顺序按 MojoSDL 自己的 SDLActivity 来：先 setupAllSubsystems（setContext +
+ * nativeGetCompiledSubsystems + 音频/手柄的 nativeSetupJNI），再把 Surface 交过去，
+ * 最后通知 onNativeSurfaceCreated / Changed —— 只有这两步会把
+ * Android_WindowAvailable 置为 true 并广播 Android_WindowCondition。
  */
 package git.mojo.sdl;
 
@@ -24,27 +28,35 @@ public final class HarnessBridge {
         }
     }
 
-    /** Hands our Activity and our Surface to MojoSDL's host. Returns the host class name. */
+    /** Returns a short description of what was called, for the log. */
     public static String attach(Activity activity, Surface surface) throws Exception {
-        Class<?> host = hostClass();
+        StringBuilder done = new StringBuilder();
+
         try {
-            Method setContext = host.getDeclaredMethod("setContext", Activity.class);
-            setContext.setAccessible(true);
-            setContext.invoke(null, activity);
-        } catch (NoSuchMethodException ignored) {
-            // 旧版没有这个方法，直接交给 setNativeSurface
+            Class<?> subsystem = Class.forName("git.mojo.sdl.SDLSubsystem");
+            Method setup = subsystem.getMethod("setupAllSubsystems", Activity.class);
+            setup.invoke(null, activity);
+            done.append("setupAllSubsystems ");
+        } catch (Throwable t) {
+            done.append("no-subsystem-setup(").append(t.getClass().getSimpleName()).append(") ");
         }
-        Method setSurface = host.getMethod("setNativeSurface", Surface.class);
-        setSurface.invoke(null, surface);
-        return host.getName();
+
+        Class<?> host = hostClass();
+        host.getMethod("setNativeSurface", Surface.class).invoke(null, surface);
+        done.append("setNativeSurface ");
+        host.getMethod("onNativeSurfaceCreated").invoke(null);
+        done.append("onNativeSurfaceCreated ");
+        host.getMethod("onNativeSurfaceChanged").invoke(null);
+        done.append("onNativeSurfaceChanged");
+        return host.getName() + " [" + done + "]";
     }
 
     public static void detach() {
         try {
             Class<?> host = hostClass();
-            Method setSurface = host.getMethod("setNativeSurface", Surface.class);
-            setSurface.invoke(null, (Surface) null);
-        } catch (Exception ignored) {
+            host.getMethod("onNativeSurfaceDestroyed").invoke(null);
+            host.getMethod("setNativeSurface", Surface.class).invoke(null, (Surface) null);
+        } catch (Throwable ignored) {
         }
     }
 }

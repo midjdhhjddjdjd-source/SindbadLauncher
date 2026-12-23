@@ -26,6 +26,21 @@ public final class SdlHarness {
             log("start java=" + System.getProperty("java.version")
                 + " sdl=" + System.getProperty("org.lwjgl.sdl.libname"));
 
+            // 进程里 libSDL3 被映射了几次：两次 dlopen 会得到两个独立的库实例
+            try {
+                java.util.List<String> maps = java.nio.file.Files.readAllLines(java.nio.file.Paths.get("/proc/self/maps"));
+                int count = 0;
+                for (String line : maps) {
+                    if (line.contains("libSDL3") || line.contains("libmojoexec")) {
+                        count++;
+                        log("map| " + line);
+                    }
+                }
+                log("maps before init: " + count + " mapping(s)");
+            } catch (Throwable t) {
+                log("maps read failed: " + t);
+            }
+
             // 从普通 Java main 里驱动 SDL：必须先告诉 SDL 主函数已就绪，否则 SDL_Init 会直接拒绝。
             // 我们的 LWJGL 绑定没有包 SDL_SetMainReady，所以按符号地址直接调用。
             long mainReady = SDL.getLibrary().getFunctionAddress("SDL_SetMainReady");
