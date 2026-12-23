@@ -84,15 +84,23 @@ tour_visible() {
   screen_text | grep -qi 'tap any blank\|tap here to\|اضغط على أي\|اضغط هنا'
 }
 
+dismiss_dialogs() {
+  # 赞助/更新之类的对话框会盖住首页，先关掉
+  local label
+  for label in '^إغلاق$|^close$|^关闭$|^cancel$|^إلغاء$' '^ok$|^حسناً$|^确定$'; do
+    tap_text "$label" && sleep 3 || true
+  done
+}
+
 dismiss_tour() {
-  # 新手引导的气泡会挡住界面；点空白处一步步走完它
+  # 新手引导的气泡会挡住界面；每次点一块真正空白的区域，一步步走完它
   local i text
-  for i in $(seq 1 10); do
+  for i in $(seq 1 14); do
     text=$(screen_text)
     case "$text" in
-      *"Tap any blank"*|*"Tap here to"*|*"اضغط على أي"*|*"اضغط هنا"*)
+      *"Tap any blank"*|*"Tap here to"*|*"Welcome to"*|*"اضغط على أي"*|*"اضغط هنا"*|*"مرحب"*)
         echo "tour[$i] visible, tapping blank area"
-        tap_frac 0.25 0.85
+        tap_frac 0.5 0.15
         sleep 3
         ;;
       *) echo "tour[$i] clear"; return 0 ;;
@@ -140,39 +148,41 @@ for i in $(seq 1 40); do
 done
 
 wait_home || echo "RESULT FAIL never reached home"
+dismiss_dialogs
 dismiss_tour || echo "tour would not clear"
+dismiss_dialogs
 
 sleep 3
 echo "=== 01 clean home: $(screen_text)"
 adb exec-out screencap -p > "$OUT/01-home.png"
 
-# 设置：按 content-desc 找齿轮，找不到就点右上角
-if tap_text '^settings$|^إعدادات$|^الإعدادات$|^设置$'; then
-  sleep 5
-  echo "=== 02 settings: $(screen_text)"
-  adb exec-out screencap -p > "$OUT/02-settings.png"
-  adb shell input keyevent 4
-  sleep 3
+# 设置：先按 content-desc 找齿轮，找不到就按顶栏最右的位置点
+before=$(screen_text)
+tap_text '^settings$|^إعدادات$|^الإعدادات$|^设置$' || { echo "gear not found by text, using the top-right corner"; tap_frac 0.965 0.07; }
+sleep 6
+after=$(screen_text)
+echo "=== 02 settings: $after"
+if [ "$before" = "$after" ]; then
+  echo "RESULT note: settings did not open (screen unchanged)"
 else
-  echo "settings icon not found by text; tapping the top-right corner"
-  tap_frac 0.965 0.07
-  sleep 5
-  echo "=== 02 settings (corner): $(screen_text)"
   adb exec-out screencap -p > "$OUT/02-settings.png"
-  adb shell input keyevent 4
-  sleep 3
 fi
+adb shell input keyevent 4
+sleep 3
 
 # 账号管理：顶栏第二个人形图标，或卡片上的 Add Account
-if tap_text '^add account$|^إضافة حساب$|^添加账号$'; then
-  sleep 5
-  echo "=== 03 accounts: $(screen_text)"
-  adb exec-out screencap -p > "$OUT/03-accounts.png"
-  adb shell input keyevent 4
-  sleep 3
+before=$(screen_text)
+tap_text '^add account$|^إضافة حساب$|^添加账号$' || { echo "no add-account text, tapping the accounts icon"; tap_frac 0.80 0.07; }
+sleep 6
+after=$(screen_text)
+echo "=== 03 accounts: $after"
+if [ "$before" = "$after" ]; then
+  echo "RESULT note: account manager did not open (screen unchanged)"
 else
-  echo "no add-account target"
+  adb exec-out screencap -p > "$OUT/03-accounts.png"
 fi
+adb shell input keyevent 4
+sleep 3
 
 # 版本列表
 if tap_text 'no installed versions|versions|الإصدارات|النسخ'; then
@@ -193,9 +203,11 @@ adb wait-for-device
 echo "locale now: $(adb shell getprop persist.sys.locale | tr -d '\r')"
 
 adb shell am start -n "$ACT" || true
-sleep 15
+sleep 20
 wait_home || echo "RESULT FAIL no home after locale change"
+dismiss_dialogs
 dismiss_tour || echo "tour would not clear in Arabic"
+dismiss_dialogs
 sleep 3
 echo "=== 05 home ar: $(screen_text)"
 adb exec-out screencap -p > "$OUT/05-home-ar.png"
