@@ -413,7 +413,24 @@ androidComponents {
                                 }
                             }
                         }
+                        // LWJGL 的 natives 目录里也带了一份 libSDL3.so，和 lib/ 里那份字节相同。
+                        // 加载改用 lib/ 那份（见 Launcher 的 org.lwjgl.sdl.libname），这里把重复的删掉。
+                        File(assetsDir, "app_runtime/lwjgl").listFiles()?.forEach { lwjglDir ->
+                            File(lwjglDir, "natives").listFiles()?.forEach { abiDir ->
+                                val duplicateSdl = File(abiDir, "libSDL3.so")
+                                if (duplicateSdl.isFile) {
+                                    logger.lifecycle("[$tag] dropping duplicate libSDL3.so: ${duplicateSdl.absolutePath}")
+                                    duplicateSdl.delete()
+                                }
+                            }
+                        }
                         if (!bundledRuntimes) {
+                            //轻量版不带 LWJGL 3.3.3：它按需下载，清单在 assets/lwjgl-packs.txt
+                            val lwjgl333 = File(assetsDir, "app_runtime/lwjgl/3.3.3")
+                            if (lwjgl333.exists()) {
+                                logger.lifecycle("[$tag] dropping on-demand LWJGL 3.3.3 assets: ${lwjgl333.absolutePath}")
+                                lwjgl333.deleteRecursively()
+                            }
                             //下载模式：只留 version 文件，tar.xz 全部不进 APK
                             File("$assetsDir/runtimes").listFiles()?.forEach { runtimeDir ->
                                 runtimeDir.listFiles()?.forEach { file ->

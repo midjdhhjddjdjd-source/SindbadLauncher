@@ -209,6 +209,8 @@ class SplashActivity : BaseAppCompatActivity() {
 
     private fun initUnpackItems() {
         Components.entries.forEach { component ->
+            // 轻量版不带 LWJGL 3.3.3：这一套按需下载，开机这一屏不去碰它
+            if (component.onDemandInLight && !BuildConfig.BUNDLED_RUNTIMES) return@forEach
             val task = UnpackComponentsTask(this@SplashActivity, component)
             unpackItems.add(
                 InstallableItem(

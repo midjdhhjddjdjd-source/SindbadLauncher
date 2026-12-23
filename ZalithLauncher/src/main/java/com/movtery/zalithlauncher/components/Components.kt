@@ -24,7 +24,9 @@ enum class Components(
     val component: String,
     val displayName: String,
     val summary: Int,
-    val assetsDir: String
+    val assetsDir: String,
+    /** 轻量版不带这个组件，第一次需要它时再下载 */
+    val onDemandInLight: Boolean = false
 ) {
     AUTH_LIBS(
         "auth_libs", "authlib-injector", R.string.unpack_screen_authlib_injector,
@@ -40,7 +42,8 @@ enum class Components(
     ),
     LWJGL333(
         "lwjgl/3.3.3", "LWJGL 3.3.3", R.string.unpack_screen_lwjgl,
-        assetsDir = "app_runtime/lwjgl/3.3.3"
+        assetsDir = "app_runtime/lwjgl/3.3.3",
+        onDemandInLight = true
     ),
     LWJGL343(
         "lwjgl/3.4.3", "LWJGL 3.4.3", R.string.unpack_screen_lwjgl,

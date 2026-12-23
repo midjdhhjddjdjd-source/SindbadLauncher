@@ -26,12 +26,14 @@ import android.util.ArrayMap
 import androidx.annotation.CallSuper
 import androidx.compose.ui.unit.IntSize
 import com.movtery.zalithlauncher.BuildKeys
+import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.bridge.LoggerBridge
 import com.movtery.zalithlauncher.bridge.ZLBridge
 import com.movtery.zalithlauncher.bridge.ZLNativeInvoker
 import com.movtery.zalithlauncher.components.Components
 import com.movtery.zalithlauncher.components.InstallableItem
 import com.movtery.zalithlauncher.components.UnpackComponentsTask
+import com.movtery.zalithlauncher.components.lwjgl.LwjglOnDemand
 import com.movtery.zalithlauncher.context.GlobalContext
 import com.movtery.zalithlauncher.game.multirt.Runtime
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
@@ -96,9 +98,14 @@ abstract class Launcher(
         val component = Components.entries.firstOrNull {
             it.component == "lwjgl/$versionDir"
         } ?: error("Unrecognized LWJGL component: lwjgl/$versionDir")
-        val task = UnpackComponentsTask(context, component)
-
         withContext(Dispatchers.IO) {
+            // 轻量版不带 LWJGL 3.3.3，这一套按需下载：下载、校验、解包都在这里完成
+            if (component.onDemandInLight && !BuildConfig.BUNDLED_RUNTIMES) {
+                LwjglOnDemand.ensureInstalled(context, component.component)
+                return@withContext
+            }
+
+            val task = UnpackComponentsTask(context, component)
             if (task.checkState() == InstallableItem.State.FINISHED) {
                 LoggerBridge.appendInfo("LWJGL: LWJGL $versionDir passed SHA-1 verification")
                 return@withContext
@@ -358,6 +365,9 @@ abstract class Launcher(
         // that we ship with Java (since it may be older than what's needed).
         // 始终指向 LWJGL 组件 natives 目录内的库，禁止回退到应用原生 libs 目录（其中不含 LWJGL 系库）
         args.add("-Dorg.lwjgl.freetype.libname=${File(lwjglNativesDir, "libfreetype.so").absolutePath}")
+
+        // LWJGL 的 natives 目录里不再放第二份 libSDL3.so：SDK 那份就在 APK 的 lib/ 里，直接指过去
+        args.add("-Dorg.lwjgl.sdl.libname=${PathManager.DIR_NATIVE_LIB}/libSDL3.so")
 
         // Our spirv-cross is compiled shared, so it gets named shared.
         args.add("-Dorg.lwjgl.spvc.libname=spirv-cross-c-shared")
