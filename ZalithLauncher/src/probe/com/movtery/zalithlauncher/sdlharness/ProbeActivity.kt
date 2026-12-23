@@ -42,8 +42,38 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
         Log.w(TAG, "[SDLHARNESS] PROBE BUILD: SDL host is MojoSDL's; input, cursor and gamepad are STUBBED. " +
             "This answers only whether their host can create a window in our process - it is not a working integration.")
         Log.i(TAG, "[SDLHARNESS] probe created, superclass=${this.javaClass.superclass?.name}")
+        Log.i(TAG, "[SDLHARNESS] host state after super.onCreate: ${hostState()}")
         logSdlMappings("probe onCreate")
     }
+
+    /**
+     * 探针 shim：他们的 getLibraries() 返回 {"SDL3", "main"}，因为真正的 SDL 应用会带 libmain.so，
+     * 里面是 SDL_main。我们的 APK 没有 libmain.so：dlopen 失败会让他们的 onCreate 走进
+     * mBrokenLibraries 分支，在建窗口之前就 return（日志里那句 dlopen failed: library "libmain.so" 就是这里）。
+     * 这里去掉 "main"，替掉的就是那个我们不会有的 libmain.so。
+     */
+    protected override fun getLibraries(): Array<String> = arrayOf("SDL3")
+
+    /**
+     * 探针 shim：真正的 SDL 应用里，他们的 SDLThread 会调 main()，再由 main() 走
+     * nativeRunMain("libmain.so", "SDL_main") 去跑 C 入口。我们不跑他们的 C 入口：
+     * JVM 由 harness 自己起，所以这里只记一行日志。
+     */
+    protected override fun main() {
+        Log.i(TAG, "[SDLHARNESS] their SDLMain thread reached main(); shimmed to a no-op - " +
+            "our own JVM start replaces the C entry point")
+    }
+
+    /**
+     * 他们自己的状态，一次读全：mBrokenLibraries 说明 onCreate 是不是走进了坏库分支，
+     * nativeGetCompiledSubsystems 说明他们的 Java 会不会建 surface（VIDEO 位）。
+     * 每个字段单独 runCatching：没注册的 native 方法只让这一项变成 unavailable，不影响别的。
+     */
+    private fun hostState(): String = listOf(
+        runCatching { "brokenLibraries=${org.libsdl.app.SDLActivity.mBrokenLibraries}" },
+        runCatching { "compiledSubsystems=0x${Integer.toHexString(org.libsdl.app.SDLActivity.nativeGetCompiledSubsystems())}" },
+        runCatching { "surfaceNull=${org.libsdl.app.SDLActivity.getNativeSurface() == null}" }
+    ).joinToString(" ") { it.getOrElse { e -> "unavailable(${e::class.java.simpleName})" } }
 
     // 他们自己实现了 SurfaceHolder.Callback（在 SDLSurface 里），Activity 上没有 surfaceCreated 可重写，
     // 所以这里改成轮询他们自己的 Surface：onResume 之后开始，onWindowFocusChanged 只用来记一行日志。
@@ -114,6 +144,7 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
         if (started) return
         started = true
         Log.i(TAG, "[SDLHARNESS] probe window ready, starting the game JVM")
+        Log.i(TAG, "[SDLHARNESS] host state at start: ${hostState()}")
         logSdlMappings("probe start")
         startHarness()
     }
