@@ -1,10 +1,12 @@
 package com.sindbad.sdlharness;
 
+import org.lwjgl.sdl.SDL;
 import org.lwjgl.sdl.SDLError;
 import org.lwjgl.sdl.SDL_Event;
 import org.lwjgl.sdl.SDLEvents;
 import org.lwjgl.sdl.SDLInit;
 import org.lwjgl.sdl.SDLVideo;
+import org.lwjgl.system.JNI;
 import org.lwjgl.system.MemoryStack;
 
 /**
@@ -23,6 +25,15 @@ public final class SdlHarness {
         try {
             log("start java=" + System.getProperty("java.version")
                 + " sdl=" + System.getProperty("org.lwjgl.sdl.libname"));
+
+            // 从普通 Java main 里驱动 SDL：必须先告诉 SDL 主函数已就绪，否则 SDL_Init 会直接拒绝。
+            // 我们的 LWJGL 绑定没有包 SDL_SetMainReady，所以按符号地址直接调用。
+            long mainReady = SDL.getLibrary().getFunctionAddress("SDL_SetMainReady");
+            log("SDL_SetMainReady addr=" + mainReady);
+            if (mainReady != 0L) {
+                JNI.invokeV(mainReady);
+                log("SDL_SetMainReady called");
+            }
 
             step = 1;
             boolean initialised = SDLInit.SDL_Init(SDLInit.SDL_INIT_VIDEO);
