@@ -1,0 +1,13 @@
+apk=mojosdl-sample-out/sample-pkgfix.apk
+package=git.mojo.sdl.sample
+activity=git.mojo.sdl.SDLActivity
+native-code='x86_64'
+Performing Streamed Install
+Success
+Starting: Intent { cmp=git.mojo.sdl.sample/git.mojo.sdl.SDLActivity }
+Status: ok
+LaunchState: UNKNOWN (-1)
+Activity: com.google.android.apps.nexuslauncher/.NexusLauncherActivity
+WaitTime: 566
+Complete
+pid=5282 alive_after_18s=yes

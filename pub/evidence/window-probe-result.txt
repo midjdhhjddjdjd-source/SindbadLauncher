@@ -1,0 +1,14 @@
+apk=mojosdl-sample-out/window-probe.apk
+package=git.mojo.sdl.window
+activity=git.mojo.sdl.SDLActivity
+native-code='x86_64'
+Performing Streamed Install
+Success
+Starting: Intent { cmp=git.mojo.sdl.window/git.mojo.sdl.SDLActivity }
+Status: ok
+LaunchState: COLD
+Activity: git.mojo.sdl.window/git.mojo.sdl.SDLActivity
+TotalTime: 233
+WaitTime: 238
+Complete
+pid=5849 alive_after_18s=yes

@@ -1,0 +1,13 @@
+apk=mojosdl-sample-out/sample-asis.apk
+package=org.libsdl.app
+activity=org.libsdl.app.SDLActivity
+native-code='x86_64'
+Performing Streamed Install
+Success
+Starting: Intent { cmp=org.libsdl.app/.SDLActivity }
+Status: ok
+LaunchState: UNKNOWN (-1)
+Activity: com.google.android.apps.nexuslauncher/.NexusLauncherActivity
+WaitTime: 785
+Complete
+pid=none alive_after_18s=no

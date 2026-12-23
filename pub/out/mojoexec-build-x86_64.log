@@ -1,0 +1,20 @@
+[ 20%] Building C object CMakeFiles/mojoexec.dir/vulkan_loader.c.o
+[ 20%] Building C object CMakeFiles/linkerhook.dir/driver_helper/hook.c.o
+[ 30%] Building C object CMakeFiles/mojoexec.dir/mojoexec.c.o
+[ 40%] Building C object CMakeFiles/mojoexec.dir/utils.c.o
+[ 60%] Linking C shared library liblinkerhook.so
+[ 60%] Building C object CMakeFiles/mojoexec.dir/affinity.c.o
+[ 70%] Building C object CMakeFiles/mojoexec.dir/driver_helper/nsbypass.c.o
+[ 80%] Building C object CMakeFiles/mojoexec.dir/driver_helper/fake_dlfcn.c.o
+[ 80%] Built target linkerhook
+[ 90%] Building C object CMakeFiles/mojoexec.dir/driver_helper/func_locator.c.o
+/home/runner/work/SindbadLauncher/SindbadLauncher/MojoExec/driver_helper/fake_dlfcn.c:173:50: warning: format specifies type 'unsigned int' but the argument has type 'Elf64_Addr' (aka 'unsigned long long') [-Wformat]
+  173 |             LOGI("%s found at %p %x", name, ret, sym->st_value);
+      |                                  ~~              ^~~~~~~~~~~~~
+      |                                  %llx
+/home/runner/work/SindbadLauncher/SindbadLauncher/MojoExec/./log.h:10:62: note: expanded from macro 'LOGI'
+   10 | #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+      |                                                              ^~~~~~~~~~~
+1 warning generated.
+[100%] Linking C shared library libmojoexec.so
+[100%] Built target mojoexec

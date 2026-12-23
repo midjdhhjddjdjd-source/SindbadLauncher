@@ -1,0 +1,21 @@
+--------- beginning of crash
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: FATAL EXCEPTION: SDLActivity
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: Process: org.libsdl.app, PID: 3231
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: java.lang.UnsatisfiedLinkError: No implementation found for java.lang.String org.libsdl.app.SDLActivity.nativeGetVersion() (tried Java_org_libsdl_app_SDLActivity_nativeGetVersion and Java_org_libsdl_app_SDLActivity_nativeGetVersion__)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at org.libsdl.app.SDLActivity.nativeGetVersion(Native Method)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at org.libsdl.app.SDLActivity.onCreate(SDLActivity.java:433)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at android.app.Activity.performCreate(Activity.java:7994)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at android.app.Activity.performCreate(Activity.java:7978)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at android.app.Instrumentation.callActivityOnCreate(Instrumentation.java:1309)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:3422)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at android.app.ActivityThread.handleLaunchActivity(ActivityThread.java:3601)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at android.app.servertransaction.LaunchActivityItem.execute(LaunchActivityItem.java:85)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at android.app.servertransaction.TransactionExecutor.executeCallbacks(TransactionExecutor.java:135)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at android.app.servertransaction.TransactionExecutor.execute(TransactionExecutor.java:95)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2066)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:223)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:7656)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:592)
+12-23 23:49:25.232  3231  3231 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:947)

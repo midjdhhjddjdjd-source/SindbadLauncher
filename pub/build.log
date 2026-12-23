@@ -1,0 +1,105 @@
+ndk=/usr/local/lib/android/sdk/ndk/30.0.16248370
+ndk revision: Pkg.Revision = 30.0.16248370
+=== pinned sources
+  MojoSDL = b997051f89c348168788730e732979e1af2aa995
+  MojoExec = 9ec4b836e93900135bad823eaac16ebc81cf6b98
+mojosdl license: Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
+mojoexec license: MIT License
+=== build mojoexec (x86_64)
+configure exit=0
+build exit=0
+  -rwxr-xr-x 1 runner runner  10976 Dec 23 23:46 mjbuild-x86_64/liblinkerhook.so
+  -rwxr-xr-x 1 runner runner 116672 Dec 23 23:46 mjbuild-x86_64/libmojoexec.so
+=== build MojoSDL libSDL3.so (x86_64)
+configure exit=0
+build exit=0
+libSDL3.so bytes=11457904  libmojoexec.so bytes=116672
+--- libSDL3.so NEEDED / SONAME
+    0x0000000000000001 (NEEDED)       Shared library: [libmojoexec.so]
+    0x0000000000000001 (NEEDED)       Shared library: [libm.so]
+    0x0000000000000001 (NEEDED)       Shared library: [libdl.so]
+    0x0000000000000001 (NEEDED)       Shared library: [liblog.so]
+    0x0000000000000001 (NEEDED)       Shared library: [libandroid.so]
+    0x0000000000000001 (NEEDED)       Shared library: [libOpenSLES.so]
+    0x0000000000000001 (NEEDED)       Shared library: [libGLESv1_CM.so]
+    0x0000000000000001 (NEEDED)       Shared library: [libGLESv2.so]
+    0x0000000000000001 (NEEDED)       Shared library: [libc.so]
+    0x000000000000000e (SONAME)       Library soname: [libSDL3.so]
+--- JNI package the built library registers against
+  Java_git_mojo_sdl_SDLActivity_nativeSetupJNI
+=== build libmain.so from their app/jni/src/YourSourceHere.c
+  libmain-sample.so bytes=6080 main-symbol=1
+  libmain-window.so bytes=7440 main-symbol=1
+gradle: downloading 8.12
+gradle: /home/runner/work/_temp/gradle-8.12/bin/gradle (Gradle 8.12)
+=== variant sample-asis (namespace=org.libsdl.app applicationId=org.libsdl.app)
+  gradle exit=0 (log: mojosdl-sample-out/gradle-sample-asis.log)
+  apk bytes=4404426
+     11457904  1981-01-01 01:01   lib/x86_64/libSDL3.so
+        10976  1981-01-01 01:01   lib/x86_64/liblinkerhook.so
+         6080  1981-01-01 01:01   lib/x86_64/libmain.so
+       116672  1981-01-01 01:01   lib/x86_64/libmojoexec.so
+=== variant sample-pkgfix (namespace=git.mojo.sdl applicationId=git.mojo.sdl.sample)
+  patched: setupJNI before the version check
+  SDLInputConnection: 0 rewritten, 0 added (of 2 table entries)
+  SDLActivity: 2 rewritten, 2 added (of 47 table entries)
+    was: public static native void onNativeKeyDown(int keycode);
+    now: public static native boolean onNativeKeyDown(int a0);
+    was: public static native void onNativeKeyUp(int keycode);
+    now: public static native boolean onNativeKeyUp(int a0);
+    added: public static native void nativeVisibilityChanged(boolean a0);
+    added: public static native void onNativeMouseButton(int a0, int a1);
+  SDLAudioManager: 0 rewritten, 0 added (of 3 table entries)
+  SDLControllerManager: 0 rewritten, 0 added (of 10 table entries)
+  total: 2 rewritten, 2 added
+  skip SDLActivity.setClipboard: parameter types not in the template (SDLClipboard)
+  skip SDLActivity.createMessageBox: parameter types not in the template (Bundle)
+  SDLActivity: added 8 callback stubs: setCursorCallback, setCursorWarpCallback, setGrabListener, setNativeSurface, setInitCallback, onSDLInit, warpMouse, showMessageBox
+  SDLControllerManager: added 3 callback stubs: isEnabled, setEnabledCallback, joystickOpen
+  SDLAudioManager: no missing callbacks
+  SDLInputConnection: no missing callbacks
+  HIDDeviceManager: no missing callbacks
+  gradle exit=0 (log: mojosdl-sample-out/gradle-sample-pkgfix.log)
+  apk bytes=4405366
+     11457904  1981-01-01 01:01   lib/x86_64/libSDL3.so
+        10976  1981-01-01 01:01   lib/x86_64/liblinkerhook.so
+         6080  1981-01-01 01:01   lib/x86_64/libmain.so
+       116672  1981-01-01 01:01   lib/x86_64/libmojoexec.so
+=== variant window-probe (namespace=git.mojo.sdl applicationId=git.mojo.sdl.window)
+  patched: setupJNI before the version check
+  SDLInputConnection: 0 rewritten, 0 added (of 2 table entries)
+  SDLActivity: 2 rewritten, 2 added (of 47 table entries)
+    was: public static native void onNativeKeyDown(int keycode);
+    now: public static native boolean onNativeKeyDown(int a0);
+    was: public static native void onNativeKeyUp(int keycode);
+    now: public static native boolean onNativeKeyUp(int a0);
+    added: public static native void nativeVisibilityChanged(boolean a0);
+    added: public static native void onNativeMouseButton(int a0, int a1);
+  SDLAudioManager: 0 rewritten, 0 added (of 3 table entries)
+  SDLControllerManager: 0 rewritten, 0 added (of 10 table entries)
+  total: 2 rewritten, 2 added
+  skip SDLActivity.setClipboard: parameter types not in the template (SDLClipboard)
+  skip SDLActivity.createMessageBox: parameter types not in the template (Bundle)
+  SDLActivity: added 8 callback stubs: setCursorCallback, setCursorWarpCallback, setGrabListener, setNativeSurface, setInitCallback, onSDLInit, warpMouse, showMessageBox
+  SDLControllerManager: added 3 callback stubs: isEnabled, setEnabledCallback, joystickOpen
+  SDLAudioManager: no missing callbacks
+  SDLInputConnection: no missing callbacks
+  HIDDeviceManager: no missing callbacks
+  gradle exit=0 (log: mojosdl-sample-out/gradle-window-probe.log)
+  apk bytes=4405816
+     11457904  1981-01-01 01:01   lib/x86_64/libSDL3.so
+        10976  1981-01-01 01:01   lib/x86_64/liblinkerhook.so
+         7440  1981-01-01 01:01   lib/x86_64/libmain.so
+       116672  1981-01-01 01:01   lib/x86_64/libmojoexec.so
+=== adaptations applied to their template (nothing else changed)
+  1. app/build.gradle: dropped the applicationVariants hook that depends on externalNativeBuild;
+     built with -PEXCLUDE_NATIVE_LIBS and supplied libSDL3.so, libmojoexec.so, libmain.so in jniLibs/x86_64.
+  2. sample-pkgfix / window-probe: sample Java package org.libsdl.app -> git.mojo.sdl to match the
+     JNI package their own native registers against.
+  3. sample-pkgfix / window-probe: SDL.setupJNI() called before the onCreate version check, because
+     their libSDL3.so exports only nativeSetupJNI dynamically and binds the rest via RegisterNatives.
+     sample-pkgfix / window-probe also get every JNI declaration taken from their own tables (SDLActivity differs in 4)
+     plus a no-op stub for each static callback their own jni_bindings classes declare and theirs lack,
+     with SDLCursor.java and GrabListener.java copied in for the two that take their own helper types.
+  4. window-probe: their main() extended with SDL_CreateWindow + logs (our addition, control stays sample-pkgfix).
+RESULT OK build
