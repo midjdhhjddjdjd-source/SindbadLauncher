@@ -784,7 +784,7 @@ val sdlHarnessJar = tasks.register("sdlHarnessJar") {
             classesDir.walkTopDown().filter { it.isFile }.forEach { file ->
                 put(file.relativeTo(classesDir).invariantSeparatorsPath, file.inputStream())
             }
-            (lwjglLibs.listFiles { file -> file.name in setOf("lwjgl-3.4.3.jar", "lwjgl-sdl-3.4.3.jar") } ?: emptyArray())
+            (lwjglLibs.listFiles { file -> file.name in setOf("lwjgl.jar", "lwjgl-sdl.jar") } ?: emptyArray())
                 .forEach { lwjglJar ->
                     ZipFile(lwjglJar).use { zip ->
                         zip.entries().asSequence()

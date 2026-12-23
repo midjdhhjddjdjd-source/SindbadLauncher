@@ -85,8 +85,11 @@ jobs:
           disable-animations: true
           script: |
             set -x
-            APK=$(find ZalithLauncher/build/outputs/apk/debug -name '*.apk' | head -1)
+            echo "=== apk outputs"
+            find ZalithLauncher/build/outputs -name '*.apk' | head -20
+            APK=$(find ZalithLauncher/build/outputs -name '*.apk' | head -1)
             echo "apk=$APK"
+            test -n "$APK"
             adb install -r "$APK"
             adb shell pm list packages | grep sindbad || true
             adb logcat -c
