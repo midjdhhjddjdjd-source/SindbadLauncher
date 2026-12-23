@@ -14,6 +14,13 @@ adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
 adb shell pm list packages | grep sindbad || true
 
 adb logcat -c
+# 先让启动器自己跑一遍启动屏：它会把组件和离线运行时装好，harness 才有 Java 8 可用
+adb shell am start -n com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.ui.activities.MainActivity \
+  || echo "RESULT NOTE main activity did not start"
+echo "waiting for the launcher's own unpack to finish"
+sleep 90
+adb shell am force-stop com.sindbad.launcher.app.debug
+sleep 3
 adb shell am start -n com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.sdlharness.SdlHarnessActivity \
   || echo "RESULT FAIL harness activity did not start"
 
