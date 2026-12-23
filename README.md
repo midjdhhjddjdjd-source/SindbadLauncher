@@ -33,6 +33,14 @@
 
 4. ثبّت الملف. ستحتاج السماح بالتثبيت من المتصفح أو مدير الملفات أول مرة. التطبيق موقّع بمفتاح سندباد وليس منشوراً على Google Play، لذلك سيظهر تحذير «مطوّر غير معروف» — هذا متوقع.
 
+### لقطات من التطبيق
+
+![الواجهة الرئيسية بالعربية](docs/screenshots/home-arabic.png)
+
+الواجهة الرئيسية بالعربية: الشريط العلوي على اليمين والأيقونات معكوسة، وزر «إضافة حساب»، وسطر الإصدارات فارغ لأن لا شيء مثبّت على هذا الجهاز.
+
+هذه اللقطات من نسخة 10.5.0 المنشورة، تعمل على محاكي أندرويد 11 وليست من هاتف حقيقي. لا يوجد أي إصدار لعبة مثبّت على المحاكي، وليست لقطات من داخل اللعبة.
+
 ### المميزات
 
 - **واجهة عربية كاملة**، مكتوبة ومراجعة، لا ترجمة آلية، والعربية لغة أساسية لا احتياطية.
@@ -111,6 +119,26 @@ Sindbad Launcher runs **Minecraft: Java Edition** — the desktop game, with its
    | **offline** | 213.1 MB | everything inside the APK, works with no connection at all |
 
 4. Install it. You will need to allow installs from your browser or file manager the first time. The APK is signed with the Sindbad key and is not on Google Play, so Android will warn that it is from an unknown developer. That is expected.
+
+### Screenshots
+
+![Home screen](docs/screenshots/home-clean.png)
+
+The home screen after the first-run tour: the title bar with the folder, accounts, download and settings icons, the "Add Account" card, and an empty "No installed versions" row.
+
+![Settings, Renderer section](docs/screenshots/settings-renderer.png)
+
+Settings, Renderer section: the Renderer/Game/Controls/Gamepad sidebar, Global Renderer set to Krypton Wrapper, the SFPEW compatibility layer and Relaxed Context.
+
+![Account list](docs/screenshots/account-list.png)
+
+The account manager: no accounts added yet, with the Add Account button.
+
+![Version list](docs/screenshots/version-list.png)
+
+The version list: a default game folder, Refresh and Install New, the All/Vanilla filters, and no installed versions.
+
+These come from the published 10.5.0 build running on an Android 11 emulator, not a real phone. Nothing is installed on that emulator, so the version and account lists are empty, and none of these is a gameplay screenshot.
 
 ### Features
 
