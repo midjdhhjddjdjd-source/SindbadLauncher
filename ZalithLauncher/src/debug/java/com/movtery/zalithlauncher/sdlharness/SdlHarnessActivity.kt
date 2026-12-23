@@ -11,6 +11,8 @@ import androidx.lifecycle.lifecycleScope
 import com.movtery.zalithlauncher.components.jre.Jre
 import com.movtery.zalithlauncher.components.jre.UnpackJreTask
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
+import com.movtery.zalithlauncher.notification.NotificationChannelData
+import com.movtery.zalithlauncher.notification.NotificationManager
 import com.movtery.zalithlauncher.ui.activities.runJar
 import com.movtery.zalithlauncher.utils.device.Architecture
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +43,8 @@ class SdlHarnessActivity : AppCompatActivity() {
                     }
                 }
                 Log.i(TAG, "[SDLHARNESS] java8=${RuntimesManager.getExactJreName(8)}")
+                // GameService 起前台服务要有通知渠道，冷启动这条路径没人建过，先补上
+                NotificationManager.createNotificationChannel(this@SdlHarnessActivity, NotificationChannelData.GAME_SERVICE_CHANNEL)
 
                 val components = File(filesDir, "components")
                 val abi = Architecture.archAsStringAndroid(Architecture.getDeviceArchitecture())
