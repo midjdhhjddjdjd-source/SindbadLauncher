@@ -45,6 +45,7 @@ jobs:
       - name: Merge the set
         run: |
           v="${{ inputs.version || '3.4.3' }}"
+          chmod +x gradlew
           ./gradlew --no-daemon ":LWJGL:lwjgl-$v:jar"
           ls -l "ZalithLauncher/src/main/assets/app_runtime/lwjgl/$v"
 
