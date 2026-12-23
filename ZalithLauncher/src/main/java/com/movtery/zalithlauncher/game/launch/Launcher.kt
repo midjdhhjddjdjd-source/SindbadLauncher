@@ -188,18 +188,26 @@ abstract class Launcher(
         screenSize: IntSize,
         useLocalLanguage: Boolean
     ): Int {
-        val args = getJavaArgs(
-            userHome = userHome,
-            userArgumentsString = userArgs,
-            screenSize = screenSize,
-            useLocalLanguage = useLocalLanguage
-        ).toMutableList()
-        progressFinalUserArgs(args)
+        val args = try {
+            getJavaArgs(
+                userHome = userHome,
+                userArgumentsString = userArgs,
+                screenSize = screenSize,
+                useLocalLanguage = useLocalLanguage
+            ).toMutableList().also { progressFinalUserArgs(it) }
+        } catch (t: Throwable) {
+            // 诊断用：这一段失败以前只会变成退出码 1，什么也不留下
+            LoggerBridge.appendInfo("LAUNCH FAILED building args: $t")
+            t.stackTraceToString().lineSequence().take(30).forEach { LoggerBridge.appendInfo("LAUNCH FAILED | $it") }
+            Logger.error(TAG, "getJavaArgs failed", t)
+            throw t
+        }
 
         args.addAll(jvmArgs)
         args.add(0, "$runtimeHome/bin/java")
 
         LoggerBridge.appendTitle("JVM Args")
+        LoggerBridge.appendInfo("JVM ARGS: " + args.joinToString(" "))
         val iterator = args.iterator()
         while (iterator.hasNext()) {
             val arg = iterator.next()
