@@ -70,13 +70,25 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
      * 等他们的 SDLSurface 真的拿到可用的 Surface（surfaceCreated 和 surfaceChanged 都过了）再起 JVM。
      * 起之前把 surface 的类名、非空、isValid 和尺寸写进日志：这一行就是这个探针要证明的前提。
      */
+    /**
+     * decorView 的尺寸。android.view.Surface 本身不公开 width/height，
+     * 而他们的 SDLSurface 就是 content view，所以 decorView 的尺寸就是 surface 的尺寸。
+     */
+    private fun surfaceSize(): Pair<Int, Int> {
+        val view = window.decorView
+        return view.width to view.height
+    }
+
     private val surfacePoll = object : Runnable {
         override fun run() {
             if (started) return
             pollCount++
             val surface = org.libsdl.app.SDLActivity.getNativeSurface()
-            val size = surface?.let { "${it.width}x${it.height}" } ?: "none"
-            if (surface != null && surface.isValid && surface.width > 0 && surface.height > 0) {
+            // android.view.Surface 上没有公开的 width/height（只有 SurfaceView 才有），
+            // 尺寸只能从 decorView 取：他们的 SDLSurface 就是 content view，两者同尺寸。
+            val (decorW, decorH) = surfaceSize()
+            val size = if (surface == null) "none" else "${decorW}x${decorH}(decorView)"
+            if (surface != null && surface.isValid && decorW > 0 && decorH > 0) {
                 Log.i(TAG, "[SDLHARNESS] SURFACE READY before JVM start: class=${surface.javaClass.name} " +
                     "nonNull=true isValid=true size=$size focus=${org.libsdl.app.SDLActivity.mHasFocus} " +
                     "resumed=${org.libsdl.app.SDLActivity.mIsResumedCalled} polls=$pollCount")
@@ -112,7 +124,8 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
     private fun logSurfaceNow(label: String) {
         runCatching {
             val surface = org.libsdl.app.SDLActivity.getNativeSurface()
-            val size = if (surface == null) "none" else "${surface.width}x${surface.height}"
+            val (decorW, decorH) = surfaceSize()
+            val size = if (surface == null) "none" else "${decorW}x${decorH}(decorView)"
             Log.i(TAG, "[SDLHARNESS] surface $label: class=${surface?.javaClass?.name ?: "null"} " +
                 "nonNull=${surface != null} isValid=${surface?.isValid} size=$size " +
                 "focus=${org.libsdl.app.SDLActivity.mHasFocus} resumed=${org.libsdl.app.SDLActivity.mIsResumedCalled}")
