@@ -47,6 +47,25 @@ were.
   download service. LGPL-3.0 code is combined here under GPL-3.0, which the LGPL
   permits; the ported file keeps a header naming the source, revision and changes.
 
+- MojoSDL (https://github.com/MojoLauncher/MojoSDL), zlib licence, Copyright (C)
+  1997-2026 Sam Lantinga and the SDL contributors, built from commit
+  4c885be285a358eafd217777a3ec45dd883c3f29. It is a fork of SDL3 adapted for
+  running desktop applications on Android; we build it for arm64-v8a and x86_64
+  with our own NDK and ship it as `libSDL3.so` in place of the SDL build used
+  before. Our build differs from that revision only in build settings: an empty
+  `mojoexec` CMake target is injected so their export step succeeds, and nothing
+  in their sources is edited. The zlib licence text is in
+  `ZalithLauncher/src/main/res/raw/mojosdl_license.txt`. Per its terms, this
+  modified build is marked as such here and in the build script, and is not
+  presented as the original software.
+
+- mojoexec (https://github.com/MojoLauncher/mojoexec), MIT licence, commit
+  52e770a6699b44ed708f74316e01fc43a98666da. MojoSDL needs it at load time; we
+  build it for the same ABIs and ship `libmojoexec.so` next to `libSDL3.so`. Our
+  build adds `-include stdbool.h` because `driver_helper/fake_dlfcn.c` uses
+  `bool` without including `<stdbool.h>`; no source is edited. The MIT licence
+  text is in `ZalithLauncher/src/main/res/raw/mojoexec_license.txt`.
+
 ## Source
 
 The source for this build is this repository, at the commit the release was built
