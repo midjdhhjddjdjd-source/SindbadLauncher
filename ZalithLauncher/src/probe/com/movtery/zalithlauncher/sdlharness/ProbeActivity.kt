@@ -34,6 +34,8 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
         super.onCreate(savedInstanceState)
         // 这里不再自己造 Surface：MojoSDL 的 SDLActivity 自己建 SDLSurface，
         // 也自己维护 Android_WindowAvailable；我们只在它的窗口有焦点之后启动 JVM。
+        Log.w(TAG, "[SDLHARNESS] PROBE BUILD: SDL host is MojoSDL's; input, cursor and gamepad are STUBBED. " +
+            "This answers only whether their host can create a window in our process - it is not a working integration.")
         Log.i(TAG, "[SDLHARNESS] probe created, superclass=${this.javaClass.superclass?.name}")
         logSdlMappings("probe onCreate")
     }
