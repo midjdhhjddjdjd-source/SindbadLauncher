@@ -35,7 +35,9 @@ jobs:
           fi
 
       - name: Build debug APK (x86_64, runtimes bundled)
-        run: ./gradlew ZalithLauncher:assembleDebug -Darch=x86_64 -Pruntime_mode=bundled --stacktrace
+        run: |
+          chmod +x gradlew
+          ./gradlew ZalithLauncher:assembleDebug -Darch=x86_64 -Pruntime_mode=bundled --stacktrace
 
       - name: Enable KVM for the emulator
         run: |
