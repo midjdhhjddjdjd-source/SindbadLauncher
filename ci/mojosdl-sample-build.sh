@@ -287,25 +287,25 @@ PY3
 }
 
 
-# Fourth mismatch: their native looks up callbacks on the Activity class that the
+# Fourth mismatch: their native looks up callbacks on their Java classes that the
 # template does not define - nativeSetupJNI does GetStaticMethodID("onSDLInit") and
-# dies with NoSuchMethodError the same way. Their own jni_bindings class is the
-# reference for what the library expects, so add a no-op stub for each public static
-# method it declares that the template lacks. The stubs only keep registration alive;
-# the control does not depend on them.
-patch_missing_callbacks() { # template java file, their jni_bindings SDLActivity.java
-  python3 - "$1" "$2" <<'PY3'
+# SDLControllerManager.nativeSetupJNI does GetStaticMethodID("joystickOpen"), each
+# fatal: the pending NoSuchMethodError aborts the VM on the next JNI call. Their own
+# jni_bindings classes are the reference for what the library expects, so add a no-op
+# stub for every static method they declare that the template class lacks. The stubs
+# only keep registration alive; the control does not depend on them.
+patch_missing_callbacks() { # template java file, their jni_bindings java file, class name
+  python3 - "$1" "$2" "$3" <<'PY3'
 import re, sys
-java_path, ref_path = sys.argv[1], sys.argv[2]
+java_path, ref_path, cls = sys.argv[1], sys.argv[2], sys.argv[3]
 ref = open(ref_path).read()
 src = open(java_path).read()
 stubs = []
-for m in re.finditer(r'public\s+static\s+(?!native)([A-Za-z0-9_<>\[\]\.]+)\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)\s*\{', ref):
+for m in re.finditer(r'(?:public\s+)?static\s+(?!native)([A-Za-z0-9_<>\[\]\.]+)\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)\s*\{', ref):
     ret, name, params = m.group(1), m.group(2), m.group(3).strip()
     if re.search(r'\b' + name + r'\s*\(', src):
         continue
-    # only stub what the variant can actually compile against: take the declared
-    # type of each parameter (everything but the last token) and check its simple name
+
     def param_types(text):
         out = []
         for part in text.split(','):
@@ -319,36 +319,39 @@ for m in re.finditer(r'public\s+static\s+(?!native)([A-Za-z0-9_<>\[\]\.]+)\s+([A
     resolvable = {'int', 'boolean', 'float', 'long', 'double', 'byte', 'short', 'char',
                   'String', 'Object', 'Surface', 'Activity', 'Bitmap', 'Runnable',
                   'SDLCursor', 'GrabListener', 'CursorChangeCallback', 'CursorWarpCallback',
-                  'AssetManager', 'Intent', 'IntentFilter', 'BroadcastReceiver', 'SDLCursor',
-                  'CursorChangeCallback', 'CursorWarpCallback', 'GrabListener'}
+                  'AssetManager', 'Intent', 'IntentFilter', 'BroadcastReceiver',
+                  'MotionEvent', 'KeyEvent', 'InputEvent', 'Context'}
     unknown = [t for t in param_types(params) if t not in resolvable]
     if unknown:
-        print("  skip %s: parameter types not in the template (%s)" % (name, ', '.join(unknown)))
+        print("  skip %s.%s: parameter types not in the template (%s)" % (cls, name, ', '.join(unknown)))
         continue
     body = {'void': '{ }', 'boolean': '{ return false; }', 'int': '{ return 0; }',
             'long': '{ return 0; }', 'float': '{ return 0f; }'}.get(ret, '{ return null; }')
-    stubs.append('    // added by the sample control: their native looks this up on the Activity\n'
+    stubs.append('    // added by the sample control: their native looks this up\n'
                  '    public static %s %s(%s) %s' % (ret, name, params, body))
 if not stubs:
-    print("  no missing callbacks")
+    print("  %s: no missing callbacks" % cls)
     sys.exit(0)
-# insert inside the SDLActivity class body, not at the end of the file: the template
-# keeps a second top-level class (SDLMain) after it, and stubs dropped there compile
-# but land on the wrong class, which is exactly the failure we are fixing.
+# insert inside the class body, not at the end of the file: SDLActivity.java keeps a
+# second top-level class (SDLMain) after it, and stubs dropped there compile but land
+# on the wrong class, which is exactly the failure being fixed.
 lines = src.splitlines(True)
-start = next(i for i, l in enumerate(lines) if 'public class SDLActivity' in l)
+try:
+    first = next(i for i, l in enumerate(lines)
+                 if re.search(r'\bclass\s+' + cls + r'\b', l))
+except StopIteration:
+    sys.exit("class %s not found in %s" % (cls, java_path))
 depth, end = 0, None
-for i in range(start, len(lines)):
+for i in range(first, len(lines)):
     depth += lines[i].count('{') - lines[i].count('}')
-    if depth == 0 and i > start:
+    if depth == 0 and i > first:
         end = i
         break
 if end is None:
-    sys.exit("could not find the end of the SDLActivity class in " + java_path)
+    sys.exit("could not find the end of class %s in %s" % (cls, java_path))
 lines[end:end] = ["\n"] + [st + "\n" for st in stubs]
 open(java_path, 'w').write(''.join(lines))
-print("  added %d callback stubs from their jni_bindings class: %s" % (
-    len(stubs), ', '.join(x.split('(')[0].split()[-1] for x in stubs)))
+print("  %s: added %d callback stubs: %s" % (cls, len(stubs), ', '.join(x.split('(')[0].split()[-1] for x in stubs)))
 PY3
 }
 
@@ -375,7 +378,12 @@ make_variant() { # name pkg appid mainlib pkgrename
       [ -f "MojoSDL/jni_bindings/src/main/java/git/mojo/sdl/$extra" ] && \
         cp "MojoSDL/jni_bindings/src/main/java/git/mojo/sdl/$extra" "$V/app/src/main/java/git/mojo/sdl/"
     done
-    patch_missing_callbacks "$V/app/src/main/java/git/mojo/sdl/SDLActivity.java" MojoSDL/jni_bindings/src/main/java/git/mojo/sdl/SDLActivity.java || return 1
+    for cls in SDLActivity SDLControllerManager SDLAudioManager SDLInputConnection HIDDeviceManager; do
+      ref="MojoSDL/jni_bindings/src/main/java/git/mojo/sdl/$cls.java"
+      tpl="$V/app/src/main/java/git/mojo/sdl/$cls.java"
+      [ -f "$ref" ] && [ -f "$tpl" ] || continue
+      patch_missing_callbacks "$tpl" "$ref" "$cls" || return 1
+    done
   fi
   mkdir -p "$V/app/src/main/jniLibs/$ABI"
   cp "$OUT/libSDL3.so" "$OUT/libmojoexec.so" "$V/app/src/main/jniLibs/$ABI/"
@@ -412,7 +420,7 @@ echo "     JNI package their own native registers against."
 echo "  3. sample-pkgfix / window-probe: SDL.setupJNI() called before the onCreate version check, because"
 echo "     their libSDL3.so exports only nativeSetupJNI dynamically and binds the rest via RegisterNatives."
 echo "     sample-pkgfix / window-probe also get every JNI declaration taken from their own tables (SDLActivity differs in 4)"
-echo "     plus a no-op stub for each public static callback their own jni_bindings class declares and theirs lacks,"
+echo "     plus a no-op stub for each static callback their own jni_bindings classes declare and theirs lack,"
 echo "     with SDLCursor.java and GrabListener.java copied in for the two that take their own helper types."
 echo "  4. window-probe: their main() extended with SDL_CreateWindow + logs (our addition, control stays sample-pkgfix)."
 echo "RESULT OK build"
