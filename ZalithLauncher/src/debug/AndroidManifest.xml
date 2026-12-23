@@ -5,5 +5,11 @@
             android:name=".sdlharness.SdlHarnessActivity"
             android:exported="true"
             android:label="SDL harness" />
+        <!-- MojoSDL 宿主版本：extends org.libsdl.app.SDLActivity，只在 -Pprobe=true 的构建里存在 -->
+        <activity
+            android:name=".sdlharness.ProbeActivity"
+            android:exported="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+            android:label="SDL probe" />
     </application>
 </manifest>

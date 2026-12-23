@@ -10,7 +10,7 @@ on:
       mojosdl_source:
         description: 'release = MojoLauncher justicia-h2 shipped libs, source = build MojoSDL ourselves'
         required: false
-        default: 'release'
+        default: 'source'
   push:
     branches:
       - 'sdl-harness'
@@ -70,16 +70,19 @@ jobs:
 
       - name: Stage MojoSDL libraries and host (release binary or our own build)
         env:
-          MOJOSDL_SOURCE: ${{ github.event.inputs.mojosdl_source || 'release' }}
+          MOJOSDL_SOURCE: ${{ github.event.inputs.mojosdl_source || 'source' }}
         run: |
           set -euo pipefail
           mkdir -p ZalithLauncher/src/debug/jniLibs/x86_64 ZalithLauncher/src/debug/java
           echo "mojosdl source: $MOJOSDL_SOURCE"
           if [ "$MOJOSDL_SOURCE" = "source" ]; then
+            MOJOSDL_SHA=b997051f89c348168788730e732979e1af2aa995 \
+            MOJOEXEC_SHA=9ec4b836e93900135bad823eaac16ebc81cf6b98 \
             bash ci/mojosdl-build.sh
             cp mojosdl-out/libSDL3-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libSDL3.so
             cp mojosdl-out/libmojoexec-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libmojoexec.so
             cp -r MojoSDL/jni_bindings/src/main/java/git ZalithLauncher/src/debug/java/
+            cp -r MojoSDL/android-project/app/src/main/java/org ZalithLauncher/src/debug/java/
             echo "revision: $(git -C MojoSDL rev-parse HEAD)"
           else
             # MojoLauncher 发布版 justicia-h2 里自带的 x86_64 库，以及它对应的 host 源码
@@ -105,7 +108,7 @@ jobs:
       - name: Build debug APK (x86_64, runtimes bundled)
         run: |
           chmod +x gradlew
-          ./gradlew ZalithLauncher:assembleDebug -Darch=x86_64 -Pruntime_mode=bundled --stacktrace
+          ./gradlew ZalithLauncher:assembleDebug -Darch=x86_64 -Pruntime_mode=bundled -Pprobe=true --stacktrace
 
       - name: Enable KVM for the emulator
         run: |

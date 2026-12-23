@@ -43,7 +43,9 @@ adb shell run-as com.sindbad.launcher.app.debug ls files/runtimes 2>/dev/null | 
 adb shell run-as com.sindbad.launcher.app.debug ls files/components 2>/dev/null | head -20 || true
 adb shell am force-stop com.sindbad.launcher.app.debug
 sleep 3
-adb shell am start -n com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.sdlharness.SdlHarnessActivity \
+HARNESS_ACTIVITY="${HARNESS_ACTIVITY:-com.movtery.zalithlauncher.sdlharness.ProbeActivity}"
+echo "harness activity: $HARNESS_ACTIVITY"
+adb shell am start -n "com.sindbad.launcher.app.debug/$HARNESS_ACTIVITY" \
   || echo "RESULT FAIL harness activity did not start"
 
 sleep 150
