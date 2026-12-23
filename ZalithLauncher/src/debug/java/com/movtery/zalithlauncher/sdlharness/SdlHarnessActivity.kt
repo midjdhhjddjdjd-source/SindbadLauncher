@@ -55,8 +55,8 @@ class SdlHarnessActivity : AppCompatActivity() {
                 // 冷启动这条路径没人初始化渲染器，而 VMActivity 起 JVM 前要读它
                 runCatching {
                     Renderers.init()
-                    Renderers.setCurrentRenderer(Renderers.getRenderers().first().uniqueIdentifier)
-                    Log.i(TAG, "[SDLHARNESS] renderer=${Renderers.getCurrentRenderer().uniqueIdentifier}")
+                    Renderers.setCurrentRenderer(Renderers.getRenderers().first().getUniqueIdentifier())
+                    Log.i(TAG, "[SDLHARNESS] renderer=${Renderers.getCurrentRenderer().getUniqueIdentifier()}")
                 }.onFailure { Log.w(TAG, "[SDLHARNESS] renderer setup failed: ${it.message}") }
 
                 Log.i(TAG, "[SDLHARNESS] jar=${jar.absolutePath} bytes=${jar.length()} args=$args")
