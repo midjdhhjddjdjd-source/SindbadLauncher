@@ -304,6 +304,27 @@ for m in re.finditer(r'public\s+static\s+(?!native)([A-Za-z0-9_<>\[\]\.]+)\s+([A
     ret, name, params = m.group(1), m.group(2), m.group(3).strip()
     if re.search(r'\b' + name + r'\s*\(', src):
         continue
+    # only stub what the variant can actually compile against: take the declared
+    # type of each parameter (everything but the last token) and check its simple name
+    def param_types(text):
+        out = []
+        for part in text.split(','):
+            part = part.strip()
+            if not part:
+                continue
+            toks = [x for x in part.split() if x != 'final']
+            t = toks[0] if len(toks) > 1 else toks[0]
+            out.append(t.replace('[]', '').split('.')[-1])
+        return out
+    resolvable = {'int', 'boolean', 'float', 'long', 'double', 'byte', 'short', 'char',
+                  'String', 'Object', 'Surface', 'Activity', 'Bitmap', 'Runnable',
+                  'SDLCursor', 'GrabListener', 'CursorChangeCallback', 'CursorWarpCallback',
+                  'AssetManager', 'Intent', 'IntentFilter', 'BroadcastReceiver', 'SDLCursor',
+                  'CursorChangeCallback', 'CursorWarpCallback', 'GrabListener'}
+    unknown = [t for t in param_types(params) if t not in resolvable]
+    if unknown:
+        print("  skip %s: parameter types not in the template (%s)" % (name, ', '.join(unknown)))
+        continue
     body = {'void': '{ }', 'boolean': '{ return false; }', 'int': '{ return 0; }',
             'long': '{ return 0; }', 'float': '{ return 0f; }'}.get(ret, '{ return null; }')
     stubs.append('    // added by the sample control: their native looks this up on the Activity\n'
@@ -336,6 +357,12 @@ make_variant() { # name pkg appid mainlib pkgrename
       | xargs -r sed -i 's/org\.libsdl\.app/git.mojo.sdl/g'
     patch_setupjni "$V/app/src/main/java/git/mojo/sdl/SDLActivity.java" || return 1
     patch_jni_declarations "$V/app/src/main/java/git/mojo/sdl" MojoSDL/src/core/android/SDL_android.c || return 1
+    # two of the callbacks their class declares take their own helper types, so bring
+    # those across too (both are self-contained: android.graphics.Bitmap only)
+    for extra in SDLCursor.java GrabListener.java; do
+      [ -f "MojoSDL/jni_bindings/src/main/java/git/mojo/sdl/$extra" ] && \
+        cp "MojoSDL/jni_bindings/src/main/java/git/mojo/sdl/$extra" "$V/app/src/main/java/git/mojo/sdl/"
+    done
     patch_missing_callbacks "$V/app/src/main/java/git/mojo/sdl/SDLActivity.java" MojoSDL/jni_bindings/src/main/java/git/mojo/sdl/SDLActivity.java || return 1
   fi
   mkdir -p "$V/app/src/main/jniLibs/$ABI"
@@ -373,6 +400,7 @@ echo "     JNI package their own native registers against."
 echo "  3. sample-pkgfix / window-probe: SDL.setupJNI() called before the onCreate version check, because"
 echo "     their libSDL3.so exports only nativeSetupJNI dynamically and binds the rest via RegisterNatives."
 echo "     sample-pkgfix / window-probe also get every JNI declaration taken from their own tables (SDLActivity differs in 4)"
-echo "     plus a no-op stub for each public static callback their own jni_bindings class declares and theirs lacks."
+echo "     plus a no-op stub for each public static callback their own jni_bindings class declares and theirs lacks,"
+echo "     with SDLCursor.java and GrabListener.java copied in for the two that take their own helper types."
 echo "  4. window-probe: their main() extended with SDL_CreateWindow + logs (our addition, control stays sample-pkgfix)."
 echo "RESULT OK build"
