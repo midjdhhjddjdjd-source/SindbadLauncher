@@ -1,0 +1,68 @@
+name: UI screenshots (no publish)
+
+# Reaches the launcher's real home screen on the emulator and captures screenshots.
+# Only screens actually reached are captured; nothing is staged or mocked.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Release candidate run id to take the x86_64 APK from'
+        required: true
+  push:
+    branches:
+      - 'ui-shots'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Fetch the x86_64 APK from the release candidate run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p apks
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=50" > list.json
+          jq -r '.artifacts[] | select(.name|test("release apk \\(x86_64\\)$")) | "\(.id) \(.name)"' list.json
+          while read -r id name; do
+            url=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o /dev/null -w '%{redirect_url}')
+            curl -sSL "$url" -o "apks/$id.zip"
+            unzip -oq "apks/$id.zip" -d apks
+          done < <(jq -r '.artifacts[] | select(.name|test("release apk \\(x86_64\\)$")) | "\(.id) \(.name)"' list.json)
+          ls -l apks
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Boot the emulator and capture the UI
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            bash ci/ui-shots.sh
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-shots
+          path: shots/
