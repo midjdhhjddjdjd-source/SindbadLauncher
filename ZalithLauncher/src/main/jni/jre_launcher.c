@@ -37,6 +37,16 @@
 #include "utils.h"
 #include "environ/environ.h"
 
+// SDL harness instrumentation: every step goes to logcat and to stdout/stderr,
+// flushed immediately, so a dying process cannot swallow the last lines.
+#define HLOG(...) do { \
+    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "[NATIVE] " __VA_ARGS__); \
+    fprintf(stdout, "[NATIVE] " __VA_ARGS__); \
+    fprintf(stdout, "\n"); \
+    fflush(stdout); \
+    fflush(stderr); \
+} while (0)
+
 // Uncomment to try redirect signal handling to JVM
 // #define TRY_SIG2JVM
 
@@ -121,7 +131,10 @@ static void abort_waiter_setup() {
 }
 
 static jint launchJVM(int margc, char** margv) {
+   HLOG("launchJVM enter argc=%d", margc);
+   for (int i = 0; i < margc; i++) HLOG("argv[%d]=%s", i, margv[i] ? margv[i] : "(null)");
    void* libjli = dlopen("libjli.so", RTLD_LAZY | RTLD_GLOBAL);
+   HLOG("dlopen libjli.so = %p err=[%s]", libjli, libjli ? "none" : dlerror());
    struct sigaction clean_sa;
    memset(&clean_sa, 0, sizeof (struct sigaction));
 
@@ -145,6 +158,7 @@ static jint launchJVM(int margc, char** margv) {
    LOG_TO_D("Found JLI lib");
 
    JLI_Launch_func *pJLI_Launch = (JLI_Launch_func *)dlsym(libjli, "JLI_Launch");
+   HLOG("dlsym JLI_Launch = %p err=[%s]", (void *) pJLI_Launch, pJLI_Launch ? "none" : dlerror());
     // Boardwalk: silence
     // LOGD("JLI_Launch = 0x%x", *(int*)&pJLI_Launch);
 
@@ -156,7 +170,8 @@ static jint launchJVM(int margc, char** margv) {
 
    LOG_TO_D("Calling JLI_Launch");
 
-   return pJLI_Launch(margc, margv,
+   HLOG("calling JLI_Launch");
+   jint jli_result = pJLI_Launch(margc, margv,
                    0, NULL, // sizeof(const_jargs) / sizeof(char *), const_jargs,
                    0, NULL, // sizeof(const_appclasspath) / sizeof(char *), const_appclasspath,
                    FULL_VERSION,
@@ -165,7 +180,8 @@ static jint launchJVM(int margc, char** margv) {
                    *margv, // (const_launcher != NULL) ? const_launcher : *margv,
                    (const_jargs != NULL) ? JNI_TRUE : JNI_FALSE,
                    const_cpwildcard, const_javaw, const_ergo_class);
-
+   HLOG("JLI_Launch returned %d", (int) jli_result);
+   return jli_result;
 }
 
 JNIEXPORT jint JNICALL Java_com_oracle_dalvik_VMLauncher_launchJVM(JNIEnv *env, jclass clazz, jobjectArray argsArray) {
@@ -184,7 +200,17 @@ JNIEXPORT jint JNICALL Java_com_oracle_dalvik_VMLauncher_launchJVM(JNIEnv *env, 
     char **argv = convert_to_char_array(env, argsArray);
     LOG_TO_D("Done processing args");
 
+    HLOG("JNI launchJVM enter argc=%d", argc);
     res = launchJVM(argc, argv);
+
+    HLOG("launchJVM returned %d", (int) res);
+    if ((*env)->ExceptionCheck(env)) {
+        HLOG("pending JNI exception after launch, describing it");
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+    } else {
+        HLOG("no pending JNI exception after launch");
+    }
 
     LOG_TO_D("Going to free args");
     free_char_array(env, argsArray, argv);
