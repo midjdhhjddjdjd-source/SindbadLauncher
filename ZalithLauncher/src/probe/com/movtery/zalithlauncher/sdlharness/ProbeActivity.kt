@@ -7,7 +7,6 @@ package com.movtery.zalithlauncher.sdlharness
 import android.os.Bundle
 import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
 import com.movtery.zalithlauncher.components.jre.Jre
 import com.movtery.zalithlauncher.components.jre.UnpackJreTask
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
@@ -50,7 +49,7 @@ class ProbeActivity : org.libsdl.app.SDLActivity() {
     }
 
     private fun startHarness() {
-        lifecycleScope.launch {
+        kotlinx.coroutines.MainScope().launch {
             runCatching {
                 val jar = File(cacheDir, "sdl-harness.jar")
                 assets.open("sdl-harness.jar").use { input ->
