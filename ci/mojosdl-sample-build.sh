@@ -21,6 +21,29 @@ dump() { # logfile lines prefix
   tail -"${2:-8}" "$1" 2>/dev/null | sed 's/^/::error::  /'
 }
 
+
+# Gradle: their android-project ships gradle-wrapper.properties but no wrapper
+# jar, so ./gradlew cannot start ("Could not find or load main class
+# org.gradle.wrapper.GradleWrapperMain"). Resolve a usable Gradle here rather
+# than depending on the runner image.
+ensure_gradle() {
+  local tmp="${RUNNER_TEMP:-/tmp}"
+  if command -v gradle >/dev/null 2>&1; then
+    GRADLE_BIN="$(command -v gradle)"
+  else
+    local gv=8.7 dir="$tmp/gradle-$gv"
+    if [ ! -x "$dir/bin/gradle" ]; then
+      echo "fetching gradle $gv"
+      curl -sSL -o "$tmp/gradle.zip" "https://services.gradle.org/distributions/gradle-$gv-bin.zip" \
+        || { err "could not download gradle $gv"; return 1; }
+      unzip -q -o "$tmp/gradle.zip" -d "$tmp" || { err "could not unzip gradle"; return 1; }
+    fi
+    GRADLE_BIN="$dir/bin/gradle"
+  fi
+  echo "gradle=$GRADLE_BIN"
+  "$GRADLE_BIN" --version 2>&1 | head -6
+}
+
 MOJOSDL_SHA="${MOJOSDL_SHA:-b997051f89c348168788730e732979e1af2aa995}"
 MOJOEXEC_SHA="${MOJOEXEC_SHA:-9ec4b836e93900135bad823eaac16ebc81cf6b98}"
 MOJOSDL_REPO="${MOJOSDL_REPO:-https://github.com/MojoLauncher/MojoSDL.git}"
@@ -29,6 +52,8 @@ ABI=x86_64
 API=24
 OUT=mojosdl-sample-out
 mkdir -p "$OUT"
+
+ensure_gradle || exit 1
 
 : "${ANDROID_NDK_HOME:=${ANDROID_NDK_LATEST_HOME:-}}"
 if [ -z "${ANDROID_NDK_HOME:-}" ] || [ ! -d "$ANDROID_NDK_HOME" ]; then
@@ -169,7 +194,7 @@ make_variant() { # name pkg appid mainlib pkgrename
   cp "$OUT/libSDL3.so" "$OUT/libmojoexec.so" "$V/app/src/main/jniLibs/$ABI/"
   for so in "$OUT"/liblinkerhook*.so; do [ -f "$so" ] && cp "$so" "$V/app/src/main/jniLibs/$ABI/"; done
   cp "$OUT/$mainlib" "$V/app/src/main/jniLibs/$ABI/libmain.so"
-  ( cd "$V" && chmod +x gradlew && ./gradlew --no-daemon --console=plain assembleDebug -PEXCLUDE_NATIVE_LIBS ) \
+  ( cd "$V" && "$GRADLE_BIN" --no-daemon --console=plain assembleDebug -PEXCLUDE_NATIVE_LIBS ) \
     > "$OUT/gradle-$name.log" 2>&1
   local g=$?
   echo "  gradle exit=$g (log: $OUT/gradle-$name.log)"
