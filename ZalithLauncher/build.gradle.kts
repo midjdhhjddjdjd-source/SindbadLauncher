@@ -769,7 +769,7 @@ val sdlHarnessJar = tasks.register("sdlHarnessJar") {
             .toList()
         if (sources.isEmpty()) throw GradleException("No harness sources under $harnessSources")
         val javac = File(System.getProperty("java.home"), "bin/javac").absolutePath
-        val process = ProcessBuilder(listOf(javac, "-classpath", classpath, "-d", classesDir.absolutePath) + sources)
+        val process = ProcessBuilder(listOf(javac, "--release", "8", "-classpath", classpath, "-d", classesDir.absolutePath) + sources)
             .redirectErrorStream(true)
             .start()
         val output = process.inputStream.bufferedReader().readText()
