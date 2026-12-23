@@ -201,6 +201,61 @@ PY2
   grep -q 'SDL.setupJNI(getInitSubsystems());' "$1" && echo "  patched: setupJNI before the version check" || { err "setupJNI patch failed"; return 1; }
 }
 
+
+# Third mismatch: their JNINativeMethod table in SDL_android.c declares two methods
+# their upstream-derived android-project class does not have, so RegisterNatives
+# fails and the VM aborts: "NoSuchMethodError: no static or non-static method
+# Lgit/mojo/sdl/SDLActivity;.nativeVisibilityChanged(Z)V". Derive the difference
+# from their own source and add the missing declarations to the copied class.
+patch_missing_natives() { # java file, SDL_android.c
+  python3 - "$1" "$2" <<'PY3'
+import re, sys
+java_path, c_path = sys.argv[1], sys.argv[2]
+c = open(c_path).read()
+m = re.search(r'static JNINativeMethod SDLActivity_tab\[\] = \{(.*?)\n\};', c, re.S)
+if not m:
+    sys.exit("SDLActivity_tab not found")
+entries = re.findall(r'\{\s*"([A-Za-z0-9_]+)"\s*,\s*"([^"]+)"', m.group(1))
+java = open(java_path).read()
+declared = set(re.findall(r'public\s+static\s+native\s+[A-Za-z0-9_<>\[\]\.]+\s+([A-Za-z0-9_]+)\s*\(', java))
+types = {'Z': 'boolean', 'I': 'int', 'F': 'float', 'V': 'void', 'J': 'long',
+         'D': 'double', 'B': 'byte', 'S': 'short', 'C': 'char'}
+
+def parse_sig(sig):
+    i, params = 1, []
+    while sig[i] != ')':
+        arr = 0
+        while sig[i] == '[':
+            arr += 1; i += 1
+        if sig[i] == 'L':
+            j = sig.index(';', i); t = sig[i + 1:j].split('/')[-1]; i = j + 1
+        else:
+            t = types[sig[i]]; i += 1
+        params.append(t + '[]' * arr)
+    r = sig[i + 1:]
+    ret = 'void' if r == 'V' else (r[1:-1].split('/')[-1] if r[0] == 'L' else types[r])
+    return ret, params
+
+lines = []
+for name, sig in entries:
+    if name in declared:
+        continue
+    ret, params = parse_sig(sig)
+    lines.append('    public static native %s %s(%s);' % (
+        ret, name, ', '.join('%s a%d' % (t, k) for k, t in enumerate(params))))
+if not lines:
+    print("  no missing JNI declarations")
+    sys.exit(0)
+src = java.splitlines(True)
+idx = max(i for i, ln in enumerate(src) if re.match(r'\s*public static native .*;\s*$', ln))
+src.insert(idx + 1, "    // added by the sample control: present in their JNINativeMethod table\n")
+for ln in reversed(lines):
+    src.insert(idx + 1, ln + "\n")
+open(java_path, 'w').write(''.join(src))
+print("  added %d missing JNI declarations: %s" % (len(lines), ', '.join(l.split()[-1].split('(')[0] for l in lines)))
+PY3
+}
+
 make_variant() { # name pkg appid mainlib pkgrename
   local name=$1 pkg=$2 appid=$3 mainlib=$4 rename=$5
   local V="variant-$name"
@@ -217,6 +272,7 @@ make_variant() { # name pkg appid mainlib pkgrename
     grep -rl 'org\.libsdl\.app' "$V/app/src/main/java" "$V/app/src/main/AndroidManifest.xml" 2>/dev/null \
       | xargs -r sed -i 's/org\.libsdl\.app/git.mojo.sdl/g'
     patch_setupjni "$V/app/src/main/java/git/mojo/sdl/SDLActivity.java" || return 1
+    patch_missing_natives "$V/app/src/main/java/git/mojo/sdl/SDLActivity.java" MojoSDL/src/core/android/SDL_android.c || return 1
   fi
   mkdir -p "$V/app/src/main/jniLibs/$ABI"
   cp "$OUT/libSDL3.so" "$OUT/libmojoexec.so" "$V/app/src/main/jniLibs/$ABI/"
@@ -252,5 +308,6 @@ echo "  2. sample-pkgfix / window-probe: sample Java package org.libsdl.app -> g
 echo "     JNI package their own native registers against."
 echo "  3. sample-pkgfix / window-probe: SDL.setupJNI() called before the onCreate version check, because"
 echo "     their libSDL3.so exports only nativeSetupJNI dynamically and binds the rest via RegisterNatives."
+echo "     sample-pkgfix / window-probe also get the two JNI declarations their table needs and their class lacks."
 echo "  4. window-probe: their main() extended with SDL_CreateWindow + logs (our addition, control stays sample-pkgfix)."
 echo "RESULT OK build"
