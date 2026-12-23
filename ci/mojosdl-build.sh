@@ -54,7 +54,9 @@ for ABI in arm64-v8a x86_64; do
   rm -rf "$BUILD"
   MJB="mjbuild-$ABI"
   rm -rf "$MJB"
+  # mojoexec 的 fake_dlfcn.c 用了 bool 却没有 include <stdbool.h>，用编译参数补上，不改上游源码
   cmake -S MojoExec -B "$MJB" \
+    -DCMAKE_C_FLAGS="-include stdbool.h" \
     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release \
     > "$OUT/mojoexec-configure-$ABI.log" 2>&1
