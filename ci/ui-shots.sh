@@ -33,8 +33,8 @@ except Exception as exc:
     print("PARSE_FAIL %s" % exc, file=sys.stderr)
     sys.exit(1)
 for node in tree.iter('node'):
-    text = (node.get('text') or '') + ' ' + (node.get('content-desc') or '')
-    if re.search(pattern, text, re.I):
+    fields = [(node.get('text') or '').strip(), (node.get('content-desc') or '').strip()]
+    if any(f and re.search(pattern, f, re.I) for f in fields):
         m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
         if m:
             x1, y1, x2, y2 = map(int, m.groups())
