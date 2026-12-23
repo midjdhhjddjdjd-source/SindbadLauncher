@@ -15,10 +15,14 @@ adb shell pm list packages | grep sindbad || true
 
 adb logcat -c
 # 先让启动器自己跑一遍启动屏：它会把组件和离线运行时装好，harness 才有 Java 8 可用
-adb shell am start -n com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.ui.activities.MainActivity \
-  || echo "RESULT NOTE main activity did not start"
+adb shell monkey -p com.sindbad.launcher.app.debug -c android.intent.category.LAUNCHER 1 \
+  || echo "RESULT NOTE launcher did not start"
 echo "waiting for the launcher's own unpack to finish"
-sleep 90
+sleep 180
+echo "=== what the launcher unpacked"
+adb shell run-as com.sindbad.launcher.app.debug ls files 2>/dev/null | head -20 || true
+adb shell run-as com.sindbad.launcher.app.debug ls files/runtimes 2>/dev/null | head -20 || true
+adb shell run-as com.sindbad.launcher.app.debug ls files/components 2>/dev/null | head -20 || true
 adb shell am force-stop com.sindbad.launcher.app.debug
 sleep 3
 adb shell am start -n com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.sdlharness.SdlHarnessActivity \
