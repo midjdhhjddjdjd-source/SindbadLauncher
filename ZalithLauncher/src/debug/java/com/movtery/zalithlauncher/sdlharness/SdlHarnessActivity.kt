@@ -97,4 +97,8 @@ class SdlHarnessActivity : AppCompatActivity() {
             }
         }.onFailure { Log.w(TAG, "[SDLHARNESS] could not read the logs: ${it.message}") }
     }
+
+    companion object {
+        private const val TAG = "SDLHARNESS"
+    }
 }
