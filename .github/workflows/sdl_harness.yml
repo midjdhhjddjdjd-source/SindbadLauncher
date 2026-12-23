@@ -63,6 +63,19 @@ jobs:
             scripts/fetch-binaries.sh --check
           fi
 
+      - name: Build MojoSDL and put it in the debug build
+        run: |
+          bash ci/mojosdl-build.sh
+          mkdir -p ZalithLauncher/src/debug/jniLibs/x86_64
+          cp mojosdl-out/libSDL3-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libSDL3.so
+          cp mojosdl-out/libmojoexec-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libmojoexec.so
+          echo "=== native libs going into the debug APK"
+          sha256sum ZalithLauncher/src/debug/jniLibs/x86_64/*.so
+          echo "=== MojoSDL java host copied into the debug source set"
+          mkdir -p ZalithLauncher/src/debug/java
+          cp -r MojoSDL/jni_bindings/src/main/java/git ZalithLauncher/src/debug/java/
+          find ZalithLauncher/src/debug/java/git -name '*.java' | wc -l
+
       - name: Build debug APK (x86_64, runtimes bundled)
         run: |
           chmod +x gradlew

@@ -330,7 +330,7 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            pickFirsts += listOf("**/libbytehook.so")
+            pickFirsts += listOf("**/libbytehook.so", "**/libSDL3.so", "**/libmojoexec.so")
         }
     }
 

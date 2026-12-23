@@ -10,6 +10,11 @@ if [ -z "$APK" ]; then
   exit 1
 fi
 
+echo "=== SDL actually packaged into the APK"
+unzip -l "$APK" | grep -E 'libSDL3|libmojoexec' || echo "(no SDL libs found in the APK)"
+unzip -p "$APK" lib/x86_64/libSDL3.so 2>/dev/null | sha256sum
+unzip -p "$APK" lib/x86_64/libmojoexec.so 2>/dev/null | sha256sum
+
 adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
 adb shell pm list packages | grep sindbad || true
 

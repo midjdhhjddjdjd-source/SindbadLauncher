@@ -6,6 +6,9 @@ package com.movtery.zalithlauncher.sdlharness
 
 import android.os.Bundle
 import android.util.Log
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.movtery.zalithlauncher.components.jre.Jre
@@ -28,8 +31,44 @@ import java.io.File
  * VMActivity 负责把 Surface 交给 SDL，所以这里不自己造窗口。
  */
 class SdlHarnessActivity : AppCompatActivity() {
+    private var started = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 先把一个 Surface 摆出来：MojoSDL 的 host 需要一个 Surface 才能建窗口，
+        // 这也是上一轮 stock SDL 在 SDL_Init 里崩掉的原因（没有 host、没有 Surface）
+        val root = FrameLayout(this)
+        val surfaceView = SurfaceView(this)
+        root.addView(surfaceView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        setContentView(root)
+        surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                if (started) return
+                started = true
+                Log.i(TAG, "[SDLHARNESS] surface created valid=${holder.surface.isValid}")
+                runCatching {
+                    git.mojo.sdl.HarnessBridge.attach(this@SdlHarnessActivity, holder.surface)
+                    Log.i(TAG, "[SDLHARNESS] MojoSDL host attached to our Surface")
+                }.onFailure {
+                    Log.e(TAG, "[SDLHARNESS] MojoSDL host attach failed: ${it.message}", it)
+                }
+                startHarness()
+            }
+
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                Log.i(TAG, "[SDLHARNESS] surface changed ${width}x$height")
+            }
+
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                Log.i(TAG, "[SDLHARNESS] surface destroyed")
+            }
+        })
+    }
+
+    private fun startHarness() {
         lifecycleScope.launch {
             runCatching {
                 val jar = File(cacheDir, "sdl-harness.jar")
