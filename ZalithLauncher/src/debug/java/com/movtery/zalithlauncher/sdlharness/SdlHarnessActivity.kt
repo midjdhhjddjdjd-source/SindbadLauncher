@@ -73,6 +73,14 @@ class SdlHarnessActivity : AppCompatActivity() {
                 )
                 val exitCode = launcher.launch(androidx.compose.ui.unit.IntSize(1280, 720))
                 Log.i(TAG, "[SDLHARNESS] jvm returned $exitCode")
+
+                // JVM 的输出写在启动器自己的日志里，这里把它捞到 logcat，免得还要去翻文件
+                val root = getExternalFilesDir(null)
+                root?.walkTopDown()?.filter { it.isFile }?.take(20)?.forEach { file ->
+                    val text = runCatching { file.readLines().takeLast(80) }.getOrNull() ?: return@forEach
+                    Log.i(TAG, "[SDLHARNESS] log ${file.absolutePath} (${file.length()} bytes)")
+                    text.forEach { line -> Log.i(TAG, "[SDLHARNESS] | $line") }
+                }
             }.onFailure {
                 Log.e(TAG, "[SDLHARNESS] RESULT FAIL launcher: ${it.message}", it)
             }
