@@ -149,17 +149,25 @@ abstract class Launcher(
         screenSize: IntSize,
         useLocalLanguage: Boolean = true
     ): Int {
-        ZLNativeInvoker.staticLauncher = this
+        try {
+            ZLNativeInvoker.staticLauncher = this
 
-        ZLBridge.setLdLibraryPath(getRuntimeLibraryPath())
+            ZLBridge.setLdLibraryPath(getRuntimeLibraryPath())
 
-        LoggerBridge.appendTitle("Env Map")
-        setEnv(screenSize)
+            LoggerBridge.appendTitle("Env Map")
+            setEnv(screenSize)
 
-        LoggerBridge.appendTitle("DLOPEN Java Runtime")
-        dlopenJavaRuntime()
+            LoggerBridge.appendTitle("DLOPEN Java Runtime")
+            dlopenJavaRuntime()
 
-        dlopenEngine()
+            dlopenEngine()
+        } catch (t: Throwable) {
+            // 启动失败时要留下原因：以前这里抛出去就被吞成了退出码 1
+            LoggerBridge.appendInfo("LAUNCH FAILED before the JVM args were built: $t")
+            t.stackTraceToString().lineSequence().take(40).forEach { LoggerBridge.appendInfo("LAUNCH FAILED | $it") }
+            Logger.error(TAG, "launchJvm failed before the JVM started", t)
+            throw t
+        }
 
         return launchJavaVM(
             context = context,
