@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# Build MojoSDL's own android-project sample from a pinned upstream revision pair
+# (MojoSDL + mojoexec), for x86_64 only, and package it with the libSDL3.so and
+# libmojoexec.so built here. Nothing of the launcher is built; nothing is published.
+#
+# The sample is their template, their Activity and their manifest. Two build
+# adaptations are needed and are listed in the summary this script prints:
+#   1. their app/build.gradle hooks an externalNativeBuild task that cannot exist
+#      when the template's own SDL subdirectory is not present, so the hook is
+#      dropped and the native build is skipped (-PEXCLUDE_NATIVE_LIBS);
+#   2. their native registers its JNI methods against git/mojo/sdl/SDLActivity
+#      (src/core/android/SDL_android.c: SDL_JAVA_PREFIX git_mojo_sdl), while the
+#      android-project template's Java is org.libsdl.app, so a second variant
+#      renames the sample's Java package to match their own native.
+set -uo pipefail
+
+MOJOSDL_SHA="${MOJOSDL_SHA:-b997051f89c348168788730e732979e1af2aa995}"
+MOJOEXEC_SHA="${MOJOEXEC_SHA:-9ec4b836e93900135bad823eaac16ebc81cf6b98}"
+MOJOSDL_REPO="${MOJOSDL_REPO:-https://github.com/MojoLauncher/MojoSDL.git}"
+MOJOEXEC_REPO="${MOJOEXEC_REPO:-https://github.com/MojoLauncher/mojoexec.git}"
+ABI=x86_64
+API=24
+OUT=mojosdl-sample-out
+mkdir -p "$OUT"
+
+: "${ANDROID_NDK_HOME:=${ANDROID_NDK_LATEST_HOME:-}}"
+if [ -z "${ANDROID_NDK_HOME:-}" ] || [ ! -d "$ANDROID_NDK_HOME" ]; then
+  echo "RESULT FAIL no NDK (ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-})"
+  exit 1
+fi
+TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+echo "ndk=$ANDROID_NDK_HOME"
+echo "ndk revision: $(grep -h 'Pkg.Revision' "$ANDROID_NDK_HOME/source.properties" 2>/dev/null)"
+echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "${GITHUB_ENV:-/dev/null}"
+
+# ---------------------------------------------------------------- pinned sources
+fetch() { # repo sha dir
+  rm -rf "$3"; git init -q "$3"; git -C "$3" remote add origin "$1"
+  git -C "$3" fetch -q --depth 1 origin "$2" || { echo "RESULT FAIL fetch $1 $2"; exit 1; }
+  git -C "$3" checkout -q FETCH_HEAD
+  echo "  $3 = $(git -C "$3" rev-parse HEAD)"
+}
+echo "=== pinned sources"
+fetch "$MOJOSDL_REPO" "$MOJOSDL_SHA" MojoSDL
+fetch "$MOJOEXEC_REPO" "$MOJOEXEC_SHA" MojoExec
+echo "mojosdl license: $(head -1 MojoSDL/LICENSE.txt)"
+echo "mojoexec license: $(head -1 MojoExec/LICENSE)"
+
+# ------------------------------------------------------------------- mojoexec
+# Known adaptation 1: mojoexec's fake_dlfcn.c uses bool without <stdbool.h>.
+echo "=== build mojoexec ($ABI)"
+rm -rf "mjbuild-$ABI"
+cmake -S MojoExec -B "mjbuild-$ABI" \
+  -DCMAKE_C_FLAGS="-include stdbool.h" \
+  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI="$ABI" -DANDROID_PLATFORM="android-$API" -DCMAKE_BUILD_TYPE=Release \
+  > "$OUT/mojoexec-configure-$ABI.log" 2>&1
+echo "configure exit=$?"
+cmake --build "mjbuild-$ABI" --parallel 4 > "$OUT/mojoexec-build-$ABI.log" 2>&1
+echo "build exit=$?"
+ls -l "mjbuild-$ABI"/*.so 2>/dev/null | sed 's/^/  /'
+
+# ---------------------------------------------------------------------- SDL3
+# Known adaptation 2: MojoSDL's CMakeLists exports a mojoexec target that only
+# exists inside Mojo's own integration tree; inject an INTERFACE target so the
+# configure step passes without editing their sources.
+echo "=== build MojoSDL libSDL3.so ($ABI)"
+cat > mojoexec-stub.cmake <<'CMAKE'
+if(NOT TARGET mojoexec)
+  add_library(mojoexec INTERFACE)
+endif()
+CMAKE
+rm -rf "build-$ABI"
+cmake -S MojoSDL -B "build-$ABI" \
+  -DCMAKE_PROJECT_INCLUDE="$PWD/mojoexec-stub.cmake" \
+  -DCMAKE_C_FLAGS="-I$PWD/MojoExec/include" \
+  -DCMAKE_SHARED_LINKER_FLAGS="-L$PWD/mjbuild-$ABI -lmojoexec" \
+  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI="$ABI" -DANDROID_PLATFORM="android-$API" -DCMAKE_BUILD_TYPE=Release \
+  -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL=OFF \
+  > "$OUT/configure-$ABI.log" 2>&1
+cfg=$?
+echo "configure exit=$cfg"
+if [ $cfg -ne 0 ]; then tail -40 "$OUT/configure-$ABI.log"; echo "RESULT FAIL configure"; exit 1; fi
+cmake --build "build-$ABI" --parallel 4 > "$OUT/build-$ABI.log" 2>&1
+bld=$?
+echo "build exit=$bld"
+if [ $bld -ne 0 ]; then grep -i -m 25 'error:' "$OUT/build-$ABI.log"; echo "RESULT FAIL build"; exit 1; fi
+sdlso=$(find "build-$ABI" -name 'libSDL3.so' | head -1)
+[ -n "$sdlso" ] || { echo "RESULT FAIL no libSDL3.so"; exit 1; }
+cp "$sdlso" "$OUT/libSDL3.so"                 # unstripped: kept for addr2line
+for so in "mjbuild-$ABI"/lib*.so; do [ -f "$so" ] && cp "$so" "$OUT/$(basename "$so")"; done
+[ -f "$OUT/libmojoexec.so" ] || { echo "RESULT FAIL no libmojoexec.so"; exit 1; }
+echo "libSDL3.so bytes=$(stat -c%s "$OUT/libSDL3.so")  libmojoexec.so bytes=$(stat -c%s "$OUT/libmojoexec.so")"
+echo "--- libSDL3.so NEEDED / SONAME"
+"$TOOLCHAIN/llvm-readelf" -d "$OUT/libSDL3.so" | grep -E 'SONAME|NEEDED' | sed 's/^/  /'
+echo "--- JNI package the built library registers against"
+"$TOOLCHAIN/llvm-nm" -D --defined-only "$OUT/libSDL3.so" | grep -o 'Java_[a-z_]*SDLActivity_nativeSetupJNI' | head -3 | sed 's/^/  /'
+
+# ----------------------------------------------------- the sample's own libmain
+# Their template builds libmain.so from app/jni/src/YourSourceHere.c, linking
+# SDL3::SDL3. With -PEXCLUDE_NATIVE_LIBS Gradle skips that, so the same source is
+# compiled here against the libSDL3.so we just built, which is what we want to test.
+echo "=== build libmain.so from their app/jni/src/YourSourceHere.c"
+CC="$TOOLCHAIN/${ABI}-linux-android${API}-clang"
+build_main() { # src out
+  "$CC" -shared -fPIC -O1 -o "$2" "$1" -IMojoSDL/include -L"$OUT" -lSDL3 2>&1 | head -20
+  echo "  $(basename "$2") bytes=$(stat -c%s "$2" 2>/dev/null) main-symbol=$("$TOOLCHAIN/llvm-nm" -D --defined-only "$2" 2>/dev/null | grep -c ' T SDL_main$')"
+}
+build_main MojoSDL/android-project/app/jni/src/YourSourceHere.c "$OUT/libmain-sample.so"
+build_main ci/mojosdl-sample-window-probe.c "$OUT/libmain-window.so"
+
+# ------------------------------------------------------------------- variants
+# gradle edit: drop the externalNativeBuild hook, set namespace/applicationId
+gradle_edit() { # file pkg appid
+  python3 - "$1" "$2" "$3" <<'PY'
+import re, sys
+path, pkg, appid = sys.argv[1], sys.argv[2], sys.argv[3]
+src = open(path).read().splitlines(True)
+out, i = [], 0
+while i < len(src):
+    line = src[i]
+    if 'applicationVariants.all' in line:
+        depth = 0
+        while i < len(src):
+            depth += src[i].count('{') - src[i].count('}')
+            i += 1
+            if depth <= 0:
+                break
+        continue
+    out.append(line)
+    i += 1
+src = ''.join(out)
+src = re.sub(r'namespace\s*=\s*"[^"]*"', 'namespace = "%s"' % pkg, src)
+src = re.sub(r'(versionName\s+"1\.0")', r'\1\n        applicationId "%s"' % appid, src, count=1)
+open(path, 'w').write(src)
+PY
+}
+
+make_variant() { # name pkg appid mainlib pkgrename
+  local name=$1 pkg=$2 appid=$3 mainlib=$4 rename=$5
+  local V="variant-$name"
+  echo "=== variant $name (namespace=$pkg applicationId=$appid)"
+  rm -rf "$V"
+  cp -r MojoSDL/android-project "$V"
+  gradle_edit "$V/app/build.gradle" "$pkg" "$appid"
+  if [ "$rename" = yes ]; then
+    # their native registers JNI against git/mojo/sdl/*; the template's Java is
+    # org.libsdl.app. Rename the sample's own Java package to match the library.
+    mkdir -p "$V/app/src/main/java/git/mojo"
+    mv "$V/app/src/main/java/org/libsdl/app" "$V/app/src/main/java/git/mojo/sdl"
+    rmdir "$V/app/src/main/java/org/libsdl" "$V/app/src/main/java/org" 2>/dev/null
+    grep -rl 'org\.libsdl\.app' "$V/app/src/main/java" "$V/app/src/main/AndroidManifest.xml" 2>/dev/null \
+      | xargs -r sed -i 's/org\.libsdl\.app/git.mojo.sdl/g'
+  fi
+  mkdir -p "$V/app/src/main/jniLibs/$ABI"
+  cp "$OUT/libSDL3.so" "$OUT/libmojoexec.so" "$V/app/src/main/jniLibs/$ABI/"
+  for so in "$OUT"/liblinkerhook*.so; do [ -f "$so" ] && cp "$so" "$V/app/src/main/jniLibs/$ABI/"; done
+  cp "$OUT/$mainlib" "$V/app/src/main/jniLibs/$ABI/libmain.so"
+  ( cd "$V" && chmod +x gradlew && ./gradlew --no-daemon --console=plain assembleDebug -PEXCLUDE_NATIVE_LIBS ) \
+    > "$OUT/gradle-$name.log" 2>&1
+  local g=$?
+  echo "  gradle exit=$g (log: $OUT/gradle-$name.log)"
+  local apk="$V/app/build/outputs/apk/debug/app-debug.apk"
+  if [ $g -ne 0 ] || [ ! -f "$apk" ]; then
+    echo "  RESULT $name FAIL no apk"
+    grep -i -m 20 -E 'error|FAILURE|what went wrong' "$OUT/gradle-$name.log" | sed 's/^/    /'
+    return 1
+  fi
+  cp "$apk" "$OUT/$name.apk"
+  echo "  apk bytes=$(stat -c%s "$OUT/$name.apk")"
+  unzip -l "$OUT/$name.apk" | grep -E 'lib/'"$ABI"'/.*\.so' | sed 's/^/    /'
+  return 0
+}
+
+make_variant sample-asis   org.libsdl.app  org.libsdl.app         libmain-sample.so no  || echo "note: sample-asis did not build"
+make_variant sample-pkgfix git.mojo.sdl    git.mojo.sdl.sample    libmain-sample.so yes || { echo "RESULT FAIL sample-pkgfix"; exit 1; }
+make_variant window-probe  git.mojo.sdl    git.mojo.sdl.window    libmain-window.so yes || { echo "RESULT FAIL window-probe"; exit 1; }
+
+echo "=== adaptations applied to their template (nothing else changed)"
+echo "  1. app/build.gradle: dropped the applicationVariants hook that depends on externalNativeBuild;"
+echo "     built with -PEXCLUDE_NATIVE_LIBS and supplied libSDL3.so, libmojoexec.so, libmain.so in jniLibs/$ABI."
+echo "  2. sample-pkgfix / window-probe: sample Java package org.libsdl.app -> git.mojo.sdl to match the"
+echo "     JNI package their own native registers against."
+echo "  3. window-probe: their main() extended with SDL_CreateWindow + logs (our addition, control stays sample-pkgfix)."
+echo "RESULT OK build"

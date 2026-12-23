@@ -1,0 +1,87 @@
+name: MojoSDL sample control (no publish)
+
+# Build MojoSDL's own android-project sample from the pinned revision pair
+# (MojoSDL b997051, mojoexec 9ec4b83) and run it on the same emulator image the
+# launcher CI uses (api-30, x86_64). Nothing of the launcher is built, nothing is
+# published, and no shipped branch is touched: this workflow only exists on
+# branch mojosdl-sample-control.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mojosdl_sha:
+        description: 'MojoSDL revision to build'
+        required: false
+        default: 'b997051f89c348168788730e732979e1af2aa995'
+      mojoexec_sha:
+        description: 'mojoexec revision to build'
+        required: false
+        default: '9ec4b836e93900135bad823eaac16ebc81cf6b98'
+  push:
+    branches:
+      - 'mojosdl-sample-control'
+
+permissions:
+  contents: read
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android NDK
+        run: |
+          ndk="${ANDROID_NDK_LATEST_HOME:-}"
+          if [ -z "$ndk" ] || [ ! -f "$ndk/source.properties" ]; then
+            sdkmanager --install "ndk;27.0.12077973" >/dev/null
+            ndk=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/ndk/* | sort -V | tail -1)
+          fi
+          echo "Using NDK at $ndk"
+          test -f "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+
+      - name: Build their sample APKs (matched pair, x86_64)
+        env:
+          MOJOSDL_SHA: ${{ github.event.inputs.mojosdl_sha || 'b997051f89c348168788730e732979e1af2aa995' }}
+          MOJOEXEC_SHA: ${{ github.event.inputs.mojoexec_sha || '9ec4b836e93900135bad823eaac16ebc81cf6b98' }}
+        run: bash ci/mojosdl-sample-build.sh
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Boot the emulator and run each sample APK
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+            -camera-back none -camera-front none
+          script: |
+            bash ci/mojosdl-sample-run.sh
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mojosdl-sample-evidence
+          path: |
+            evidence
+            mojosdl-sample-out/*.so
+            mojosdl-sample-out/*.apk
+            mojosdl-sample-out/*.log
+          if-no-files-found: warn
