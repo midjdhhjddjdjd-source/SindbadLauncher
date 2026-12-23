@@ -21,29 +21,6 @@ dump() { # logfile lines prefix
   tail -"${2:-8}" "$1" 2>/dev/null | sed 's/^/::error::  /'
 }
 
-
-# Gradle: their android-project ships gradle-wrapper.properties but no wrapper
-# jar, so ./gradlew cannot start ("Could not find or load main class
-# org.gradle.wrapper.GradleWrapperMain"). Resolve a usable Gradle here rather
-# than depending on the runner image.
-ensure_gradle() {
-  local tmp="${RUNNER_TEMP:-/tmp}"
-  if command -v gradle >/dev/null 2>&1; then
-    GRADLE_BIN="$(command -v gradle)"
-  else
-    local gv=8.7 dir="$tmp/gradle-$gv"
-    if [ ! -x "$dir/bin/gradle" ]; then
-      echo "fetching gradle $gv"
-      curl -sSL -o "$tmp/gradle.zip" "https://services.gradle.org/distributions/gradle-$gv-bin.zip" \
-        || { err "could not download gradle $gv"; return 1; }
-      unzip -q -o "$tmp/gradle.zip" -d "$tmp" || { err "could not unzip gradle"; return 1; }
-    fi
-    GRADLE_BIN="$dir/bin/gradle"
-  fi
-  echo "gradle=$GRADLE_BIN"
-  "$GRADLE_BIN" --version 2>&1 | head -6
-}
-
 MOJOSDL_SHA="${MOJOSDL_SHA:-b997051f89c348168788730e732979e1af2aa995}"
 MOJOEXEC_SHA="${MOJOEXEC_SHA:-9ec4b836e93900135bad823eaac16ebc81cf6b98}"
 MOJOSDL_REPO="${MOJOSDL_REPO:-https://github.com/MojoLauncher/MojoSDL.git}"
@@ -52,8 +29,6 @@ ABI=x86_64
 API=24
 OUT=mojosdl-sample-out
 mkdir -p "$OUT"
-
-ensure_gradle || exit 1
 
 : "${ANDROID_NDK_HOME:=${ANDROID_NDK_LATEST_HOME:-}}"
 if [ -z "${ANDROID_NDK_HOME:-}" ] || [ ! -d "$ANDROID_NDK_HOME" ]; then
@@ -144,6 +119,33 @@ build_main() { # src out
 build_main MojoSDL/android-project/app/jni/src/YourSourceHere.c "$OUT/libmain-sample.so"
 build_main ci/mojosdl-sample-window-probe.c "$OUT/libmain-window.so"
 
+
+# --------------------------------------------------------------- gradle
+# Their android-project ships gradle/wrapper/gradle-wrapper.properties but no
+# gradle-wrapper.jar (upstream .gitignore drops it), so ./gradlew cannot start:
+# "Could not find or load main class org.gradle.wrapper.GradleWrapperMain".
+# Use a real Gradle instead. 8.12 is what their own wrapper properties pin, and
+# AGP 8.7.3 needs at least 8.9 (developer.android.com/build/releases/
+# agp-8-7-0-release-notes: Gradle minimum 8.9, default 8.9, JDK 17).
+GRADLE_VERSION="${GRADLE_VERSION:-8.12}"
+ensure_gradle() {
+  if [ -n "${GRADLE_BIN:-}" ] && [ -x "${GRADLE_BIN:-}" ]; then
+    echo "gradle: $GRADLE_BIN"
+    return 0
+  fi
+  local base="${RUNNER_TEMP:-/tmp}"
+  local dir="$base/gradle-$GRADLE_VERSION"
+  if [ ! -x "$dir/bin/gradle" ]; then
+    echo "gradle: downloading $GRADLE_VERSION"
+    curl -sSL -o "$base/gradle-$GRADLE_VERSION-bin.zip" \
+      "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip" || { err "gradle download failed"; return 1; }
+    unzip -q -o "$base/gradle-$GRADLE_VERSION-bin.zip" -d "$base" || { err "gradle unzip failed"; return 1; }
+  fi
+  GRADLE_BIN="$dir/bin/gradle"
+  [ -x "$GRADLE_BIN" ] || { err "no gradle binary at $GRADLE_BIN"; return 1; }
+  echo "gradle: $GRADLE_BIN ($("$GRADLE_BIN" --version 2>/dev/null | grep -m1 '^Gradle '))"
+}
+
 # ------------------------------------------------------------------- variants
 # gradle edit: drop the externalNativeBuild hook, set namespace/applicationId
 gradle_edit() { # file pkg appid
@@ -212,6 +214,7 @@ make_variant() { # name pkg appid mainlib pkgrename
   return 0
 }
 
+ensure_gradle || exit 1
 make_variant sample-asis   org.libsdl.app  org.libsdl.app         libmain-sample.so no  || echo "note: sample-asis did not build"
 make_variant sample-pkgfix git.mojo.sdl    git.mojo.sdl.sample    libmain-sample.so yes || { err "sample-pkgfix did not build"; echo "RESULT FAIL sample-pkgfix"; exit 1; }
 make_variant window-probe  git.mojo.sdl    git.mojo.sdl.window    libmain-window.so yes || { err "window-probe did not build"; echo "RESULT FAIL window-probe"; exit 1; }
