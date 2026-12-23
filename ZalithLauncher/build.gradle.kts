@@ -739,3 +739,61 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
 }
+
+// --- SDL harness (debug only) -------------------------------------------------
+// 把 harness 的 Java 类和它要用的 LWJGL jar 打成一个可执行 jar，只进 debug 构建。
+// 发布构建不含这个任务产物，也不会引用它。
+val sdlHarnessOutDir = layout.buildDirectory.dir("sdl-harness/assets")
+
+val sdlHarnessJar = tasks.register("sdlHarnessJar") {
+    group = "build"
+    description = "Builds the debug-only SDL harness jar (harness/src plus the LWJGL jars it needs)."
+    val harnessSources = rootProject.file("harness/src")
+    val lwjglLibs = rootProject.file("LWJGL/3.4.3/libs/3.4.3")
+    val outputDir = sdlHarnessOutDir.get().asFile
+    val outputJar = File(outputDir, "sdl-harness.jar")
+    inputs.dir(harnessSources)
+    inputs.files(fileTree(lwjglLibs) { include("*.jar") })
+    outputs.file(outputJar)
+    doLast {
+        outputDir.mkdirs()
+        val classesDir = File(outputDir.parentFile, "classes").apply { deleteRecursively(); mkdirs() }
+        val classpath = (lwjglLibs.listFiles { file -> file.name.endsWith(".jar") } ?: emptyArray())
+            .joinToString(File.pathSeparator) { it.absolutePath }
+        val sources = harnessSources.walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".java") }
+            .map { it.absolutePath }
+            .toList()
+        if (sources.isEmpty()) throw GradleException("No harness sources under $harnessSources")
+        val javac = File(System.getProperty("java.home"), "bin/javac").absolutePath
+        val process = ProcessBuilder(listOf(javac, "-classpath", classpath, "-d", classesDir.absolutePath) + sources)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().readText()
+        if (process.waitFor() != 0) throw GradleException("SDL harness javac failed:\n$output")
+
+        outputJar.delete()
+        java.util.jar.JarOutputStream(outputJar.outputStream()).use { jar ->
+            fun put(name: String, bytes: java.io.InputStream) {
+                jar.putNextEntry(java.util.jar.JarEntry(name))
+                bytes.use { it.copyTo(jar) }
+                jar.closeEntry()
+            }
+            classesDir.walkTopDown().filter { it.isFile }.forEach { file ->
+                put(file.relativeTo(classesDir).invariantSeparatorsPath, file.inputStream())
+            }
+            (lwjglLibs.listFiles { file -> file.name in setOf("lwjgl-3.4.3.jar", "lwjgl-sdl-3.4.3.jar") } ?: emptyArray())
+                .forEach { lwjglJar ->
+                    java.util.zip.ZipFile(lwjglJar).use { zip ->
+                        zip.entries().asSequence()
+                            .filter { !it.isDirectory && !it.name.startsWith("META-INF/") && it.name != "module-info.class" }
+                            .forEach { entry -> put(entry.name, zip.getInputStream(entry)) }
+                    }
+                }
+        }
+        logger.lifecycle("SDL harness jar: ${outputJar.absolutePath} (${outputJar.length()} bytes)")
+    }
+}
+
+android.sourceSets.getByName("debug").assets.srcDir(sdlHarnessOutDir)
+tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(sdlHarnessJar) }
