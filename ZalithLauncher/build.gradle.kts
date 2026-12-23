@@ -10,6 +10,7 @@ import java.security.MessageDigest
 import java.util.*
 import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
+import java.util.jar.Manifest
 import java.util.zip.ZipFile
 
 plugins {
@@ -775,7 +776,7 @@ val sdlHarnessJar = tasks.register("sdlHarnessJar") {
         if (process.waitFor() != 0) throw GradleException("SDL harness javac failed:\n$output")
 
         outputJar.delete()
-        val manifest = java.util.jar.Manifest().apply {
+        val manifest = Manifest().apply {
             mainAttributes.putValue("Manifest-Version", "1.0")
             mainAttributes.putValue("Main-Class", "com.sindbad.sdlharness.SdlHarness")
         }
