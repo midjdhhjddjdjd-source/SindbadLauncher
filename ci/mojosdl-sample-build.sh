@@ -176,6 +176,31 @@ open(path, 'w').write(src)
 PY
 }
 
+
+# Their android-project calls nativeGetVersion() in onCreate(), before onStart() runs
+# SDL.setupJNI(). That works with upstream SDL3, whose version script exports every
+# JNI entry point. MojoSDL's libSDL3.so exports exactly one: SDL_dynapi.sym lists
+# Java_git_mojo_sdl_SDLActivity_nativeSetupJNI, and every other JNI method is bound
+# by RegisterNatives from inside nativeSetupJNI. So the first JNI call in onCreate
+# dies with "No implementation found ... nativeGetVersion". Register first, then
+# check the version - which is the order their own host integration uses.
+patch_setupjni() { # java file
+  python3 - "$1" <<'PY2'
+import sys
+path = sys.argv[1]
+src = open(path).read()
+needle = "        if (!mBrokenLibraries) {\n            String expected_version"
+add = ("        if (!mBrokenLibraries) {\n"
+       "            // MojoSDL exports only nativeSetupJNI dynamically; bind the rest first.\n"
+       "            SDL.setupJNI(getInitSubsystems());\n"
+       "            String expected_version")
+if needle not in src:
+    sys.exit("patch point not found in " + path)
+open(path, "w").write(src.replace(needle, add, 1))
+PY2
+  grep -q 'SDL.setupJNI(getInitSubsystems());' "$1" && echo "  patched: setupJNI before the version check" || { err "setupJNI patch failed"; return 1; }
+}
+
 make_variant() { # name pkg appid mainlib pkgrename
   local name=$1 pkg=$2 appid=$3 mainlib=$4 rename=$5
   local V="variant-$name"
@@ -191,6 +216,7 @@ make_variant() { # name pkg appid mainlib pkgrename
     rmdir "$V/app/src/main/java/org/libsdl" "$V/app/src/main/java/org" 2>/dev/null
     grep -rl 'org\.libsdl\.app' "$V/app/src/main/java" "$V/app/src/main/AndroidManifest.xml" 2>/dev/null \
       | xargs -r sed -i 's/org\.libsdl\.app/git.mojo.sdl/g'
+    patch_setupjni "$V/app/src/main/java/git/mojo/sdl/SDLActivity.java" || return 1
   fi
   mkdir -p "$V/app/src/main/jniLibs/$ABI"
   cp "$OUT/libSDL3.so" "$OUT/libmojoexec.so" "$V/app/src/main/jniLibs/$ABI/"
@@ -224,5 +250,7 @@ echo "  1. app/build.gradle: dropped the applicationVariants hook that depends o
 echo "     built with -PEXCLUDE_NATIVE_LIBS and supplied libSDL3.so, libmojoexec.so, libmain.so in jniLibs/$ABI."
 echo "  2. sample-pkgfix / window-probe: sample Java package org.libsdl.app -> git.mojo.sdl to match the"
 echo "     JNI package their own native registers against."
-echo "  3. window-probe: their main() extended with SDL_CreateWindow + logs (our addition, control stays sample-pkgfix)."
+echo "  3. sample-pkgfix / window-probe: SDL.setupJNI() called before the onCreate version check, because"
+echo "     their libSDL3.so exports only nativeSetupJNI dynamically and binds the rest via RegisterNatives."
+echo "  4. window-probe: their main() extended with SDL_CreateWindow + logs (our addition, control stays sample-pkgfix)."
 echo "RESULT OK build"
