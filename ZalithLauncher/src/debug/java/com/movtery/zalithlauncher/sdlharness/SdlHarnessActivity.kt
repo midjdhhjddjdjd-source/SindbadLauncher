@@ -13,6 +13,7 @@ import com.movtery.zalithlauncher.components.jre.UnpackJreTask
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.notification.NotificationChannelData
+import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.notification.NotificationManager
 import com.movtery.zalithlauncher.ui.activities.runJar
 import com.movtery.zalithlauncher.utils.device.Architecture
@@ -53,6 +54,8 @@ class SdlHarnessActivity : AppCompatActivity() {
                 val args = "-Dorg.lwjgl.sdl.libname=${applicationInfo.nativeLibraryDir}/libSDL3.so " +
                     "-Djava.library.path=$natives"
                 // 冷启动这条路径没人初始化渲染器，而 VMActivity 起 JVM 前要读它
+                // VMActivity 跑在单独的进程里，内存里的渲染器状态带不过去，只能写持久设置
+                RendererSettings.renderer.setValue("opengles3")
                 runCatching {
                     Renderers.init()
                     Renderers.setCurrentRenderer(Renderers.getRenderers().first().getUniqueIdentifier())
