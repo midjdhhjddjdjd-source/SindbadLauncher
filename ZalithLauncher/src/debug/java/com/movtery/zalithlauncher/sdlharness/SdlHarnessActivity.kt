@@ -68,24 +68,31 @@ class SdlHarnessActivity : AppCompatActivity() {
                 val launcher = JvmLauncher(
                     context = this@SdlHarnessActivity,
                     jvmLaunchInfo = JvmLaunchInfo(jvmArgs = "$args -jar ${jar.absolutePath}", jreName = null, useUserJvm = false),
-                    onExit = { code, signal -> Log.i(TAG, "[SDLHARNESS] jvm exit code=$code signal=$signal") },
+                    onExit = { code, signal ->
+                        Log.i(TAG, "[SDLHARNESS] jvm exit code=$code signal=$signal")
+                        dumpLogs()
+                    },
                     openPath = { }
                 )
                 val exitCode = launcher.launch(androidx.compose.ui.unit.IntSize(1280, 720))
                 Log.i(TAG, "[SDLHARNESS] jvm returned $exitCode")
-
-                // JVM 的输出写在启动器自己的日志里，这里把它捞到 logcat，免得还要去翻文件
-                val root = getExternalFilesDir(null)
-                root?.walkTopDown()?.filter { it.isFile }?.take(20)?.forEach { file ->
-                    val text = runCatching { file.readLines().takeLast(80) }.getOrNull() ?: return@forEach
-                    Log.i(TAG, "[SDLHARNESS] log ${file.absolutePath} (${file.length()} bytes)")
-                    text.forEach { line -> Log.i(TAG, "[SDLHARNESS] | $line") }
-                }
             }.onFailure {
                 Log.e(TAG, "[SDLHARNESS] RESULT FAIL launcher: ${it.message}", it)
             }
-            finish()
         }
+    }
+
+    /**
+     * JVM 的输出写在启动器自己的日志里，adb 在 Android 11 上读不到，所以由应用自己读出来。
+     */
+    private fun dumpLogs() {
+        runCatching {
+            val root = getExternalFilesDir(null) ?: return
+            root.walkTopDown().filter { it.isFile && it.length() < 4L * 1024 * 1024 }.take(20).forEach { file ->
+                Log.i(TAG, "[SDLHARNESS] log ${file.absolutePath} (${file.length()} bytes)")
+                file.readLines().takeLast(120).forEach { line -> Log.i(TAG, "[SDLHARNESS] | $line") }
+            }
+        }.onFailure { Log.w(TAG, "[SDLHARNESS] could not read the logs: ${it.message}") }
     }
 
     companion object {
