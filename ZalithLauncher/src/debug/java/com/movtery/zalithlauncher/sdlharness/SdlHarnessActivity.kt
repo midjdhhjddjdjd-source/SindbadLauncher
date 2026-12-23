@@ -70,15 +70,52 @@ class SdlHarnessActivity : AppCompatActivity() {
                 ).filter { it.isDirectory }.joinToString(":") { it.absolutePath }
 
                 withContext(Dispatchers.IO) {
-                    val process = ProcessBuilder(command)
-                        .redirectErrorStream(true)
-                        .also { it.environment()["LD_LIBRARY_PATH"] = libPath }
-                        .start()
-                    process.inputStream.bufferedReader().forEachLine { line ->
-                        Log.i(TAG, "[SDLHARNESS] > $line")
+                    // 先弄清上次的 error=13 是文件权限问题，还是系统禁止执行应用私有目录
+                    Log.i(TAG, "[SDLHARNESS] perm before: canExecute=${java.canExecute()}")
+                    val setExec = java.setExecutable(true, false)
+                    Log.i(TAG, "[SDLHARNESS] perm after setExecutable($setExec): canExecute=${java.canExecute()}")
+
+                    // 对照组：系统二进制可以执行，说明 exec 本身没被禁
+                    runCatching {
+                        val p = ProcessBuilder("/system/bin/sh", "-c", "echo SHELL_EXEC_OK")
+                            .redirectErrorStream(true).start()
+                        val out = p.inputStream.bufferedReader().readText().trim()
+                        Log.i(TAG, "[SDLHARNESS] control shell exit=${p.waitFor()} out=$out")
+                    }.onFailure {
+                        Log.e(TAG, "[SDLHARNESS] control shell FAILED: ${it.javaClass.name}: ${it.message}")
                     }
-                    val code = process.waitFor()
-                    Log.i(TAG, "[SDLHARNESS] exit=$code")
+
+                    try {
+                        val process = ProcessBuilder(command)
+                            .redirectErrorStream(true)
+                            .also { it.environment()["LD_LIBRARY_PATH"] = libPath }
+                            .start()
+                        process.inputStream.bufferedReader().forEachLine { line ->
+                            Log.i(TAG, "[SDLHARNESS] > $line")
+                        }
+                        Log.i(TAG, "[SDLHARNESS] exit=${process.waitFor()}")
+                    } catch (e: Exception) {
+                        Log.e(TAG, "[SDLHARNESS] exec java FAILED: ${e.javaClass.name}: ${e.message}")
+                    }
+
+                    // 退一步：让动态链接器去映射这个可执行文件，而不是直接 exec 它
+                    runCatching {
+                        val linker = listOf(File("/system/bin/linker64"), File("/system/bin/linker"))
+                            .firstOrNull { it.isFile }?.absolutePath
+                        Log.i(TAG, "[SDLHARNESS] linker=$linker")
+                        if (linker != null) {
+                            val p = ProcessBuilder(listOf(linker) + command)
+                                .redirectErrorStream(true)
+                                .also { it.environment()["LD_LIBRARY_PATH"] = libPath }
+                                .start()
+                            p.inputStream.bufferedReader().forEachLine { line ->
+                                Log.i(TAG, "[SDLHARNESS] L> $line")
+                            }
+                            Log.i(TAG, "[SDLHARNESS] L exit=${p.waitFor()}")
+                        }
+                    }.onFailure {
+                        Log.e(TAG, "[SDLHARNESS] linker exec FAILED: ${it.javaClass.name}: ${it.message}")
+                    }
                 }
             }.onFailure {
                 Log.e(TAG, "[SDLHARNESS] RESULT FAIL launcher: ${it.message}", it)
