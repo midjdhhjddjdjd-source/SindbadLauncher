@@ -775,7 +775,11 @@ val sdlHarnessJar = tasks.register("sdlHarnessJar") {
         if (process.waitFor() != 0) throw GradleException("SDL harness javac failed:\n$output")
 
         outputJar.delete()
-        JarOutputStream(outputJar.outputStream()).use { jar ->
+        val manifest = java.util.jar.Manifest().apply {
+            mainAttributes.putValue("Manifest-Version", "1.0")
+            mainAttributes.putValue("Main-Class", "com.sindbad.sdlharness.SdlHarness")
+        }
+        JarOutputStream(outputJar.outputStream(), manifest).use { jar ->
             fun put(name: String, bytes: java.io.InputStream) {
                 jar.putNextEntry(JarEntry(name))
                 bytes.use { it.copyTo(jar) }
