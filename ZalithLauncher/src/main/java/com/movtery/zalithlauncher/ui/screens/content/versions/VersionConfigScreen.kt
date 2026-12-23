@@ -23,6 +23,7 @@ import android.os.Vibrator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.ui.components.RamNotice
 import com.movtery.zalithlauncher.game.control.ControlManager
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.plugin.Plugin
@@ -475,7 +477,7 @@ private fun GameConfigs(
             summary = stringResource(R.string.settings_game_java_memory_summary),
             suffix = "MB",
             onValueChange = { stateful.ramAllocation = it },
-            previewContent = {
+            previewContent = { Column {
                 AnimatedVisibility(
                     modifier = Modifier.fillMaxWidth(),
                     visible = stateful.ramAllocation >= 256
@@ -493,7 +495,10 @@ private fun GameConfigs(
                         }
                     )
                 }
-            }
+            
+                        RamNotice(stateful.ramAllocation)
+                    }
+                    }
         )
 
         TextInputSettingsCard(

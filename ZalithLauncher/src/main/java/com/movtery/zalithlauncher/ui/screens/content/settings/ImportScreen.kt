@@ -20,6 +20,9 @@ package com.movtery.zalithlauncher.ui.screens.content.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
+import com.movtery.zalithlauncher.importer.ImportSummary
+import com.movtery.zalithlauncher.importer.MigrationPreview
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -80,30 +83,38 @@ fun ImportScreen(
         val scope = rememberCoroutineScope()
         var running by remember { mutableStateOf(false) }
         var message by remember { mutableStateOf<String?>(null) }
-        var details by remember { mutableStateOf<String?>(null) }
+        var summary by remember { mutableStateOf<ImportSummary.Summary?>(null) }
 
-        val picker = rememberLauncherForActivityResult(
-            ActivityResultContracts.OpenDocumentTree()
-        ) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
+        var pending by remember { mutableStateOf<Pair<Uri, MigrationPreview.Preview>?>(null) }
+
+        fun runImport(uri: Uri) {
             running = true
             scope.launch {
                 val outcome = runCatching { LauncherImport.importFrom(context, uri) }
                 running = false
                 outcome.fold(
                     onSuccess = { result ->
-                        message = context.getString(
-                            R.string.import_done,
-                            result.accounts,
-                            result.instances.size,
-                            result.worlds
+                        val imported = ImportSummary.of(
+                            accounts = result.accounts,
+                            versions = result.instances.size,
+                            worlds = result.worlds,
+                            layouts = result.layouts,
+                            sharedFiles = result.sharedContent,
+                            notImported = result.skipped
                         )
-                        details = if (result.skipped.isEmpty()) {
-                            null
+                        message = if (imported.nothingCopied) {
+                            context.getString(R.string.import_summary_none)
                         } else {
-                            context.getString(R.string.import_skipped, result.skipped.size) + "\n" +
-                                result.skipped.take(6).joinToString("\n")
+                            context.getString(
+                                R.string.import_summary_copied,
+                                imported.accounts,
+                                imported.versions,
+                                imported.worlds,
+                                imported.layouts,
+                                imported.sharedFiles
+                            )
                         }
+                        summary = imported
                     },
                     onFailure = { error ->
                         Logger.error(TAG, "Import failed", error)
@@ -111,9 +122,29 @@ fun ImportScreen(
                             R.string.import_failed,
                             error.message ?: error.javaClass.simpleName
                         )
-                        details = null
+                        summary = null
                     }
                 )
+            }
+        }
+
+        val picker = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocumentTree()
+        ) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            running = true
+            scope.launch {
+                // 先只读地看一遍：用户看到会复制什么、跳过什么之后再决定，预览本身什么都不写
+                val preview = runCatching { LauncherImport.preview(context, uri) }
+                    .onFailure { Logger.error(TAG, "Preview failed", it) }
+                    .getOrNull()
+                running = false
+                if (preview == null) {
+                    // 读不出预览（没有 versions 文件夹等）：照旧直接导入，账号和布局可能还在
+                    runImport(uri)
+                } else {
+                    pending = uri to preview
+                }
             }
         }
 
@@ -122,6 +153,40 @@ fun ImportScreen(
             isVisible = isVisible,
             contentPadding = PaddingValues(all = 12.dp)
         ) {
+            animatedItem { ctx ->
+                SettingsCardColumn(modifier = Modifier.animated(ctx)) {
+                    SettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Single
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.import_guide_title),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = stringResource(R.string.import_guide_step1),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = stringResource(R.string.import_guide_step2),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = stringResource(R.string.import_guide_step3),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
             animatedItem { ctx ->
                 SettingsCardColumn(modifier = Modifier.animated(ctx)) {
                     SettingsCard(
@@ -174,18 +239,80 @@ fun ImportScreen(
             }
         }
 
+        pending?.let { (uri, preview) ->
+            val size = android.text.format.Formatter.formatFileSize(context, preview.bytesToCopy)
+            AlertDialog(
+                onDismissRequest = { pending = null },
+                title = { Text(text = stringResource(R.string.import_preview_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (preview.nothingToCopy) {
+                            Text(text = stringResource(R.string.import_preview_nothing))
+                        } else {
+                            Text(
+                                text = stringResource(
+                                    R.string.import_preview_new,
+                                    preview.newInstances,
+                                    preview.newWorlds,
+                                    preview.shared.copy.size,
+                                    size
+                                )
+                            )
+                        }
+                        if (preview.skippedInstances + preview.skippedWorlds + preview.shared.skipped.size > 0) {
+                            Text(
+                                text = stringResource(
+                                    R.string.import_preview_skipped,
+                                    preview.skippedInstances,
+                                    preview.skippedWorlds,
+                                    preview.shared.skipped.size
+                                ),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        if (preview.incompleteItems > 0) {
+                            Text(
+                                text = stringResource(R.string.import_preview_incomplete, preview.incompleteItems),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.import_preview_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pending = null
+                            runImport(uri)
+                        }
+                    ) {
+                        Text(text = stringResource(R.string.import_preview_start))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pending = null }) {
+                        Text(text = stringResource(R.string.generic_cancel))
+                    }
+                }
+            )
+        }
+
         val shown = message
         if (shown != null) {
             AlertDialog(
                 onDismissRequest = {
                     message = null
-                    details = null
+                    summary = null
                 },
                 confirmButton = {
                     TextButton(
                         onClick = {
                             message = null
-                            details = null
+                            summary = null
                         }
                     ) {
                         Text(text = stringResource(R.string.generic_done))
@@ -195,7 +322,23 @@ fun ImportScreen(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(text = shown)
-                        details?.let { Text(text = it, style = MaterialTheme.typography.labelSmall) }
+                        summary?.let { result ->
+                            if (result.skipped.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.import_summary_skipped, result.skipped.size) +
+                                        "\n" + result.skipped.take(5).joinToString("\n"),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                            if (result.failed.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.import_summary_failed, result.failed.size) +
+                                        "\n" + result.failed.take(5).joinToString("\n"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
                     }
                 }
             )

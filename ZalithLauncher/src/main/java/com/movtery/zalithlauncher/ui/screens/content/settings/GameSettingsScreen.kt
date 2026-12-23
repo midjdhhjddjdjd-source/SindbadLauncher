@@ -21,6 +21,7 @@ package com.movtery.zalithlauncher.ui.screens.content.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -38,6 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.ui.components.RamNotice
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.plugin.natives.NativePlugin
 import com.movtery.zalithlauncher.game.plugin.natives.NativePluginManager
@@ -217,7 +219,7 @@ fun GameSettingsScreen(
                         valueRange = GameSettings.ramAllocation.floatRange.start..getMaxMemoryForSettings(LocalContext.current).toFloat(),
                         suffix = "MB",
                         fineTuningControl = true,
-                        previewContent = {
+                        previewContent = { Column {
                             MemoryPreview(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -230,7 +232,10 @@ fun GameSettingsScreen(
                                     stringResource(R.string.settings_game_java_memory_allocation_text, preview.toInt())
                                 }
                             )
-                        }
+                        
+                        RamNotice(GameSettings.ramAllocation.state)
+                    }
+                    }
                     )
 
                     TextInputSettingsCard(

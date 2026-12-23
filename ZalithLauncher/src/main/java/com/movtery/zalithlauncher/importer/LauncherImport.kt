@@ -59,9 +59,11 @@ object LauncherImport {
         val instances: List<String> = emptyList(),
         val worlds: Int = 0,
         val layouts: Int = 0,
+        /** 游戏根目录下的共用内容（mods、config、资源包、光影）复制过来的文件数 */
+        val sharedContent: Int = 0,
         val skipped: List<String> = emptyList()
     ) {
-        val total: Int get() = accounts + instances.size + worlds + layouts
+        val total: Int get() = accounts + instances.size + worlds + layouts + sharedContent
     }
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -75,6 +77,7 @@ object LauncherImport {
         val gameDir = findChildRecursively(root, "versions")?.parentFile
         val instances = gameDir?.let { copyInstances(context, it, skipped) } ?: emptyList()
         val worlds = gameDir?.let { copyWorlds(context, it, skipped) } ?: 0
+        val shared = gameDir?.let { copySharedContent(context, it, skipped) } ?: 0
         val layouts = importLayouts(context, root, skipped)
 
         if (accounts > 0) {
@@ -87,6 +90,7 @@ object LauncherImport {
             instances = instances,
             worlds = worlds,
             layouts = layouts,
+            sharedContent = shared,
             skipped = skipped
         )
     }
@@ -168,10 +172,10 @@ object LauncherImport {
                 return@forEach
             }
             runCatching {
-                copyTree(context, version, dest)
+                copyStaged(context, version, dest)
                 copied.add(version.name ?: "")
             }.onFailure {
-                dest.deleteRecursively()
+                StagedCopy.stagingFor(dest).deleteRecursively()
                 skipped.add("version ${version.name} (copy failed)")
                 Logger.error(TAG, "Could not copy ${version.name}", it)
             }
@@ -191,15 +195,61 @@ object LauncherImport {
                 return@forEach
             }
             runCatching {
-                copyTree(context, world, dest)
+                copyStaged(context, world, dest)
                 copied++
             }.onFailure {
-                dest.deleteRecursively()
+                StagedCopy.stagingFor(dest).deleteRecursively()
                 skipped.add("world ${world.name} (copy failed)")
                 Logger.error(TAG, "Could not copy world ${world.name}", it)
             }
         }
         return copied
+    }
+
+    /** SAF 的 DocumentFile 包成 [StagedCopy.Source]；暂存、数文件、改名的规矩都在 StagedCopy 里，那边有 JVM 测试 */
+    private class SafSource(private val context: Context, private val doc: DocumentFile) : StagedCopy.Source {
+        override val name: String get() = doc.name ?: ""
+        override val isDirectory: Boolean get() = doc.isDirectory
+        override fun children(): List<StagedCopy.Source> = doc.listFiles().filter { it.name != null }.map { SafSource(context, it) }
+        override fun open() = context.contentResolver.openInputStream(doc.uri)
+            ?: throw IllegalStateException("cannot read ${doc.uri}")
+    }
+
+    /** @throws IllegalStateException 复制失败；目标已存在时也抛，调用方在这之前已经检查过，这里是兜底 */
+    private fun copyStaged(context: Context, source: DocumentFile, dest: File) {
+        when (val result = StagedCopy.copy(SafSource(context, source), dest)) {
+            is StagedCopy.Result.Copied -> Unit
+            StagedCopy.Result.Refused -> throw IllegalStateException("${dest.name} already exists")
+            is StagedCopy.Result.Failed -> throw IllegalStateException(result.reason)
+        }
+    }
+
+    // ---- 预览（只读，什么都不写）----
+
+    /**
+     * 看一眼选中的文件夹，告诉用户导入会复制什么、跳过什么。
+     * 规矩和 [importFrom] 一致：目标里已经有的版本、存档、文件都不会被动。
+     */
+    suspend fun preview(context: Context, treeUri: Uri): MigrationPreview.Preview? = withContext(Dispatchers.IO) {
+        val root = DocumentFile.fromTreeUri(context, treeUri) ?: return@withContext null
+        val gameDir = findChildRecursively(root, "versions")?.parentFile ?: return@withContext null
+        val files = LinkedHashMap<String, DocumentFile>()
+        (listOf("versions", "saves") + SharedContentPlan.FOLDERS).forEach { folder ->
+            val dir = gameDir.findFile(folder) ?: return@forEach
+            if (dir.isDirectory) collectFiles(dir, folder, files)
+        }
+        fun names(folder: String): Set<String> =
+            File(PathManager.DIR_GAME, folder).list()?.toSet() ?: emptySet()
+        val existingShared = files.keys
+            .filter { File(PathManager.DIR_GAME, it).exists() }
+            .toSet()
+        MigrationPreview.plan(
+            sourcePaths = files.keys.toList(),
+            sizes = files.mapValues { it.value.length() },
+            existingInstances = names("versions"),
+            existingWorlds = names("saves"),
+            existingPaths = existingShared
+        )
     }
 
     private fun copyTree(context: Context, source: DocumentFile, target: File) {
@@ -212,6 +262,66 @@ object LauncherImport {
             context.contentResolver.openInputStream(source.uri)?.use { input ->
                 target.outputStream().use { output -> input.copyTo(output) }
             } ?: throw IllegalStateException("cannot read ${source.uri}")
+        }
+    }
+
+    // ---- 根目录下的共用内容 ----
+
+    /**
+     * 有的启动器把 mods、config、资源包和光影放在游戏根目录下共用，而不是每个版本一份。
+     * 不搬的话用户会觉得模组没导进来；直接盖过去又会悄悄改掉他现在用的东西。
+     * 所以按 [SharedContentPlan] 的规则来：只补缺的，同名的跳过并报出来。
+     */
+    private fun copySharedContent(
+        context: Context,
+        gameDir: DocumentFile,
+        skipped: MutableList<String>
+    ): Int {
+        val target = PathManager.DIR_GAME
+        val sources = LinkedHashMap<String, DocumentFile>()
+
+        SharedContentPlan.FOLDERS.forEach { folder ->
+            val dir = gameDir.findFile(folder) ?: return@forEach
+            if (!dir.isDirectory) return@forEach
+            collectFiles(dir, folder, sources)
+        }
+
+        if (sources.isEmpty()) return 0
+
+        val existing = sources.keys
+            .filter { File(target, it).exists() }
+            .toSet()
+        val decision = SharedContentPlan.plan(sources.keys.toList(), existing)
+
+        decision.skipped.forEach { path ->
+            skipped.add("$path (already in the game folder)")
+        }
+
+        var copied = 0
+        decision.copy.forEach { path ->
+            val source = sources[path] ?: return@forEach
+            val dest = File(target, path)
+            runCatching {
+                copyTree(context, source, dest)
+                copied++
+            }.onFailure {
+                skipped.add("$path (copy failed)")
+                Logger.error(TAG, "Could not copy shared content $path", it)
+            }
+        }
+        return copied
+    }
+
+    /** 把 SAF 目录里的文件摊平成 "相对路径 -> 文件"，目录本身不进结果 */
+    private fun collectFiles(dir: DocumentFile, prefix: String, into: MutableMap<String, DocumentFile>) {
+        dir.listFiles().forEach { child ->
+            val name = child.name ?: return@forEach
+            val path = "$prefix/$name"
+            if (child.isDirectory) {
+                collectFiles(child, path, into)
+            } else {
+                into[path] = child
+            }
         }
     }
 

@@ -42,6 +42,12 @@ import java.net.URI
 
 private const val TAG = "UnpackJreTask"
 
+/** 上次检查运行时版本的时间，放在应用私有目录里 */
+private const val CHECK_DIR = "runtime-checks"
+
+/** APK 里固定的运行时清单，记录每个包的大小和 SHA-256 */
+private const val MANIFEST_ASSET = "runtimes/manifest.txt"
+
 /** 服务器不支持请求的 Range（本地文件已经不小于服务器上的文件） */
 private const val HTTP_RANGE_NOT_SATISFIABLE = 416
 
@@ -83,6 +89,9 @@ class UnpackJreTask(
 
     fun isCheckFailed() = isCheckFailed
 
+    /** APK 里这个运行时声明的版本，也就是固定清单里的版本 */
+    fun packagedVersion(): String? = launcherRuntimeVersion.takeIf { !isCheckFailed }
+
     override suspend fun checkState(): InstallableItem.State {
         if (isCheckFailed) return InstallableItem.State.NOT_EXISTS
 
@@ -108,7 +117,9 @@ class UnpackJreTask(
      */
     private fun isJreArchSupported(): Boolean {
         if (!BuildConfig.BUNDLED_RUNTIMES) {
-            val abi = Architecture.archAsString(ZLApplication.DEVICE_ARCHITECTURE)
+            // 设备 ABI 是 arm64-v8a 这种名字，archAsString 给的是 arm64 短名，
+            // 两者直接比较永远不相等，下载模式曾经因此一个运行时都装不上。
+            val abi = Architecture.archAsStringAndroid(ZLApplication.DEVICE_ARCHITECTURE)
             val supported = Build.SUPPORTED_ABIS.any { it == abi }
             Logger.info(TAG, "Download mode, device arch $abi supported = $supported")
             return supported
@@ -144,6 +155,9 @@ class UnpackJreTask(
                 installFromDownload()
             }
             RuntimesManager.postPrepare(jre.jreName)
+            // 记下这次检查的时间：三天内不再为同一个运行时重复问远端（规则移植自 MojoLauncher）
+            RuntimeCheckStore(File(context.filesDir, CHECK_DIR))
+                .write(jre.jreName, System.currentTimeMillis() / 1000L)
         }.onFailure {
             Logger.error("UnpackJre", "Internal JRE unpack failed", it)
         }.getOrThrow()
@@ -180,6 +194,7 @@ class UnpackJreTask(
         download("${jre.jreName}-universal.tar.xz", universal)
         updateMessage(context.getString(R.string.unpack_screen_downloading_runtime, jre.jreName))
         download("${jre.jreName}-$archPack", platform)
+        verifyDownloaded(archPack, universal, platform)
 
         universal.inputStream().use { universalStream ->
             platform.inputStream().use { platformStream ->
@@ -197,6 +212,65 @@ class UnpackJreTask(
         //解包成功后才清理缓存；下载或解包失败时保留文件，下次安装可以接着续传
         universal.delete()
         platform.delete()
+    }
+
+    /**
+     * 解包前按 APK 里固定的清单核对两个包。
+     *
+     * 清单和 APK 里的 version 文件是一起生成的，两者版本对不上就是构建出错，
+     * 与其把错的东西解进运行时目录，不如直接失败让人看到。
+     * 摘要不符时删掉下载文件：续传接上去也还是坏包，下一次从头下才可能好。
+     */
+    private fun verifyDownloaded(archPack: String, universal: File, platform: File) {
+        val entry = loadManifestEntry()
+            ?: throw RuntimeVerificationException(jre.jreName, "manifest", "runtime is not in the pinned manifest")
+        if (entry.version != launcherRuntimeVersion) {
+            throw RuntimeVerificationException(
+                jre.jreName,
+                "manifest",
+                "manifest version ${entry.version} does not match the packaged version $launcherRuntimeVersion"
+            )
+        }
+        checkPack(entry.pack(RuntimeManifest.UNIVERSAL), universal)
+        checkPack(entry.pack(archPack), platform)
+    }
+
+    private fun checkPack(pack: RuntimePack?, file: File) {
+        if (pack == null) {
+            throw RuntimeVerificationException(jre.jreName, file.name, "no digest published for this pack")
+        }
+        when (val result = RuntimeDigest.check(file, pack)) {
+            is PackCheck.Ok -> Logger.info(TAG, "Verified ${file.name} against the pinned manifest")
+            is PackCheck.SizeMismatch -> {
+                file.delete()
+                throw RuntimeVerificationException(
+                    jre.jreName,
+                    file.name,
+                    "size ${result.actual} does not match the expected ${result.expected}"
+                )
+            }
+            is PackCheck.DigestMismatch -> {
+                file.delete()
+                throw RuntimeVerificationException(
+                    jre.jreName,
+                    file.name,
+                    "sha256 ${result.actual} does not match the expected ${result.expected}"
+                )
+            }
+        }
+    }
+
+    private fun loadManifestEntry(): RuntimeEntry? {
+        val text = runCatching {
+            assetManager.open(MANIFEST_ASSET).bufferedReader().use { it.readText() }
+        }.getOrElse {
+            Logger.warning(TAG, "Failed to read $MANIFEST_ASSET", it)
+            return null
+        }
+        return runCatching { RuntimeManifest.parse(text) }
+            .onFailure { Logger.error(TAG, "Failed to parse $MANIFEST_ASSET", it) }
+            .getOrNull()
+            ?.firstOrNull { it.name == jre.jreName }
     }
 
     /**

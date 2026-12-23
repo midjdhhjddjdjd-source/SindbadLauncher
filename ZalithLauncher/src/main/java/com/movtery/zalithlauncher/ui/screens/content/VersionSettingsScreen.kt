@@ -65,7 +65,9 @@ import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.screens.content.elements.CategoryIcon
 import com.movtery.zalithlauncher.ui.screens.content.elements.CategoryItem
+import com.movtery.zalithlauncher.ui.screens.content.versions.CoopScreen
 import com.movtery.zalithlauncher.ui.screens.content.versions.LaunchRecordScreen
+import com.movtery.zalithlauncher.ui.screens.content.versions.TransferScreen
 import com.movtery.zalithlauncher.ui.screens.content.versions.ModifyVersionScreen
 import com.movtery.zalithlauncher.ui.screens.content.versions.ModsManagerScreen
 import com.movtery.zalithlauncher.ui.screens.content.versions.ResourcePackManageScreen
@@ -167,6 +169,8 @@ private val settingItems = listOf(
     CategoryItem(NormalNavKey.Versions.ScreenshotsManager, { CategoryIcon(R.drawable.ic_photo_library_outlined, R.string.screenshots_manage) }, R.string.screenshots_manage),
     CategoryItem(NormalNavKey.Versions.ServerList, { CategoryIcon(R.drawable.ic_dns_outlined, R.string.servers_list) }, R.string.servers_list, division = true),
     CategoryItem(NormalNavKey.Versions.LaunchRecords, { CategoryIcon(R.drawable.ic_schedule_outlined, R.string.launch_records_title) }, R.string.launch_records_title),
+    CategoryItem(NormalNavKey.Versions.Transfer, { CategoryIcon(R.drawable.ic_file_export_outlined, R.string.transfer_import_title) }, R.string.transfer_import_title),
+    CategoryItem(NormalNavKey.Versions.Coop, { CategoryIcon(R.drawable.ic_public, R.string.coop_title) }, R.string.coop_title),
 )
 
 @Composable
@@ -375,6 +379,22 @@ private fun NavigationUI(
                         backToMainScreen = backToMainScreen,
                         eventViewModel = eventViewModel,
                         submitError = submitError
+                    )
+                }
+                entry<NormalNavKey.Versions.Coop> {
+                    CoopScreen(
+                        mainScreenKey = mainScreenKey,
+                        versionsScreenKey = versionsScreenKey,
+                        version = version,
+                        backToMainScreen = backToMainScreen
+                    )
+                }
+                entry<NormalNavKey.Versions.Transfer> {
+                    TransferScreen(
+                        mainScreenKey = mainScreenKey,
+                        versionsScreenKey = versionsScreenKey,
+                        version = version,
+                        backToMainScreen = backToMainScreen
                     )
                 }
                 entry<NormalNavKey.Versions.LaunchRecords> {

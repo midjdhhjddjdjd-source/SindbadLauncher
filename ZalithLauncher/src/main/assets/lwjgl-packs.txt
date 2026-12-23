@@ -1,0 +1,7 @@
+# LWJGL 组件按需下载清单（轻量版不带 3.3.3，第一次需要它的版本启动前再取）。
+# 第一行是下载地址前缀，其后每行：<组件> <abi> <文件名> <字节数> <sha256>
+base https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/download/runtime-packs
+lwjgl/3.3.3 armeabi-v7a lwjgl-3.3.3-armeabi-v7a.tar.xz 10956024 c72608098b726ac1983cabd3a2c9a6e294746f2815511e0ccf9f22c79ad601d4
+lwjgl/3.3.3 arm64-v8a lwjgl-3.3.3-arm64-v8a.tar.xz 10981500 139696b22fd35f91b9efe1cd5af35895b5feace5302b5c6e4a1d88734ba44574
+lwjgl/3.3.3 x86 lwjgl-3.3.3-x86.tar.xz 11540964 f825284a4fa8a439ffb115d0a3efbb587a0fe3efe8646f58367df00eba5fa714
+lwjgl/3.3.3 x86_64 lwjgl-3.3.3-x86_64.tar.xz 11336988 93288075e3b409dea5626bca736c721d5888dfd027cfb8d54cc4baf328e46add

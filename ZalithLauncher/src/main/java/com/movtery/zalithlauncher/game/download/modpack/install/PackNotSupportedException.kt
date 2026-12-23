@@ -41,5 +41,39 @@ enum class UnsupportedPackReason(
     /**
      * 不支持的整合包格式
      */
-    UnsupportedFormat("The modpack format is not supported.")
+    UnsupportedFormat("The modpack format is not supported."),
+
+    /**
+     * 清单里有指向实例目录之外的路径。
+     * 这不是格式问题，是有人写了一个会往外写文件的包，所以整包拒绝。
+     */
+    UnsafePath("The modpack tries to write outside the instance folder."),
+
+    /**
+     * 清单点了一个我们装不上的加载器（或者一个根本不是加载器的依赖）。
+     * 装下去的结果是一个缺了加载器的实例，启动就崩，还不如在这里说清楚。
+     */
+    UnsupportedLoader("The modpack needs a mod loader this launcher cannot install."),
+
+    /**
+     * 清单没说自己要哪个 Minecraft 版本。
+     */
+    MissingGameVersion("The modpack does not say which Minecraft version it needs."),
+
+    /**
+     * 清单的格式版本不是我们认识的那个。
+     * 未来版本可能换了字段含义，按当前规则读下去只会装出一个奇怪的实例。
+     */
+    UnsupportedFormatVersion("This modpack uses a format version this launcher does not understand."),
+
+    /**
+     * 这不是 Minecraft 的整合包。
+     */
+    NotMinecraft("This modpack is not for Minecraft."),
+
+    /**
+     * 清单里一个 https 下载地址都没有。
+     * 明文 http 拉一个要装进游戏的 jar，等于把内容交给路上任何人改。
+     */
+    NoDownloadUrl("The modpack lists no secure download address for its files.")
 }

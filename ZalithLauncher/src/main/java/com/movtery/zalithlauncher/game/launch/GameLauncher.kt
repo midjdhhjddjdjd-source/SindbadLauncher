@@ -30,7 +30,13 @@ import com.movtery.zalithlauncher.ZLApplication
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendInfo
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendTitle
 import com.movtery.zalithlauncher.bridge.ZLBridge
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.movtery.zalithlauncher.components.InstallableItem
 import com.movtery.zalithlauncher.components.jre.Jre
+import com.movtery.zalithlauncher.components.jre.LaunchDecision
+import com.movtery.zalithlauncher.components.jre.RuntimeCheckStore
+import com.movtery.zalithlauncher.components.jre.RuntimeRefreshPolicy
+import com.movtery.zalithlauncher.components.jre.UnpackJreTask
 import com.movtery.zalithlauncher.components.jre.findJnaLibraryVersion
 import com.movtery.zalithlauncher.components.jre.findJnaNativeDir
 import com.movtery.zalithlauncher.components.jre.resolveJnaNativeVersion
@@ -66,7 +72,9 @@ import com.movtery.zalithlauncher.utils.file.ensureDirectorySilently
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.string.isEqualTo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import kotlinx.parcelize.Parcelize
 import org.lwjgl.glfw.CallbackBridge
 import java.io.File
@@ -166,6 +174,15 @@ class GameLauncher(
 
         val customArgs = version.getJvmArgs().takeIf { it.isNotBlank() } ?: GameSettings.jvmArgs.getValue()
         val javaRuntime = getRuntime()
+
+        // 启动前把 Java 的情况说清楚：需要哪个版本、这次会用哪个、机器上有哪些。
+        // 用户明确选过但已经不存在的运行时，不再悄悄换掉，而是停下来告诉他。
+        val preflight = runtimePreflight(javaRuntime)
+        preflight.logLines.forEach { appendInfo(it) }
+        if (preflight.blocked) {
+            showRuntimePreflight(preflight.message.orEmpty())
+            return -1
+        }
 
         printLauncherInfo(
             javaArguments = customArgs.takeIf { it.isNotEmpty() } ?: "NONE",
@@ -363,7 +380,7 @@ class GameLauncher(
      * 如果版本独立设置了有效的运行环境，则直接选定它；
      * 如果版本未设置或环境失效，则根据全局设置、内置环境或自动选择
      */
-    private fun getRuntime(): String {
+    private suspend fun getRuntime(): String {
         val versionRuntime = version.getJavaRuntime()
         var runtime = versionRuntime.ifEmpty { GameSettings.javaRuntime.getValue() }
 
@@ -384,6 +401,7 @@ class GameLauncher(
             }
             if (pickedRuntime.javaVersion == 0 || pickedRuntime.javaVersion < targetJavaVersion) {
                 val runtime0 = RuntimesManager.getNearestJreName(targetJavaVersion)
+                    ?: ensureRuntimeInstalled(targetJavaVersion)
                 if (runtime0 != null) {
                     return runtime0
                 } else {
@@ -394,6 +412,126 @@ class GameLauncher(
             }
         }
         return runtime
+    }
+
+    private data class RuntimePreflight(
+        val logLines: List<String>,
+        val blocked: Boolean,
+        val message: String?
+    )
+
+    /**
+     * 启动前的 Java 检查。
+     *
+     * 只做判断和说明，不改变用户已经做出的选择，也不去碰运行时列表界面：
+     * 缺什么、需要哪个版本、机器上有哪些，一次说清楚。
+     */
+    private fun runtimePreflight(selectedRuntime: String): RuntimePreflight {
+        val loaderInfo = version.getVersionInfo()?.primaryLoader
+        val requiredJava = when (loaderInfo?.loader) {
+            ModLoader.BABRIC -> 17
+            else -> gameManifest.javaVersion?.majorVersion ?: 8
+        }
+        val explicitRuntime = version.getJavaRuntime()
+        val installed = RuntimesManager.getRuntimes()
+        val available = installed
+            .filter { it.javaVersion > 0 }
+            .joinToString(", ") { "${it.name} (Java ${it.javaVersion})" }
+            .ifEmpty { "-" }
+        val selected = installed.firstOrNull { it.name == selectedRuntime }
+        val selectedJava = selected?.javaVersion ?: 0
+
+        val explicitMissing = explicitRuntime.isNotEmpty() && !RuntimesManager.isRuntimeExists(explicitRuntime)
+        val nothingSatisfies = installed.none { it.javaVersion >= requiredJava }
+
+        val logLines = buildList {
+            add("Runtime preflight: required Java $requiredJava, selected $selectedRuntime (Java $selectedJava)")
+            add("Runtime preflight: explicit choice ${explicitRuntime.ifEmpty { "none" }}, available: $available")
+        }
+
+        val message = when {
+            explicitMissing -> activity.getString(
+                R.string.runtime_preflight_explicit_missing,
+                explicitRuntime,
+                available
+            )
+
+            nothingSatisfies -> activity.getString(
+                R.string.runtime_preflight_missing,
+                requiredJava,
+                available
+            )
+
+            else -> null
+        }
+
+        return RuntimePreflight(
+            logLines = logLines,
+            blocked = message != null,
+            message = message
+        )
+    }
+
+    private suspend fun showRuntimePreflight(message: String) = withContext(Dispatchers.Main) {
+        suspendCancellableCoroutine { continuation ->
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.runtime_preflight_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.runtime_preflight_ok) { _, _ ->
+                    if (continuation.isActive) continuation.resume(Unit)
+                }
+                .setCancelable(false)
+                .show()
+        }
+    }
+
+    /**
+     * 下载模式下，启动时按游戏需要的 Java 版本把对应的内置运行时装上。
+     *
+     * 离线版所有运行时装在 APK 里，启动时早就装好了，这里直接返回 null。
+     * 下载模式装不上时抛异常让启动停下来：带着缺 Java 的环境去启动，
+     * 只会得到一句看不懂的报错，不如在这里说清楚。
+     */
+    private suspend fun ensureRuntimeInstalled(targetJavaVersion: Int): String? {
+        if (BuildConfig.BUNDLED_RUNTIMES) return null
+
+        val jre = Jre.entries
+            .filter { it.majorVersion >= targetJavaVersion }
+            .minByOrNull { it.majorVersion } ?: return null
+
+        val task = UnpackJreTask(activity, jre)
+        if (task.isCheckFailed()) return null
+        if (task.checkState() == InstallableItem.State.FINISHED) {
+            return RuntimesManager.getNearestJreName(targetJavaVersion)
+        }
+
+        // 已装的版本就是清单里那个版本，就到此为止：时间戳过期或者没网，
+        // 都不该让启动去重下一模一样的包（规则移植自 MojoLauncher，判定放在纯函数里）。
+        val installedVersion = RuntimesManager.loadInternalRuntimeVersion(jre.jreName)
+        val lastChecked = RuntimeCheckStore(File(activity.filesDir, "runtime-checks")).read(jre.jreName)
+        val pinnedVersion = task.packagedVersion()
+        if (pinnedVersion != null && RuntimeRefreshPolicy.decide(
+                installedVersion,
+                pinnedVersion,
+                lastChecked,
+                System.currentTimeMillis() / 1000L
+            ) == LaunchDecision.NOTHING_TO_DO
+        ) {
+            return RuntimesManager.getNearestJreName(targetJavaVersion)
+        }
+
+        appendInfo("Java runtime ${jre.jreName} is missing, installing it before launch")
+        try {
+            task.run()
+            RuntimesManager.forceReload(jre.jreName)
+            return RuntimesManager.getNearestJreName(targetJavaVersion)
+        } catch (error: Exception) {
+            Logger.error(TAG, "Failed to install ${jre.jreName} at launch", error)
+            throw IllegalStateException(
+                "Java ${targetJavaVersion}+ is required by this version and ${jre.jreName} could not be installed: ${error.message}",
+                error
+            )
+        }
     }
 
     /**

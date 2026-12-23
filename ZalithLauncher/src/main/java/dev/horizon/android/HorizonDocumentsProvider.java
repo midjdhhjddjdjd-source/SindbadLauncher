@@ -25,11 +25,27 @@ public final class HorizonDocumentsProvider extends DocumentsProvider {
     private static native int nativeOpen(String home, String id, String mode)
             throws FileNotFoundException;
 
+    private boolean libraryLoaded;
+
+    /**
+     * 引擎库只有在 arm64 构建里才存在。这里绝不能让加载失败把进程带走：
+     * provider 是在应用绑定阶段创建的，抛出去等于应用一启动就崩。
+     * 加载失败就退化成「这个 provider 什么也不提供」，调用点会得到 FileNotFoundException。
+     */
     @Override public boolean onCreate() {
-        System.loadLibrary("horizon_android");
+        try {
+            System.loadLibrary("horizon_android");
+            libraryLoaded = true;
+        } catch (Throwable error) {
+            libraryLoaded = false;
+        }
+        if (!libraryLoaded) {
+            android.util.Log.w("HorizonDocuments", "engine library is not in this build; provider is inert");
+        }
         return true;
     }
     private String call(String operation, String id, String arg) throws FileNotFoundException {
+        if (!libraryLoaded) throw new FileNotFoundException("the Horizon engine is not available in this build");
         return nativeCall(getContext().getFilesDir().getAbsolutePath(), operation, id, arg);
     }
     private Cursor query(String operation, String id, String[] projection, String[] defaults)

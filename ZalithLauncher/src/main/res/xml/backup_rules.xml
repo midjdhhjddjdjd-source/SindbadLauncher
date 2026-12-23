@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older that API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+   账号数据库里有 Microsoft 的 access/refresh token，不能进云端备份。
+   这里只排除数据库本身；其它设置照旧备份。
+   设备间直接迁移（data_extraction_rules 的 device-transfer）保持原样，因为那是用户主动发起的。
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="database" path="launcher_data.db" />
+    <exclude domain="database" path="launcher_data.db-wal" />
+    <exclude domain="database" path="launcher_data.db-shm" />
 </full-backup-content>

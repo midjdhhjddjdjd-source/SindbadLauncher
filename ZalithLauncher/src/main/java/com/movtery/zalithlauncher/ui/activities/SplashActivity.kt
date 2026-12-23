@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.components.Components
@@ -208,6 +209,8 @@ class SplashActivity : BaseAppCompatActivity() {
 
     private fun initUnpackItems() {
         Components.entries.forEach { component ->
+            // 轻量版不带 LWJGL 3.3.3：这一套按需下载，开机这一屏不去碰它
+            if (component.onDemandInLight && !BuildConfig.BUNDLED_RUNTIMES) return@forEach
             val task = UnpackComponentsTask(this@SplashActivity, component)
             unpackItems.add(
                 InstallableItem(
@@ -217,16 +220,22 @@ class SplashActivity : BaseAppCompatActivity() {
                 )
             )
         }
-        Jre.entries.forEach { jre ->
-            val task = UnpackJreTask(this@SplashActivity, jre)
-            if (!task.isCheckFailed()) {
-                unpackItems.add(
-                    InstallableItem(
-                        jre.jreName,
-                        getString(jre.summary),
-                        task
+        // 离线版把所有运行时装在 APK 里，开机这一屏装完就能玩。
+        // 下载版不在开机时碰运行时的下载：四个都装等于一次拉走一百多兆，
+        // 而这次启动可能只需要其中一个。7.0 起下载版属于单独的测试路径，
+        // 启动前由 GameLauncher 的 preflight 说清楚缺哪个 Java，再由下载逻辑补。
+        if (BuildConfig.BUNDLED_RUNTIMES) {
+            Jre.entries.forEach { jre ->
+                val task = UnpackJreTask(this@SplashActivity, jre)
+                if (!task.isCheckFailed()) {
+                    unpackItems.add(
+                        InstallableItem(
+                            jre.jreName,
+                            getString(jre.summary),
+                            task
+                        )
                     )
-                )
+                }
             }
         }
         unpackItems.add(

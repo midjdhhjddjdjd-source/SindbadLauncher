@@ -28,7 +28,7 @@ import java.util.zip.ZipFile
  * lwjgl-<版本>-merged-modules.jar）里打包的 org.lwjgl.glfw.GLFW
  * 已包含阻塞事件等待实现。
  *
- * 3.3.3 与 3.4.1 两个组件都会按版本清单被真实加载
+ * 3.3.3 与 3.4.3 两个组件都会按版本清单被真实加载
  * （见 LaunchArgs.lwjglVersionDir），所以两份都必须带上新实现；
  * 该测试防止只改了源码却忘记重新生成组件 jar 的回归。
  */
@@ -70,18 +70,18 @@ class PackagedGlfwEventWaitTest {
 
     @Test
     fun `glfw 3_4_1 component ships the blocking event wait`() {
-        val bytes = glfwClassBytes("3.4.1")
+        val bytes = glfwClassBytes("3.4.3")
         listOf(
             "gwResetEventWait", "gwStopEventWait", "gwPostEmptyEvent",
             "gwWaitEvents", "(DZ)I", "waitEvents", "eventError"
-        ).forEach { assertThatClassContains("3.4.1", bytes, it) }
+        ).forEach { assertThatClassContains("3.4.3", bytes, it) }
     }
 
     @Test
     fun `both components agree with lwjglVersionDir selection`() {
-        // LaunchArgs.lwjglVersionDir：>=3.4.1 走 3.4.1 组件，其余走 3.3.3 组件。
+        // LaunchArgs.lwjglVersionDir：>=3.4.1 走 3.4.3 组件，其余走 3.3.3 组件。
         // 两个分支都必须存在组件 jar，保证任意版本清单都有阻塞等待可用。
-        listOf("3.3.3", "3.4.1").forEach { version ->
+        listOf("3.3.3", "3.4.3").forEach { version ->
             val jar = File(moduleDir(), "src/main/assets/app_runtime/lwjgl/$version/lwjgl-$version-merged-modules.jar")
             assertTrue("component jar for $version must be committed with the launcher", jar.isFile)
         }

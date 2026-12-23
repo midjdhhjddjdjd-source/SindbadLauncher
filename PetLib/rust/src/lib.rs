@@ -6,6 +6,7 @@ mod android_gl;
 pub mod api;
 mod clip;
 mod gltf;
+mod handles;
 mod model;
 pub mod lighting;
 mod pool;

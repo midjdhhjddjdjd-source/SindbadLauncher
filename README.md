@@ -52,6 +52,7 @@
 - **كيب محلية** لحسابات offline و ely.by من معرض الهاتف. حسابات مايكروسوفت تحتفظ بكيب موجانج.
 - **تصدير من صندوق التطبيق**: إرسال ملف أو مجلد كامل إلى مكان تختاره من مدير ملفات النظام.
 - **نسخ احتياطي واسترجاع** للإعدادات والحسابات والسكينات والكيب.
+- **استيراد وتصدير باكدجات**: تثبيت ملف `.mrpack` كإصدار جديد، وتصدير أي إصدار كملف `.mrpack` يقرأه لانشر آخر أو كمجلد كامل.
 - **مسار Rust لبصمات المودات** (SHA-1 و MurmurHash2 الخاص بـ CurseForge) مع تنفيذ Kotlin كبديل واختبار تطابق في CI.
 - **Horizon**، محرّك ثانٍ تجريبي (رخصة MIT) على arm64 من الإعدادات. مسار جافا هو الافتراضي ولم يتغيّر.
 
@@ -151,6 +152,7 @@ These come from the published 10.5.0 build running on an Android 11 emulator, no
 - **Local capes** for offline and ely.by accounts, picked from the gallery. Microsoft accounts keep their Mojang cape.
 - **Export out of the sandbox**: send single files or a whole folder to a location you choose in the system file picker.
 - **Backup and restore** of settings, accounts, skins and capes.
+- **Modpack import and export**: install a `.mrpack` as a new instance, and export any instance as a `.mrpack` another launcher can read or as a plain folder.
 - **A Rust fingerprint path** for mod hashing (SHA-1 and CurseForge's MurmurHash2) with the Kotlin implementation kept as a fallback and a parity test in CI.
 - **Horizon**, an experimental second engine (MIT), available on arm64 from Settings. The Java launch path is unchanged and remains the default.
 
@@ -173,6 +175,16 @@ This part is deliberately blunt:
 ### Reporting a bug
 
 Open an [issue](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/issues) with your device model, Android version, RAM, Minecraft version and launcher version, plus the log or crash file if you can. Reports about upstream belong in the upstream repository, not here.
+
+### Before you add a feature here
+
+Search for what already does it. This codebase is a fork of a complete launcher, and the thing you are
+about to write very often exists already: an exporter, an importer, a downloader, a settings screen.
+Two duplicate implementations were written into it in a single afternoon - a mrpack writer beside the
+existing exporter, and a modpack import path beside `ModpackImporter` - and both times the existing
+code was better than the new one, because it was the code that had actually been run.
+
+`grep` for the format name, the file extension and the user-facing verb before opening a new file.
 
 ### Build it yourself
 

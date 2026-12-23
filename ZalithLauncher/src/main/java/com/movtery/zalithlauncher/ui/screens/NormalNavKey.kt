@@ -165,6 +165,14 @@ sealed interface NormalNavKey : TitledNavKey {
         @Serializable data object LaunchRecords : Versions {
             @Contextual override val title: AndroidStringText = androidText(R.string.launch_records_title)
         }
+        /** 导入 / 导出实例屏幕 */
+        @Serializable data object Transfer : Versions {
+            @Contextual override val title: AndroidStringText = androidText(R.string.transfer_import_title)
+        }
+        /** 联机房间屏幕 */
+        @Serializable data object Coop : Versions {
+            @Contextual override val title: AndroidStringText = androidText(R.string.coop_title)
+        }
     }
 
     /** 导出整合包屏幕 */

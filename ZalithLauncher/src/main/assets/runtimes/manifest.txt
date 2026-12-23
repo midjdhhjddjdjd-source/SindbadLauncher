@@ -1,0 +1,31 @@
+# Sindbad runtime manifest v1
+# Pinned to GitHub release 'jre-runtimes' (id 481130780) of midjdhhjddjdjd-source/SindbadLauncher.
+# Digests are the release assets' own sha256, cross-checked against the packs bundled in the 6.0 offline APKs.
+# Format: runtime <name> <asset path> <version> ; file <file name> <size> <sha256>
+
+runtime Internal-8 jre-8 1.8.0_482
+file universal.tar.xz 9561448 514d75a012914d25d153579216d9210f32f91089a30d1fd1af23d33c62e1fe01
+file bin-arm.tar.xz 3386520 606c1deddbd13401e1a2da782ee2c0abd579beef74543054067eb1d34b755cdd
+file bin-arm64.tar.xz 4385620 49af1a4193d03d0b190e5e1992768046df1d02d5df258224ef02564d901010df
+file bin-x86.tar.xz 3912904 c97c82178ea86d487c9398a900742c2249dd81556208c83c2e4663ff4d79329b
+file bin-x86_64.tar.xz 5522984 0c63f9523db9b7e03b0fd3e13f9a3c62737b60e2fabf17ec005c199a734bf870
+
+runtime Internal-17 jre-17 17.0.21.1
+file universal.tar.xz 17155612 8c82167918ee78e84ea9903245fc7bf3dbd340404b9e0c0fad9a2644666912a5
+file bin-arm.tar.xz 4058676 77b1c8058b6b7a2b08a8e1d199cc41a864cfcce57be061df5a542d0831e9473d
+file bin-arm64.tar.xz 4580344 4e987ad08352e170ec047a19cb32dba959c3de681687ec44d08d5a8f074326dd
+file bin-x86.tar.xz 4851276 36808cb750d244b12f572ffb49508e853e23ad143393f9b35c448c771f0c4743
+file bin-x86_64.tar.xz 5960876 fa55999abf2aacae10d067c8d0fdcbdb6cdc9c0750b77d3ac58a98a78fe629ba
+
+runtime Internal-21 jre-21 21.0.13.1
+file universal.tar.xz 19122240 7ceefa93f4db3bd3b7019e60cd8bffa8e0a91eef1dedd317d8032682bdbbc1dd
+file bin-arm.tar.xz 5668244 0ecd1baea0e74aed67df7b7baa6435c5a9688075fa63e9d86873c80027080c41
+file bin-arm64.tar.xz 4804640 e303d71affaa3d6fa215588f75928534c5358a2cf3f201143991d06b95cd4d5b
+file bin-x86.tar.xz 5011304 02cab015d8fc7d97db63831e538c00859c9a2f9400d6237e381e5332f812f929
+file bin-x86_64.tar.xz 6312128 7c20f22f60dc5df59a36b1b16b7947b57f5862ddb614662113399623b967745e
+
+runtime Internal-25 jre-25 25.0.5.1
+file universal.tar.xz 32913776 8e6471a849f73b4ece16191fab24b00a83d5ad34bcd65a34139811a8f0d541cb
+file bin-arm.tar.xz 4216848 4ae746946b8fba9640d28b8220995a1bf3bf3b1b9d87a234df0a17ab16455b12
+file bin-arm64.tar.xz 5449904 c64de04c6fc45ec381962c92ac4f72579e0818d2812cabe6f9920c5cb51dcfaf
+file bin-x86_64.tar.xz 6497880 0e3fe8d4970b2047e33ab8d355aba02d21d2c9508e0842f87a55beb8d15d17a2

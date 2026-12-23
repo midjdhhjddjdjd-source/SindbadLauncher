@@ -1,0 +1,56 @@
+name: LWJGL merged jar (no publish)
+
+# Runs the gradle task that merges one LWJGL set's jars with our patched classes and uploads
+# the result, because that jar is a committed build output the unit tests read.
+# Artifact only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'LWJGL version whose merged jar to build (3.3.3, 3.4.1, 3.4.3)'
+        required: true
+        default: '3.4.3'
+  push:
+    branches:
+      - 'lwjgl-merge'
+
+permissions:
+  contents: read
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Fetch the vendored binaries
+        run: |
+          if [ -n "${{ vars.BINARIES_BASE_URL }}" ]; then
+            scripts/fetch-binaries.sh "${{ vars.BINARIES_BASE_URL }}"
+          else
+            scripts/fetch-binaries.sh --check
+          fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Merge the set
+        run: |
+          v="${{ inputs.version || '3.4.3' }}"
+          chmod +x gradlew
+          ./gradlew --no-daemon ":LWJGL:lwjgl-$v:jar"
+          ls -l "ZalithLauncher/src/main/assets/app_runtime/lwjgl/$v"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lwjgl-merged-${{ inputs.version || '3.4.3' }}
+          path: ZalithLauncher/src/main/assets/app_runtime/lwjgl/${{ inputs.version || '3.4.3' }}
+          if-no-files-found: error

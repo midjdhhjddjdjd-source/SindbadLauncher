@@ -22,7 +22,9 @@ plugins {
 
 val zalithPackageName = "com.movtery.zalithlauncher"
 // 重新发布用的应用 ID，和上游官方包名不同，可以和官方版共存
-val sindbadApplicationId = "com.sindbad.launcher"
+// 5.0 起使用新的包名，和 4.0（com.sindbad.launcher）并排安装，互不覆盖存档。
+// 4.0 的包名和签名保持原样；这里换包名正是为了不依赖旧签名。
+val sindbadApplicationId = "com.sindbad.launcher.app"
 val launcherAPPName = project.findProperty("launcher_app_name") as? String ?: error("The \"launcher_app_name\" property is not set in gradle.properties.")
 val launcherName = project.findProperty("launcher_name") as? String ?: error("The \"launcher_name\" property is not set in gradle.properties.")
 val launcherShortName = project.findProperty("launcher_short_name") as? String ?: error("The \"launcher_short_name\" property is not set in gradle.properties.")
@@ -209,6 +211,19 @@ val fetchLegalDocs by tasks.registering {
 
 tasks.named("preBuild") { dependsOn(fetchLegalDocs) }
 
+// Release 没有私有签名密钥就不构建：宁可失败，也不退回到公开的调试密钥。
+val releaseSigningReady = System.getenv("SINDBAD_KEYSTORE_FILE")?.let { File(it).isFile } == true &&
+    !System.getenv("STORE_PASSWORD").isNullOrEmpty() && !System.getenv("KEY_PASSWORD").isNullOrEmpty()
+tasks.configureEach {
+    if (name.endsWith("Release") && (name.startsWith("assemble") || name.startsWith("bundle") || name.startsWith("package"))) {
+        doFirst {
+            if (!releaseSigningReady) {
+                throw GradleException("Release signing key is not available (SINDBAD_KEYSTORE_FILE, STORE_PASSWORD, KEY_PASSWORD). Refusing to sign with a fallback key.")
+            }
+        }
+    }
+}
+
 androidComponents {
     onVariants { variant ->
         // 协议文件由 fetchLegalDocs 注入 build/legalAssets（fork/无密钥构建时该目录为空）
@@ -228,20 +243,18 @@ android {
 
     signingConfigs {
         create("releaseBuild") {
-            // 上游发布使用仓库内的正式签名密钥；fork 构建拿不到这些密钥时，
-            // 回退到仓库内的调试密钥，保证 release APK 依然可以安装。
-            val storePasswordValue = getKeyFromLocal("STORE_PASSWORD", ".store_password.txt")
-            val keyPasswordValue = getKeyFromLocal("KEY_PASSWORD", ".key_password.txt")
-            if (storePasswordValue.isEmpty() || keyPasswordValue.isEmpty()) {
-                logger.warn("BUILD: release signing secrets are not set; signing the release variant with the bundled debug keystore.")
-                storeFile = file("zalith_launcher_debug.jks")
-                storePassword = defaultStorePassword
-                keyAlias = "movtery_zalith_debug"
-                keyPassword = defaultKeyPassword
-            } else {
-                storeFile = file("zalith_launcher.jks")
+            // Release 只用 Sindbad 自己的私有密钥，没有回退。
+            // 密钥文件不进仓库：CI 从 SINDBAD_KEYSTORE_B64 解出到 SINDBAD_KEYSTORE_FILE。
+            // 缺任何一项，release 任务会直接失败（见下方 requireReleaseSigning），
+            // 绝不会改用仓库里的调试密钥或上游密钥签名。
+            val ksFile = System.getenv("SINDBAD_KEYSTORE_FILE")?.let { File(it) }
+            val storePasswordValue = System.getenv("STORE_PASSWORD").orEmpty()
+            val keyPasswordValue = System.getenv("KEY_PASSWORD").orEmpty()
+            if (ksFile != null && ksFile.isFile && storePasswordValue.isNotEmpty() && keyPasswordValue.isNotEmpty()) {
+                storeFile = ksFile
+                storeType = "pkcs12"
                 storePassword = storePasswordValue
-                keyAlias = "movtery_zalith"
+                keyAlias = "sindbad_release"
                 keyPassword = keyPasswordValue
             }
         }
@@ -261,6 +274,9 @@ android {
         versionCode = launcherVersionCode
         versionName = launcherVersionName
         manifestPlaceholders["launcher_name"] = launcherAPPName
+        // Horizon 引擎库只有 arm64 有；其它 ABI 的构建不能注册依赖它的 provider
+        manifestPlaceholders["horizonProviderEnabled"] =
+            (projectArch == "all" || projectArch == "arm64").toString()
         buildConfigField("boolean", "BUNDLED_RUNTIMES", bundledRuntimes.toString())
     }
 
@@ -397,7 +413,24 @@ androidComponents {
                                 }
                             }
                         }
+                        // LWJGL 的 natives 目录里也带了一份 libSDL3.so，和 lib/ 里那份字节相同。
+                        // 加载改用 lib/ 那份（见 Launcher 的 org.lwjgl.sdl.libname），这里把重复的删掉。
+                        File(assetsDir, "app_runtime/lwjgl").listFiles()?.forEach { lwjglDir ->
+                            File(lwjglDir, "natives").listFiles()?.forEach { abiDir ->
+                                val duplicateSdl = File(abiDir, "libSDL3.so")
+                                if (duplicateSdl.isFile) {
+                                    logger.lifecycle("[$tag] dropping duplicate libSDL3.so: ${duplicateSdl.absolutePath}")
+                                    duplicateSdl.delete()
+                                }
+                            }
+                        }
                         if (!bundledRuntimes) {
+                            //轻量版不带 LWJGL 3.3.3：它按需下载，清单在 assets/lwjgl-packs.txt
+                            val lwjgl333 = File(assetsDir, "app_runtime/lwjgl/3.3.3")
+                            if (lwjgl333.exists()) {
+                                logger.lifecycle("[$tag] dropping on-demand LWJGL 3.3.3 assets: ${lwjgl333.absolutePath}")
+                                lwjgl333.deleteRecursively()
+                            }
                             //下载模式：只留 version 文件，tar.xz 全部不进 APK
                             File("$assetsDir/runtimes").listFiles()?.forEach { runtimeDir ->
                                 runtimeDir.listFiles()?.forEach { file ->
@@ -518,8 +551,33 @@ android {
     sourceSets["main"].jniLibs.srcDir(fmhashJniLibs.get().asFile.apply { mkdirs() })
 }
 
+// 瘦仓库里不含 vendored 二进制：JRE 运行时、预编译 .so、.aar 和 LWJGL jar 都在
+// binaries.sha256 里，由 scripts/fetch-binaries.sh 取回并校验。缺了就直接让构建失败，
+// 并且说清楚缺多少、怎么补——一个悄悄少了 .so 的构建，报出来的错会指向别处。
+val vendoredBinariesManifest = rootProject.file("binaries.sha256")
+val verifyVendoredBinaries = tasks.register("verifyVendoredBinaries") {
+    group = "verification"
+    description = "Fails when the vendored binaries listed in binaries.sha256 are not in the tree."
+    onlyIf { vendoredBinariesManifest.isFile }
+    doLast {
+        val missing = vendoredBinariesManifest.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .mapNotNull { line -> line.split(Regex("\\s+"), limit = 2).getOrNull(1) }
+            .filter { path -> !rootProject.file(path).isFile }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "Missing ${missing.size} vendored binaries this tree expects (binaries.sha256).\n" +
+                    "Run scripts/fetch-binaries.sh <base-url> to fetch and verify them.\n" +
+                    "First missing: " + missing.take(5).joinToString(", ")
+            )
+        }
+    }
+}
+
 tasks.named("preBuild") {
     dependsOn(cargoBuildFmHash)
+    dependsOn(verifyVendoredBinaries)
 }
 
 // ---- Horizon-Android 引擎（MIT，实验性第二引擎）----
@@ -527,8 +585,8 @@ tasks.named("preBuild") {
 // 只在实验分支上启用：Java 启动路径完全不受影响。
 val horizonEngineDir = layout.buildDirectory.dir("horizon-engine")
 val horizonEngineApkUrl =
-    "https://github.com/GoyDevv/Horizon-Android/releases/download/v1.0.1/Horizon-Android-v1.0.1-arm64-v8a.apk"
-val horizonEngineApkSha256 = "712f83a8f74651e66a813e8680289e2918b932de998d28e312ece961910fb3ed"
+    "https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/download/horizon-engine-v1.0.2-48.0.11/Horizon-Android-v1.0.2-48.0.11-arm64-v8a.apk"
+val horizonEngineApkSha256 = "5be13e3787c802b7fc7b4e0c6208ca79cba2028253d1db7d722f3b031d5aee65"
 
 val fetchHorizonEngine = tasks.register("fetchHorizonEngine") {
     group = "build"
@@ -540,9 +598,9 @@ val fetchHorizonEngine = tasks.register("fetchHorizonEngine") {
         val dir = horizonEngineDir.get().asFile.apply { mkdirs() }
         val jniDir = File(dir, "jniLibs/arm64-v8a").apply { mkdirs() }
         val assetDir = File(dir, "assets/horizon").apply { mkdirs() }
-        val apk = File(dir, "horizon-arm64-v1.0.1.apk")
+        val apk = File(dir, "horizon-arm64-v1.0.2.apk")
         if (!apk.isFile || apk.length() == 0L) {
-            val part = File(dir, "horizon-arm64-v1.0.1.apk.part")
+            val part = File(dir, "horizon-arm64-v1.0.2.apk.part")
             println("Downloading $horizonEngineApkUrl")
             URI(horizonEngineApkUrl).toURL().openStream().use { input ->
                 part.outputStream().use { output -> input.copyTo(output) }
