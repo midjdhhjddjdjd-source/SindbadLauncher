@@ -26,12 +26,24 @@ git -C "$SRC" checkout -q FETCH_HEAD
 echo "checked out $(git -C "$SRC" rev-parse HEAD)"
 echo "license: $(head -1 "$SRC/LICENSE.txt")"
 
+# MojoSDL 的 CMakeLists 在 export() 里引用了一个本项目里并不存在的 mojoexec 目标
+# （Mojo 自己的集成库提供的）。用 CMAKE_PROJECT_INCLUDE 补一个空的 INTERFACE 目标，
+# 不改上游源码就能配置通过。
+STUB="$PWD/mojoexec-stub.cmake"
+cat > "$STUB" <<'CMAKE'
+if(NOT TARGET mojoexec)
+  add_library(mojoexec INTERFACE)
+endif()
+CMAKE
+echo "stub: $STUB"
+
 overall=0
 for ABI in arm64-v8a x86_64; do
   echo "================ build $ABI"
   BUILD="build-$ABI"
   rm -rf "$BUILD"
   cmake -S "$SRC" -B "$BUILD" \
+    -DCMAKE_PROJECT_INCLUDE="$STUB" \
     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$ABI" \
     -DANDROID_PLATFORM=android-24 \
@@ -62,6 +74,11 @@ for ABI in arm64-v8a x86_64; do
     echo "libSDL3.so $ABI bytes=$(stat -c%s "$so")"
     "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$so" 2>/dev/null | grep -E 'SONAME|NEEDED' | sed 's/^/  /'
     "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only "$so" 2>/dev/null | grep -c 'Java_' | sed 's/^/  JNI symbols: /'
+    NM="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+    echo "  symbols our Java bindings call:"
+    for sym in SDL_Init SDL_InitSubSystem SDL_CreateWindow SDL_PushEvent SDL_PollEvent SDL_Quit SDL_CreateSystemCursor SDL_SetCursor SDL_GetDefaultCursor SDL_SetRelativeMouseMode SDL_GetError; do
+      if "$NM" -D --defined-only "$so" 2>/dev/null | grep -q " T $sym$"; then echo "    $sym yes"; else echo "    $sym NO"; fi
+    done
   else
     echo "RESULT FAIL no libSDL3.so for $ABI"
     overall=1
