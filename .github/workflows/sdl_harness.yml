@@ -25,9 +25,6 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Fetch vendored binaries
         run: |
           chmod +x scripts/fetch-binaries.sh
