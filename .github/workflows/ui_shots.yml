@@ -24,22 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Fetch the x86_64 APK from the release candidate run
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_ID: ${{ inputs.run_id }}
+      - name: Fetch the x86_64 APK from the published release
         run: |
           set -euo pipefail
           mkdir -p apks
-          curl -sS -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=50" > list.json
-          jq -r '.artifacts[] | select(.name|test("release apk \\(x86_64\\)$")) | "\(.id) \(.name)"' list.json
-          while read -r id name; do
-            url=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
-              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o /dev/null -w '%{redirect_url}')
-            curl -sSL "$url" -o "apks/$id.zip"
-            unzip -oq "apks/$id.zip" -d apks
-          done < <(jq -r '.artifacts[] | select(.name|test("release apk \\(x86_64\\)$")) | "\(.id) \(.name)"' list.json)
+          curl -sSL -o apks/SindbadLauncher-10.5.0-x86_64-offline.apk \
+            "https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/download/sindbad-10.5.0/SindbadLauncher-10.5.0-x86_64-offline.apk"
           ls -l apks
 
       - name: Enable KVM for the emulator
