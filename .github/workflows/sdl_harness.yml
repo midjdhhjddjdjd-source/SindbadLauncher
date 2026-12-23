@@ -6,6 +6,11 @@ name: SDL harness (debug, no publish)
 
 on:
   workflow_dispatch:
+    inputs:
+      mojosdl_source:
+        description: 'release = MojoLauncher justicia-h2 shipped libs, source = build MojoSDL ourselves'
+        required: false
+        default: 'release'
   push:
     branches:
       - 'sdl-harness'
@@ -63,17 +68,38 @@ jobs:
             scripts/fetch-binaries.sh --check
           fi
 
-      - name: Build MojoSDL and put it in the debug build
+      - name: Stage MojoSDL libraries and host (release binary or our own build)
+        env:
+          MOJOSDL_SOURCE: ${{ github.event.inputs.mojosdl_source || 'release' }}
         run: |
-          bash ci/mojosdl-build.sh
-          mkdir -p ZalithLauncher/src/debug/jniLibs/x86_64
-          cp mojosdl-out/libSDL3-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libSDL3.so
-          cp mojosdl-out/libmojoexec-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libmojoexec.so
+          set -euo pipefail
+          mkdir -p ZalithLauncher/src/debug/jniLibs/x86_64 ZalithLauncher/src/debug/java
+          echo "mojosdl source: $MOJOSDL_SOURCE"
+          if [ "$MOJOSDL_SOURCE" = "source" ]; then
+            bash ci/mojosdl-build.sh
+            cp mojosdl-out/libSDL3-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libSDL3.so
+            cp mojosdl-out/libmojoexec-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libmojoexec.so
+            cp -r MojoSDL/jni_bindings/src/main/java/git ZalithLauncher/src/debug/java/
+            echo "revision: $(git -C MojoSDL rev-parse HEAD)"
+          else
+            # MojoLauncher 发布版 justicia-h2 里自带的 x86_64 库，以及它对应的 host 源码
+            curl -sSL -o /tmp/mojolauncher.apk \
+              https://github.com/MojoLauncher/MojoLauncher/releases/download/justicia-h2/MojoLauncher-release.apk
+            rm -rf /tmp/mlx && mkdir -p /tmp/mlx
+            unzip -o -q /tmp/mojolauncher.apk 'lib/x86_64/libSDL3.so' 'lib/x86_64/libmojoexec.so' -d /tmp/mlx
+            cp /tmp/mlx/lib/x86_64/libSDL3.so ZalithLauncher/src/debug/jniLibs/x86_64/libSDL3.so
+            cp /tmp/mlx/lib/x86_64/libmojoexec.so ZalithLauncher/src/debug/jniLibs/x86_64/libmojoexec.so
+            rm -rf /tmp/mojosdl-rel && git init -q /tmp/mojosdl-rel
+            git -C /tmp/mojosdl-rel remote add origin https://github.com/MojoLauncher/MojoSDL.git
+            git -C /tmp/mojosdl-rel fetch -q --depth 1 origin b997051f89c348168788730e732979e1af2aa995
+            git -C /tmp/mojosdl-rel checkout -q FETCH_HEAD
+            cp -r /tmp/mojosdl-rel/jni_bindings/src/main/java/git ZalithLauncher/src/debug/java/
+            echo "revision: $(git -C /tmp/mojosdl-rel rev-parse HEAD)"
+          fi
           echo "=== native libs going into the debug APK"
           sha256sum ZalithLauncher/src/debug/jniLibs/x86_64/*.so
-          echo "=== MojoSDL java host copied into the debug source set"
-          mkdir -p ZalithLauncher/src/debug/java
-          cp -r MojoSDL/jni_bindings/src/main/java/git ZalithLauncher/src/debug/java/
+          ls -l ZalithLauncher/src/debug/jniLibs/x86_64/
+          echo "=== host classes staged"
           find ZalithLauncher/src/debug/java/git -name '*.java' | wc -l
 
       - name: Build debug APK (x86_64, runtimes bundled)

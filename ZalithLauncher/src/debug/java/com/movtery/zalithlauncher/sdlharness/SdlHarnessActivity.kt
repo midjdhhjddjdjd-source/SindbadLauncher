@@ -50,8 +50,8 @@ class SdlHarnessActivity : AppCompatActivity() {
                 started = true
                 Log.i(TAG, "[SDLHARNESS] surface created valid=${holder.surface.isValid}")
                 runCatching {
-                    git.mojo.sdl.HarnessBridge.attach(this@SdlHarnessActivity, holder.surface)
-                    Log.i(TAG, "[SDLHARNESS] MojoSDL host attached to our Surface")
+                    val host = git.mojo.sdl.HarnessBridge.attach(this@SdlHarnessActivity, holder.surface)
+                    Log.i(TAG, "[SDLHARNESS] MojoSDL host attached to our Surface via $host")
                 }.onFailure {
                     Log.e(TAG, "[SDLHARNESS] MojoSDL host attach failed: ${it.message}", it)
                 }
