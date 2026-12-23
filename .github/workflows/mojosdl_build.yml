@@ -4,6 +4,16 @@ name: MojoSDL build (no publish)
 
 on:
   workflow_dispatch:
+    inputs:
+      mojosdl_sha:
+        description: 'MojoSDL revision to build'
+        required: false
+        default: 'b997051f89c348168788730e732979e1af2aa995'
+      mojoexec_sha:
+        description: 'mojoexec revision to build'
+        required: false
+        default: '9ec4b836e93900135bad823eaac16ebc81cf6b98'
+
   push:
     branches:
       - 'mojosdl'
@@ -25,6 +35,10 @@ jobs:
           which cmake && cmake --version | head -1
 
       - name: Build MojoSDL for arm64-v8a and x86_64
+        env:
+          # 先按 MojoLauncher 发布版 justicia-h2 钉的两个版本来构建，确认这对版本能干净编译
+          MOJOSDL_SHA: ${{ github.event.inputs.mojosdl_sha || 'b997051f89c348168788730e732979e1af2aa995' }}
+          MOJOEXEC_SHA: ${{ github.event.inputs.mojoexec_sha || '9ec4b836e93900135bad823eaac16ebc81cf6b98' }}
         run: bash ci/mojosdl-build.sh
 
       - name: Upload build output and logs
