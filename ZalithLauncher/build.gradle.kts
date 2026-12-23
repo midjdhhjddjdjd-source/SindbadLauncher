@@ -8,6 +8,9 @@ import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
 import java.util.*
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
+import java.util.zip.ZipFile
 import java.util.zip.ZipFile
 
 plugins {
@@ -773,9 +776,9 @@ val sdlHarnessJar = tasks.register("sdlHarnessJar") {
         if (process.waitFor() != 0) throw GradleException("SDL harness javac failed:\n$output")
 
         outputJar.delete()
-        java.util.jar.JarOutputStream(outputJar.outputStream()).use { jar ->
+        JarOutputStream(outputJar.outputStream()).use { jar ->
             fun put(name: String, bytes: java.io.InputStream) {
-                jar.putNextEntry(java.util.jar.JarEntry(name))
+                jar.putNextEntry(JarEntry(name))
                 bytes.use { it.copyTo(jar) }
                 jar.closeEntry()
             }
@@ -784,7 +787,7 @@ val sdlHarnessJar = tasks.register("sdlHarnessJar") {
             }
             (lwjglLibs.listFiles { file -> file.name in setOf("lwjgl-3.4.3.jar", "lwjgl-sdl-3.4.3.jar") } ?: emptyArray())
                 .forEach { lwjglJar ->
-                    java.util.zip.ZipFile(lwjglJar).use { zip ->
+                    ZipFile(lwjglJar).use { zip ->
                         zip.entries().asSequence()
                             .filter { !it.isDirectory && !it.name.startsWith("META-INF/") && it.name != "module-info.class" }
                             .forEach { entry -> put(entry.name, zip.getInputStream(entry)) }
