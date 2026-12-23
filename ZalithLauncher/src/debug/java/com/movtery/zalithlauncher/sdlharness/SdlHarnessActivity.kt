@@ -7,33 +7,53 @@ package com.movtery.zalithlauncher.sdlharness
 import android.os.Bundle
 import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.movtery.zalithlauncher.components.jre.Jre
+import com.movtery.zalithlauncher.components.jre.UnpackJreTask
+import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.ui.activities.runJar
 import com.movtery.zalithlauncher.utils.device.Architecture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 把 harness 的 jar 放进缓存，然后交给启动器自己的 JVM 启动路径去跑。
+ * 把 harness 的 jar 放进缓存，确保有 Java 8 可用，然后交给启动器自己的 JVM 启动路径去跑。
  * VMActivity 负责把 Surface 交给 SDL，所以这里不自己造窗口。
  */
 class SdlHarnessActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        runCatching {
-            val jar = File(cacheDir, "sdl-harness.jar")
-            assets.open("sdl-harness.jar").use { input ->
-                jar.outputStream().use { output -> input.copyTo(output) }
+        lifecycleScope.launch {
+            runCatching {
+                val jar = File(cacheDir, "sdl-harness.jar")
+                assets.open("sdl-harness.jar").use { input ->
+                    jar.outputStream().use { output -> input.copyTo(output) }
+                }
+
+                // 冷启动时可能还没有解包任何运行时；这里自己补上，别依赖启动屏
+                withContext(Dispatchers.IO) {
+                    if (RuntimesManager.getExactJreName(8) == null) {
+                        Log.i(TAG, "[SDLHARNESS] no Java 8 runtime yet, unpacking it")
+                        UnpackJreTask(this@SdlHarnessActivity, Jre.JRE_8).run()
+                        RuntimesManager.forceReload(Jre.JRE_8.jreName)
+                    }
+                }
+                Log.i(TAG, "[SDLHARNESS] java8=${RuntimesManager.getExactJreName(8)}")
+
+                val components = File(filesDir, "components")
+                val abi = Architecture.archAsStringAndroid(Architecture.getDeviceArchitecture())
+                val natives = File(components, "lwjgl/3.4.3/natives/$abi").absolutePath
+                val args = "-Dorg.lwjgl.sdl.libname=${applicationInfo.nativeLibraryDir}/libSDL3.so " +
+                    "-Djava.library.path=$natives"
+                Log.i(TAG, "[SDLHARNESS] jar=${jar.absolutePath} bytes=${jar.length()} args=$args")
+                runJar(this@SdlHarnessActivity, jar, null, args)
+            }.onFailure {
+                Log.e(TAG, "[SDLHARNESS] RESULT FAIL launcher: ${it.message}", it)
             }
-            val components = File(filesDir, "components")
-            val abi = Architecture.archAsStringAndroid(Architecture.getDeviceArchitecture())
-            val natives = File(components, "lwjgl/3.4.3/natives/$abi").absolutePath
-            val args = "-Dorg.lwjgl.sdl.libname=${applicationInfo.nativeLibraryDir}/libSDL3.so " +
-                "-Djava.library.path=$natives"
-            Log.i(TAG, "[SDLHARNESS] jar=${jar.absolutePath} bytes=${jar.length()} args=$args")
-            runJar(this, jar, null, args)
-        }.onFailure {
-            Log.e(TAG, "[SDLHARNESS] RESULT FAIL launcher: ${it.message}", it)
+            finish()
         }
-        finish()
     }
 
     companion object {
