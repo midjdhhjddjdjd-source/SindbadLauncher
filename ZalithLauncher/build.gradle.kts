@@ -341,6 +341,10 @@ android {
         // 编译期排除我们自己的 SDL 宿主，改由 debug 源集里的 MojoSDL 宿主提供同名类
         tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
             exclude("org/libsdl/app/**")
+            // 这两个文件和宿主强耦合，探针版本放在 src/probe 里（带 PROBE STUB 注释），
+            // 只在这个变体里替换 main 的实现。
+            exclude("org/lwjgl/glfw/CallbackBridge.java")
+            exclude("com/movtery/zalithlauncher/ui/control/input/TouchCharInput.java")
         }
         tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
             exclude("org/libsdl/app/**")
