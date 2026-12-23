@@ -1,51 +1,152 @@
 # Sindbad Launcher
 
-An independent Android launcher for **Minecraft: Java Edition**, built for phones that were never meant to run it.
+**Minecraft: Java Edition on Android** — an open-source launcher, in full Arabic, tuned for 3 GB phones.
 
-Sindbad Launcher is a fork of [Zalith Launcher 2](https://github.com/ZalithLauncher/ZalithLauncher2) by MovTery and contributors, which is where the launcher core, the UI framework and most of the code come from. This repository is the Sindbad build: it keeps upstream's engine work and adds the things described below. See [NOTICE.md](NOTICE.md) for exactly what this fork changes and for the third-party components it adds.
+[Download the latest release](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/latest) · [All releases](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases) · [Report a bug](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/issues) · [العربية](#العربية)
 
-**Download:** [latest release](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/latest)
+---
 
-## What it does
+## العربية
 
-- Runs Minecraft: Java Edition on Android, using [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)'s launch core the same way upstream does.
-- Installs and manages several versions side by side, with mods, resource packs, shaders, worlds and servers per version.
-- Downloads game files, mod loaders, mods, packs and Java runtimes from inside the app.
+### ما هو سندباد لانشر؟
 
-## What this fork adds
+سندباد لانشر تطبيق أندرويد يشغّل **Minecraft: Java Edition** — نسخة الكمبيوتر، بموداتها وباكدجاتها — على الهاتف. يعتمد على نواة التشغيل التي يستخدمها PojavLauncher، وهو نسخة معدّلة من Zalith Launcher 2، أُعيد بناؤها لتعمل على هواتف ضعيفة الذاكرة، وبواجهة عربية كاملة.
 
-- **Arabic UI.** The launcher's own screens are translated and reviewed in Arabic, not machine-translated, and Arabic is treated as a first-class language rather than a fallback.
-- **A profile for 3 GB phones.** A low-end video profile applied once on first launch, plus a per-version low-end button that rewrites that version's `options.txt` with a backup you can restore in one tap.
-- **Java runtimes downloaded on demand.** The light builds fetch the runtime the first time you need it, with resume: a dropped connection continues where it stopped instead of starting the 23–37 MB pack over, and the partial file is validated (length, magic bytes, source) before it is unpacked.
-- **Crash analysis that names the mod.** When a launch dies, the launcher reads the crash report and the log, matches what the exception names against your mods folder, and tells you which mod it was instead of showing a wall of log.
-- **Screen recorder.** Start and stop from the in-game menu, with a foreground service so recording survives the game window.
-- **Local capes** for offline and ely.by accounts, picked from your phone's gallery. Microsoft accounts keep their Mojang cape.
-- **Export out of the sandbox.** Send single files or a whole folder from the file manager to a folder you choose in the system file picker.
-- **Backup and restore** of settings, accounts, skins and capes.
-- **A Rust fingerprint path** for mod hashing (SHA-1 and CurseForge's MurmurHash2) with the original Kotlin implementation kept as a fallback and a parity test in CI.
-- **Horizon**, an experimental second engine (MIT), available on arm64 from Settings. The Java launch path is unchanged and remains the default.
-Work in progress on the `4.0-foundation` branch, not in a release yet: per-version resolution scale (so a heavy modpack can render lower without dragging the vanilla instance next to it down), per-launch performance and crash records, a version screen that shows them, and a decision layer that may only suggest changes — never apply them — until it is approved. Nothing in a shipped build changes a setting by itself.
+### التحميل
 
-## Install
+1. افتح [صفحة آخر إصدار](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/latest).
+2. اختر معمارية جهازك:
+
+   | المعمارية | لمن |
+   | --- | --- |
+   | `arm64-v8a` | أغلب هواتف أندرويد المصنوعة من 2017 حتى الآن |
+   | `armeabi-v7a` | أجهزة 32-بت الأقدم |
+   | `x86` / `x86_64` | المحاكيات والأجهزة اللوحية |
+   | بدون اسم معمارية | نسخة واحدة تعمل على كل المعماريات (أكبر حجماً) |
+
+3. اختر نوع النسخة:
+
+   | النوع | الحجم (arm64-v8a) | ماذا يعني |
+   | --- | --- | --- |
+   | **light** | 107.6 MB | أصغر. تنزّل جافا وحزمة LWJGL عند الحاجة، فتحتاج اتصالاً بالإنترنت مرة واحدة على الأقل |
+   | **offline** | 213.1 MB | كل شيء داخل التطبيق، تعمل بدون إنترنت إطلاقاً |
+
+4. ثبّت الملف. ستحتاج السماح بالتثبيت من المتصفح أو مدير الملفات أول مرة. التطبيق موقّع بمفتاح سندباد وليس منشوراً على Google Play، لذلك سيظهر تحذير «مطوّر غير معروف» — هذا متوقع.
+
+### المميزات
+
+- **واجهة عربية كاملة**، مكتوبة ومراجعة، لا ترجمة آلية، والعربية لغة أساسية لا احتياطية.
+- **ملف تعريفي لهواتف 3 جيجا رام**: إعدادات فيديو منخفضة تُطبّق مرة واحدة عند أول تشغيل، وزر «منخفض» لكل إصدار يعيد كتابة `options.txt` مع نسخة احتياطية تُرجَع بضغطة.
+- **جافا عند الحاجة**: النسخ light تنزّل وقت التشغيل المطلوب، مع استكمال التنزيل بعد انقطاع الاتصال، والتحقق من الملف قبل فكّه.
+- **إصدارات متعددة جنباً إلى جنب**، ولكل إصدار موداته وباكدجاته وشيدراته وعوالمه وسيرفراته.
+- **تحليل الانهيار يسمّي المود**: يقرأ تقرير الانهيار واللوج ويطابقهما مع مجلد المودات، فيخبرك أي مود كان السبب بدل جدار من السطور.
+- **تسجيل الشاشة** من قائمة اللعبة، مع خدمة أمامية تُبقي التسجيل شغّالاً.
+- **كيب محلية** لحسابات offline و ely.by من معرض الهاتف. حسابات مايكروسوفت تحتفظ بكيب موجانج.
+- **تصدير من صندوق التطبيق**: إرسال ملف أو مجلد كامل إلى مكان تختاره من مدير ملفات النظام.
+- **نسخ احتياطي واسترجاع** للإعدادات والحسابات والسكينات والكيب.
+- **مسار Rust لبصمات المودات** (SHA-1 و MurmurHash2 الخاص بـ CurseForge) مع تنفيذ Kotlin كبديل واختبار تطابق في CI.
+- **Horizon**، محرّك ثانٍ تجريبي (رخصة MIT) على arm64 من الإعدادات. مسار جافا هو الافتراضي ولم يتغيّر.
+
+### ما يعمل وما لا يعمل بعد
+
+هذا الجزء مقصود أن يكون صريحاً:
+
+- **26.1 و26.2 يعملان** على LWJGL 3.4.3 الذي نبنيه بأنفسنا ونشحنه.
+- **26.3 و26.4 لا تُقلع بعد.** السبب أن SDL لم يُشغَّل من داخل جافا اللعبة؛ وجود مكتبة SDL داخل التطبيق لا يكفي.
+- **الإصدار 10.5.0 لم يُجرَّب على جهاز ARM64 حقيقي بعد.** ما تحققنا منه: أن النسخ العشر تُبنى وتُوقَّع بنفس المفتاح، وأن مسار تنزيل الحزم والتحقق منها وفكّها يعمل في بيئة الاختبار.
+- **نسخة light** تحتاج اتصالاً واحداً لتنزيل حزمة LWJGL 3.3.3 إن لم تكن قد نُزّلت قبل ذلك؛ الإصدارات القديمة التي تعمل على LWJGL 3.3 لن تُقلع قبل ذلك.
+- **مُجرَّب على**: itel A70، أندرويد 13 Go، ذاكرة 3 جيجا رام.
+
+### المتطلبات
+
+- أندرويد 8.0 (API 26) أو أحدث
+- جهاز ARM 64-بت (يُوصى به بشدة؛ 32-بت يعمل لكن اللعبة ستكون بطيئة)
+- حساب Minecraft: Java Edition (مايكروسوفت)، أو حساب offline / ely.by للعب بدون إنترنت
+
+### الإبلاغ عن مشكلة
+
+افتح [issue جديدة](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/issues) واذكر: موديل الجهاز، نسخة أندرويد، حجم الذاكرة، نسخة Minecraft، ونسخة سندباد. أرفق اللوج أو ملف الانهيار إن أمكن. تقارير النسخ الأصلية (Zalith Launcher 2) مكانها المستودع الأصلي لا هنا.
+
+### البناء من المصدر
+
+تحتاج JDK 21، وAndroid SDK مع NDK 27، وRust للأجزاء الأصلية.
+
+```bash
+git clone https://github.com/midjdhhjddjdjd-source/SindbadLauncher.git
+cd SindbadLauncher
+./gradlew :ZalithLauncher:assembleDebug
+```
+
+نسخ الإصدار لكل المعماريات تُبنى بواسطة مسار `Build CI` على فرع `release-dual-apk`، وتُنشر بواسطة `Fork Release`.
+
+### الرخصة والانتساب
+
+GNU General Public License v3.0 — انظر [LICENSE](LICENSE). سندباد لانشر نسخة معدّلة من Zalith Launcher 2 ويُوزَّع بنفس الرخصة، مع الالتزام بالشروط الإضافية للمادة السابعة: اسم مختلف، ومعرّف تطبيق مختلف، وإشعار بأنه معدّل، والانتساب في [NOTICE.md](NOTICE.md).
+
+---
+
+## English
+
+### What it is
+
+Sindbad Launcher runs **Minecraft: Java Edition** — the desktop game, with its mods and modpacks — on an Android phone. It uses PojavLauncher's launch core, is a modified build of Zalith Launcher 2, and is reworked to run on low-memory phones with a complete Arabic interface.
+
+### Download
 
 1. Open the [latest release](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/latest).
-2. Pick the APK for your phone's CPU architecture — `arm64` covers almost every phone made since 2017, `armeabi-v7a` is for older 32-bit devices, `x86`/`x86_64` for emulators and x86 tablets, `universal` if you do not want to think about it.
-3. Pick **light** or **offline**:
-   - **light** is smaller and downloads the Java runtime when you first need it. Needs a network connection once.
-   - **offline** carries the runtimes inside the APK and works with no connection at all. It is much bigger.
-4. Install it. You will need to allow installs from your browser or file manager the first time.
+2. Pick your phone's CPU architecture:
 
-The APK is signed with the Sindbad release key. It installs alongside upstream Zalith Launcher 2 — different package name (`com.sindbad.launcher`), different app.
+   | ABI | For |
+   | --- | --- |
+   | `arm64-v8a` | almost every phone made since 2017 |
+   | `armeabi-v7a` | older 32-bit devices |
+   | `x86` / `x86_64` | emulators and x86 tablets |
+   | no ABI in the name | one build for every architecture (largest) |
 
-**Tested on:** itel A70, Android 13 Go, 3 GB RAM. If it runs there, it runs on most things.
+3. Pick a variant:
 
-## Requirements
+   | Variant | Size (arm64-v8a) | What it means |
+   | --- | --- | --- |
+   | **light** | 107.6 MB | smaller; downloads Java and the LWJGL pack when first needed, so it needs a connection at least once |
+   | **offline** | 213.1 MB | everything inside the APK, works with no connection at all |
+
+4. Install it. You will need to allow installs from your browser or file manager the first time. The APK is signed with the Sindbad key and is not on Google Play, so Android will warn that it is from an unknown developer. That is expected.
+
+### Features
+
+- **Full Arabic UI**, written and reviewed rather than machine-translated, treated as a first-class language.
+- **A profile for 3 GB phones**: a low-end video profile applied once on first launch, plus a per-version low-end button that rewrites that version's `options.txt` with a backup you can restore in one tap.
+- **Java runtimes on demand**: light builds fetch the runtime the first time it is needed, resume a dropped download, and validate the file before unpacking it.
+- **Several versions side by side**, each with its own mods, resource packs, shaders, worlds and servers.
+- **Crash analysis that names the mod**: the launcher reads the crash report and the log, matches what the exception names against your mods folder, and tells you which mod caused it.
+- **Screen recorder** from the in-game menu, with a foreground service so recording survives the game window.
+- **Local capes** for offline and ely.by accounts, picked from the gallery. Microsoft accounts keep their Mojang cape.
+- **Export out of the sandbox**: send single files or a whole folder to a location you choose in the system file picker.
+- **Backup and restore** of settings, accounts, skins and capes.
+- **A Rust fingerprint path** for mod hashing (SHA-1 and CurseForge's MurmurHash2) with the Kotlin implementation kept as a fallback and a parity test in CI.
+- **Horizon**, an experimental second engine (MIT), available on arm64 from Settings. The Java launch path is unchanged and remains the default.
+
+### What works and what does not
+
+This part is deliberately blunt:
+
+- **26.1 and 26.2 run**, on a LWJGL 3.4.3 that we build and ship ourselves.
+- **26.3 and 26.4 do not boot yet.** SDL is not yet driven from inside the game JVM; having the SDL library in the app is not enough.
+- **10.5.0 has not been run on a real ARM64 device yet.** What is verified: all ten APKs build and are signed with the same key, and the pack download, verification and unpack path works in the test harness.
+- **Light builds** need one connection to fetch the LWJGL 3.3.3 pack if it is not already on the device; older versions that need LWJGL 3.3 will not start before that.
+- **Tested on**: itel A70, Android 13 Go, 3 GB RAM.
+
+### Requirements
 
 - Android 8.0 (API 26) or newer
-- A 64-bit ARM device is strongly recommended; 32-bit works but Minecraft will be slow
-- A Minecraft: Java Edition account (Microsoft), or an offline/ely.by account for offline play
+- A 64-bit ARM device is strongly recommended; 32-bit works but the game will be slow
+- A Minecraft: Java Edition account (Microsoft), or an offline / ely.by account for offline play
 
-## Build it yourself
+### Reporting a bug
+
+Open an [issue](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/issues) with your device model, Android version, RAM, Minecraft version and launcher version, plus the log or crash file if you can. Reports about upstream belong in the upstream repository, not here.
+
+### Build it yourself
 
 You need JDK 21, the Android SDK with NDK 27, and Rust for the native parts.
 
@@ -55,14 +156,16 @@ cd SindbadLauncher
 ./gradlew :ZalithLauncher:assembleDebug
 ```
 
-The release APKs for all five architectures are built by the `Build CI` workflow on `release-dual-apk`, and published by `Fork Release`.
+Release APKs for all five architectures are built by the `Build CI` workflow on `release-dual-apk` and published by `Fork Release`.
 
-## Licence
+### Licence and attribution
 
-GNU General Public License v3.0 — see [LICENSE](LICENSE). Sindbad Launcher is a modified version of Zalith Launcher 2 and is distributed under the same licence, with the additional terms of section 7 honoured: it carries a different name, a different application id, a notice that it has been modified, and the attribution in [NOTICE.md](NOTICE.md).
+GNU General Public License v3.0 — see [LICENSE](LICENSE). Sindbad Launcher is a modified version of Zalith Launcher 2 and is distributed under the same licence, with the additional terms of section 7 honoured: a different name, a different application id, a notice that it has been modified, and the attribution in [NOTICE.md](NOTICE.md).
 
-## Not official, not affiliated
+---
 
-Sindbad Launcher is not affiliated with, endorsed by or supported by the Zalith Launcher 2 project, Mojang Studios or Microsoft. Minecraft is a trademark of Mojang Synergies AB. You need to own a copy of Minecraft: Java Edition to play it. This launcher does not download the game for you and does not include it.
+### Not official, not affiliated
 
-The upstream project this is forked from is at [ZalithLauncher/ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2). Bug reports about this build belong here, not there.
+Sindbad Launcher is not affiliated with, endorsed by or supported by the Zalith Launcher 2 project, Mojang Studios or Microsoft. Minecraft is a trademark of Mojang Synergies AB. You need to own a copy of Minecraft: Java Edition to play. This launcher does not download the game for you and does not include it.
+
+Upstream: [ZalithLauncher/ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2). Launch core: [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher). Second engine: [Horizon-Android](https://github.com/GoyDevv/Horizon-Android).
