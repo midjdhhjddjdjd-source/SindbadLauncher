@@ -86,5 +86,12 @@ done
 
 adb pull /data/tombstones "$EV/tombstones" >/dev/null 2>&1 || echo "no tombstones pulled"
 ls -l "$EV" | sed 's/^/  /'
+# The workflow calls this script as a single command, so the summary is written here.
+{
+  echo "### sample control run"
+  echo '```'
+  ls -l "$EV" 2>/dev/null
+  echo '```'
+} >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 echo "RESULT OK run"
 exit 0

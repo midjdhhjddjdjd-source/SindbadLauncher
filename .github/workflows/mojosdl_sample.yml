@@ -83,17 +83,12 @@ jobs:
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
             -camera-back none -camera-front none
+          # the action runs this script line by line with /bin/sh -c, so it must be a
+          # single command: shell variables do not survive between lines and 'exit $rc'
+          # with rc unset is what made the previous run red. The script itself writes
+          # the step summary and exits 0 whatever the samples do.
           script: |
-            bash ci/mojosdl-sample-run.sh > run.log 2>&1
-            rc=$?
-            cat run.log
-            {
-              echo "### run exit $rc"
-              echo '```'
-              tail -80 run.log
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit $rc
+            bash ci/mojosdl-sample-run.sh
 
       - name: Upload evidence
         if: always()
