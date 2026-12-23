@@ -14,6 +14,19 @@ echo "=== SDL actually packaged into the APK"
 unzip -l "$APK" | grep -E 'libSDL3|libmojoexec' || echo "(no SDL libs found in the APK)"
 unzip -p "$APK" lib/x86_64/libSDL3.so 2>/dev/null | sha256sum
 unzip -p "$APK" lib/x86_64/libmojoexec.so 2>/dev/null | sha256sum
+# 打包时会 strip 原生库，所以哈希必然和源文件不同；用 JNI 符号判断到底是哪一个 SDL
+unzip -p "$APK" lib/x86_64/libSDL3.so > /tmp/apk-sdl3.so 2>/dev/null || true
+NM="${ANDROID_NDK_HOME:-}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+[ -x "$NM" ] || NM=$(command -v llvm-nm || true)
+if [ -x "$NM" ] && [ -s /tmp/apk-sdl3.so ]; then
+  echo "=== which SDL is in the APK"
+  echo "mojo JNI symbols: $("$NM" -D --defined-only /tmp/apk-sdl3.so | grep -c 'Java_git_mojo_sdl')"
+  echo "libsdl JNI symbols: $("$NM" -D --defined-only /tmp/apk-sdl3.so | grep -c 'Java_org_libsdl')"
+  echo "SDL_Init exported: $("$NM" -D --defined-only /tmp/apk-sdl3.so | grep -c ' T SDL_Init')"
+  echo "file size: $(stat -c%s /tmp/apk-sdl3.so)"
+else
+  echo "RESULT NOTE could not inspect the packaged libSDL3.so (nm=$NM)"
+fi
 
 adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
 adb shell pm list packages | grep sindbad || true
