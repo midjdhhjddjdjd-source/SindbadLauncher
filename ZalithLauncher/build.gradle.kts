@@ -797,5 +797,5 @@ val sdlHarnessJar = tasks.register("sdlHarnessJar") {
     }
 }
 
-android.sourceSets.getByName("debug").assets.srcDir(sdlHarnessOutDir)
+android.sourceSets.getByName("debug").assets.srcDir(File(layout.buildDirectory.get().asFile, "sdl-harness/assets"))
 tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(sdlHarnessJar) }
