@@ -332,7 +332,8 @@ object RuntimesManager {
     }
 
     @Throws(IOException::class)
-    private suspend fun uncompressTarXZ(
+    // internal 而不是 private：路径穿越的行为要能被测试直接打进来验证
+    internal suspend fun uncompressTarXZ(
         inputStream: InputStream,
         dest: File,
         updateProgress: (Int, Array<Any>) -> Unit = { _, _ -> }
