@@ -79,7 +79,9 @@ jobs:
         run: |
           set -euo pipefail
           # 模拟器包是 emulator-runner 那一步才装的，这里先装好再取 Lavapipe
-          sdkmanager --install emulator --channel=0 > /dev/null
+          SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+          [ -n "$SDKMANAGER" ] || { echo "no sdkmanager on this runner"; exit 1; }
+          "$SDKMANAGER" --install emulator --channel=0 > /dev/null
           LVP_DIR="$ANDROID_HOME/emulator/lib64/vulkan"
           ls -l "$LVP_DIR" || true
           mkdir -p /tmp/lvp
