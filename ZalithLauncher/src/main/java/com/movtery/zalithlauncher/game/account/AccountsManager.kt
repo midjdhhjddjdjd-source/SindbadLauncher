@@ -92,6 +92,29 @@ object AccountsManager {
     fun reloadAccounts() {
         scope.launch {
             suspendReloadAccounts()
+            migrateAccountSecretsIfEnabled()
+        }
+    }
+
+    /**
+     * 逐行迁移：把还是明文的秘密字段封装起来，一次一行、失败一行不影响其余。
+     *
+     * 开关关闭时什么都不做；Keystore 不可用时 codec 为 null，同样什么都不做——
+     * 写进去读不出来的数据比明文更糟。
+     */
+    private suspend fun migrateAccountSecretsIfEnabled() {
+        val secrets = AccountSecretStorage.codec() ?: return
+        val rows = accountDao.getAllAccounts()
+        var migrated = 0
+        for (row in rows) {
+            if (!secrets.needsMigration(row)) continue
+            runCatching { accountDao.saveAccount(secrets.sealForStorage(row)) }
+                .onSuccess { migrated++ }
+                .onFailure { Logger.warning(TAG, "Could not seal an account row", it) }
+        }
+        if (migrated > 0) {
+            Logger.info(TAG, "Sealed $migrated account row(s)")
+            suspendReloadAccounts()
         }
     }
 
