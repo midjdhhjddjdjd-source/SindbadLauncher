@@ -75,14 +75,29 @@ public final class SdlHarness {
             log("RESULT FAIL inject: missing vm or class pointer");
             return;
         }
-        int rcJni = JNI.invokePPPI(fnJni, vm, clazz, activity);
-        log("SDL_Android_InjectJNI rc=" + rcJni);
+        // 通过我们自己 native 里的 shim 调用：C 原型由编译器保证，Java 只传 long。
+        // 直接拿函数地址从 Java 调是上一轮崩在 pc=0x2826 的原因（参数被截断）。
+        boolean shim = false;
+        String pojavexec = System.getProperty("sindbad.pojavexec");
+        if (pojavexec != null && !pojavexec.isEmpty()) {
+            try {
+                com.sindbad.sdlharness.SdlNative.load(pojavexec);
+                shim = true;
+                log("inject shim loaded from " + pojavexec);
+            } catch (Throwable t) {
+                log("inject shim load failed: " + t);
+            }
+        }
 
-        if (fnWin != 0L && window != 0L) {
-            int rcWin = JNI.invokePI(fnWin, window);
-            log("SDL_Android_InjectWindow rc=" + rcWin);
+        if (shim) {
+            log("SDL_Android_InjectJNI rc=" + com.sindbad.sdlharness.SdlNative.nativeInjectJni(fnJni, vm, clazz, activity));
+            if (fnWin != 0L && window != 0L) {
+                log("SDL_Android_InjectWindow rc="
+                    + com.sindbad.sdlharness.SdlNative.nativeInjectWindow(fnWin, window));
+            }
         } else {
-            log("inject window skipped: fn=" + fnWin + " window=" + window);
+            log("RESULT FAIL inject: no native shim (sindbad.pojavexec missing), refusing to call a raw pointer from Java");
+            return;
         }
 
         long fnEnv = SDL.getLibrary().getFunctionAddress("SDL_GetAndroidJNIEnv");

@@ -74,7 +74,8 @@ object HarnessLaunch {
                     Log.i(TAG, "[SDLHARNESS] renderer=${Renderers.getCurrentRenderer().getUniqueIdentifier()}")
                 }.onFailure { Log.w(TAG, "[SDLHARNESS] renderer setup failed: ${it.message}") }
 
-                val args = "-Dorg.lwjgl.sdl.libname=${activity.applicationInfo.nativeLibraryDir}/libSDL3.so " +
+                val args = "-Dsindbad.pojavexec=${activity.applicationInfo.nativeLibraryDir}/libpojavexec.so " +
+                    "-Dorg.lwjgl.sdl.libname=${activity.applicationInfo.nativeLibraryDir}/libSDL3.so " +
                     "-Djava.library.path=$nativeDirs -Dorg.lwjgl.librarypath=$nativeDirs" +
                     (if (extraProps.isBlank()) "" else " $extraProps")
                 Log.i(TAG, "[SDLHARNESS] jar=${jar.absolutePath} bytes=${jar.length()} args=$args")

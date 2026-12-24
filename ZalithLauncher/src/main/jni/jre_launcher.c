@@ -239,6 +239,38 @@ JNIEXPORT jlong JNICALL Java_git_mojo_sdl_HarnessBridge_nativeWindowFromSurface(
     return (jlong)(intptr_t)from_surface(env, surface);
 }
 
+/* Sindbad: call the two injected SDL entry points from native code, with the C
+ * prototype the compiler knows, instead of through a raw function pointer in Java.
+ * The address comes from the JVM side (its own copy of libSDL3), so this always
+ * targets the instance that will run SDL_Init. */
+typedef jint (*sindbad_inject_jni_fn)(JavaVM *, jobject, jobject);
+typedef jint (*sindbad_inject_window_fn)(void *);
+
+JNIEXPORT jint JNICALL Java_com_sindbad_sdlharness_SdlNative_nativeInjectJni(
+        JNIEnv *env, jclass clazz, jlong fn, jlong vm, jlong activityClass, jlong activity) {
+    sindbad_inject_jni_fn call = (sindbad_inject_jni_fn)(intptr_t)fn;
+    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS",
+                        "[SDLHARNESS] nativeInjectJni fn=%p vm=%p class=%p activity=%p",
+                        (void *)call, (void *)(intptr_t)vm, (void *)(intptr_t)activityClass,
+                        (void *)(intptr_t)activity);
+    if (call == NULL || vm == 0) {
+        return -100;
+    }
+    return call((JavaVM *)(intptr_t)vm, (jobject)(intptr_t)activityClass, (jobject)(intptr_t)activity);
+}
+
+JNIEXPORT jint JNICALL Java_com_sindbad_sdlharness_SdlNative_nativeInjectWindow(
+        JNIEnv *env, jclass clazz, jlong fn, jlong window) {
+    sindbad_inject_window_fn call = (sindbad_inject_window_fn)(intptr_t)fn;
+    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS",
+                        "[SDLHARNESS] nativeInjectWindow fn=%p window=%p",
+                        (void *)call, (void *)(intptr_t)window);
+    if (call == NULL || window == 0) {
+        return -100;
+    }
+    return call((void *)(intptr_t)window);
+}
+
 JNIEXPORT jint JNICALL Java_com_oracle_dalvik_VMLauncher_launchJVM(JNIEnv *env, jclass clazz, jobjectArray argsArray) {
     jint res = 0;
 
