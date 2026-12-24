@@ -35,6 +35,8 @@ SDL_Window *SDL_CreateWindow(const char *title, int w, int h, uint32_t flags);
 SDL_Window *SDL_CreateWindowWithProperties(uint32_t props);
 void SDL_DestroyWindow(SDL_Window *window);
 void *SDL_EGL_GetProcAddress(const char *proc);
+bool SDL_GetWindowSize(SDL_Window *window, int *w, int *h);
+bool SDL_GetWindowSizeInPixels(SDL_Window *window, int *w, int *h);
 
 // SDL 路径下通过 EGL 交换代理统计帧率
 void calculateFPS(void);
@@ -58,6 +60,8 @@ DECL_DLSYM(SDL_CreateWindow)
 DECL_DLSYM(SDL_CreateWindowWithProperties)
 DECL_DLSYM(SDL_DestroyWindow)
 DECL_DLSYM(SDL_EGL_GetProcAddress)
+DECL_DLSYM(SDL_GetWindowSize)
+DECL_DLSYM(SDL_GetWindowSizeInPixels)
 
 typedef void *EGLDisplay;
 typedef void *EGLConfig;
@@ -437,6 +441,38 @@ static void forceEglProfileEs(void) {
 
 // RenderPearl 的隐藏工具窗口持有 GL 上下文，不能直接销毁；
 // 后续创建请求复用首个真实窗口，并用逻辑引用计数延迟销毁。
+// --- 窗口尺寸回退 ---
+// 注入的 Surface 没有走 SDL 自己的窗口创建路径，SDL 记录的窗口尺寸是 0x0。
+// 游戏按这个尺寸算视口，SDL_GetWindowSize 返回 0 时用创建时请求的尺寸补上。
+static int sdlFallbackWindowWidth = 0;
+static int sdlFallbackWindowHeight = 0;
+
+static void rememberWindowSize(int w, int h) {
+    if (w > 0 && h > 0) {
+        sdlFallbackWindowWidth = w;
+        sdlFallbackWindowHeight = h;
+    }
+}
+
+static void applyWindowSizeFallback(int *w, int *h) {
+    if (w != NULL && *w <= 0 && sdlFallbackWindowWidth > 0) *w = sdlFallbackWindowWidth;
+    if (h != NULL && *h <= 0 && sdlFallbackWindowHeight > 0) *h = sdlFallbackWindowHeight;
+}
+
+static bool custom_SDL_GetWindowSize_Func(SDL_Window *window, int *w, int *h) {
+    bool r = BYTEHOOK_CALL_PREV(custom_SDL_GetWindowSize_Func, SDL_GetWindowSize_t, window, w, h);
+    applyWindowSizeFallback(w, h);
+    BYTEHOOK_POP_STACK();
+    return r;
+}
+
+static bool custom_SDL_GetWindowSizeInPixels_Func(SDL_Window *window, int *w, int *h) {
+    bool r = BYTEHOOK_CALL_PREV(custom_SDL_GetWindowSizeInPixels_Func, SDL_GetWindowSizeInPixels_t, window, w, h);
+    applyWindowSizeFallback(w, h);
+    BYTEHOOK_POP_STACK();
+    return r;
+}
+
 // Surface 决定窗口尺寸，SDL_ORIENTATIONS 控制方向。
 static SDL_Window *reusePrimaryWindow(void) {
     ++sPrimaryWindowRefs;
@@ -452,6 +488,9 @@ static SDL_Window *custom_SDL_CreateWindow_Func(const char *title, int w, int h,
         return reusePrimaryWindow();
     }
     SDL_Window *wnd = BYTEHOOK_CALL_PREV(custom_SDL_CreateWindow_Func, SDL_CreateWindow_t, title, w, h, flags);
+    if (wnd != NULL) {
+        rememberWindowSize(w, h);
+    }
     if (reuse && wnd != NULL) {
         sPrimaryWindow = wnd;
         sPrimaryWindowRefs = 1;
@@ -492,11 +531,14 @@ typedef SDL_Window *(*sdlGetWindowFromID_t)(uint32_t);
 typedef void *(*sdlLoadObject_t)(const char *);
 typedef void *(*sdlLoadFunction_t)(void *, const char *);
 typedef void (*sdlUnloadObject_t)(void *);
+typedef bool (*sdlGetWindowSize_t)(SDL_Window *, int *, int *);
 
 static sdlInitSubSystem_t realSdlInitSubSystem = NULL;
 static sdlCreateWindow_t realSdlCreateWindow = NULL;
 static sdlCreateWindowWithProperties_t realSdlCreateWindowWithProperties = NULL;
 static sdlDestroyWindow_t realSdlDestroyWindow = NULL;
+static sdlGetWindowSize_t realSdlGetWindowSize = NULL;
+static sdlGetWindowSize_t realSdlGetWindowSizeInPixels = NULL;
 static sdlGetWindowFromEvent_t realSdlGetWindowFromEvent = NULL;
 static sdlGetWindowFromID_t realSdlGetWindowFromID = NULL;
 static sdlLoadObject_t realSdlLoadObject = NULL;
@@ -517,6 +559,9 @@ static SDL_Window *proxy_SDL_CreateWindow(const char *title, int w, int h, uint3
     forceEglProfileEs();
     if (shouldReusePrimaryWindow() && sPrimaryWindow != NULL) return reusePrimaryWindow();
     SDL_Window *window = realSdlCreateWindow(title, w, h, flags);
+    if (window != NULL) {
+        rememberWindowSize(w, h);
+    }
     if (window != NULL && shouldReusePrimaryWindow()) {
         sPrimaryWindow = window;
         sPrimaryWindowRefs = 1;
@@ -535,6 +580,18 @@ static SDL_Window *proxy_SDL_CreateWindowWithProperties(uint32_t props) {
         sdlBridgeSetPrimaryWindow(window);
     }
     return window;
+}
+
+static bool proxy_SDL_GetWindowSize(SDL_Window *window, int *w, int *h) {
+    bool r = realSdlGetWindowSize != NULL ? realSdlGetWindowSize(window, w, h) : false;
+    applyWindowSizeFallback(w, h);
+    return r;
+}
+
+static bool proxy_SDL_GetWindowSizeInPixels(SDL_Window *window, int *w, int *h) {
+    bool r = realSdlGetWindowSizeInPixels != NULL ? realSdlGetWindowSizeInPixels(window, w, h) : false;
+    applyWindowSizeFallback(w, h);
+    return r;
 }
 
 static void proxy_SDL_DestroyWindow(SDL_Window *window) {
@@ -603,6 +660,9 @@ void create_sdl_hooks(bytehook_stub_t (*bytehook_hook_all_p)(const char *callee_
     bytehook_stub_t stub_SDL_UnloadObject = bytehook_hook_all_p(NULL, "SDL_UnloadObject", &custom_SDL_UnloadObject_Func, NULL, NULL);
     // 跟踪主窗口销毁并配合逻辑引用计数
     bytehook_stub_t stub_SDL_DestroyWindow = bytehook_hook_all_p(NULL, "SDL_DestroyWindow", &custom_SDL_DestroyWindow_Func, NULL, NULL);
+    // 注入窗口的尺寸是 0x0：两个尺寸入口都用创建时请求的尺寸回退
+    bytehook_stub_t stub_SDL_GetWindowSize = bytehook_hook_all_p(NULL, "SDL_GetWindowSize", &custom_SDL_GetWindowSize_Func, NULL, NULL);
+    bytehook_stub_t stub_SDL_GetWindowSizeInPixels = bytehook_hook_all_p(NULL, "SDL_GetWindowSizeInPixels", &custom_SDL_GetWindowSizeInPixels_Func, NULL, NULL);
     LOG_TO_I("SDL_Hook: Successfully initialized SDL hooks, stubs: InitSubSystem=%p GetWindowFromEvent=%p GetWindowFromID=%p LoadFunction=%p CreateWindow=%p CreateWindowWithProps=%p LoadObject=%p UnloadObject=%p DestroyWindow=%p", stub_SDL_InitSubSystem, stub_SDL_GetWindowFromEvent, stub_SDL_GetWindowFromID, stub_SDL_LoadFunction, stub_SDL_CreateWindow, stub_SDL_CreateWindowWithProperties, stub_SDL_LoadObject, stub_SDL_UnloadObject, stub_SDL_DestroyWindow);
 }
 
@@ -623,6 +683,14 @@ void *sdlDlsymProxy(const char *symbol, void *real) {
     if (strcmp(symbol, "SDL_DestroyWindow") == 0) {
         if (realSdlDestroyWindow == NULL) realSdlDestroyWindow = (sdlDestroyWindow_t) real;
         return (void *) proxy_SDL_DestroyWindow;
+    }
+    if (strcmp(symbol, "SDL_GetWindowSize") == 0) {
+        if (realSdlGetWindowSize == NULL) realSdlGetWindowSize = (sdlGetWindowSize_t) real;
+        return (void *) proxy_SDL_GetWindowSize;
+    }
+    if (strcmp(symbol, "SDL_GetWindowSizeInPixels") == 0) {
+        if (realSdlGetWindowSizeInPixels == NULL) realSdlGetWindowSizeInPixels = (sdlGetWindowSize_t) real;
+        return (void *) proxy_SDL_GetWindowSizeInPixels;
     }
     if (strcmp(symbol, "SDL_GetWindowFromEvent") == 0) {
         if (realSdlGetWindowFromEvent == NULL) realSdlGetWindowFromEvent = (sdlGetWindowFromEvent_t) real;
