@@ -10,12 +10,20 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     strategy:
+      # 镜像之间互不依赖：并行跑，谁慢谁自己慢，不要排队
       fail-fast: false
       matrix:
-        api: [30, 34, 35]
-        gpu: [swiftshader_indirect, host]
+        api: [34]
+        gpu: [software]
     steps:
       - uses: actions/checkout@v6
+
+      - name: Start the adb server before the emulator does
+        run: |
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$ADB" start-server
+          "$ADB" devices
 
       - name: Enable KVM for the emulator
         run: |
@@ -32,19 +40,66 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          emulator-boot-timeout: 900
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
-          script: |
-            OUT="vulkan-api${{ matrix.api }}-${{ matrix.gpu }}.txt"
-            echo "=== api ${{ matrix.api }} gpu ${{ matrix.gpu }}" > "$OUT"
-            adb shell getprop | grep -i vulkan >> "$OUT" 2>&1 || echo "(no vulkan property)" >> "$OUT"
-            adb shell pm list features | grep -i vulkan >> "$OUT" 2>&1 || echo "(no vulkan feature)" >> "$OUT"
-            adb shell 'ls -l /vendor/lib64/hw/vulkan.* 2>/dev/null' >> "$OUT" 2>&1 || echo "(no vulkan hal)" >> "$OUT"
-            adb shell 'cat /vendor/etc/vulkan/icd.d/*.json 2>/dev/null' >> "$OUT" 2>&1 || true
-            cat "$OUT"
+          script: bash ci/vulkan-probe.sh vulkan-api${{ matrix.api }}-${{ matrix.gpu }}.txt
 
       - name: Upload the probe output
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vulkan-probe-api${{ matrix.api }}-${{ matrix.gpu }}
-          path: vulkan-api${{ matrix.api }}-${{ matrix.gpu }}.txt
+          path: |
+            vulkan-api${{ matrix.api }}-${{ matrix.gpu }}.txt
+            vkjson.txt
+
+  lavapipe-icd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Prepare a no-dma_buf Lavapipe ICD
+        run: |
+          set -euo pipefail
+          # 模拟器包是 emulator-runner 那一步才装的，这里先装好再取 Lavapipe
+          sdkmanager --install emulator --channel=0 > /dev/null
+          LVP_DIR="$ANDROID_HOME/emulator/lib64/vulkan"
+          ls -l "$LVP_DIR" || true
+          mkdir -p /tmp/lvp
+          cp "$LVP_DIR/libvulkan_lvp.so" /tmp/lvp/libvulkan_lvp_nodmabuf.so
+          python3 ci/strip-dmabuf.py /tmp/lvp/libvulkan_lvp_nodmabuf.so
+          printf '{"file_format_version":"1.0.0","ICD":{"library_path":"/tmp/lvp/libvulkan_lvp_nodmabuf.so","api_version":"1.3.0"}}' > /tmp/lvp/lvp_icd.json
+          cat /tmp/lvp/lvp_icd.json
+          ls -l /tmp/lvp
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Boot api-34 with our own ICD and enumerate
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          VK_DRIVER_FILES: /tmp/lvp/lvp_icd.json
+          VK_ICD_FILENAMES: /tmp/lvp/lvp_icd.json
+          ANDROID_EMU_VK_ICD: ""
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu host -feature ForceGpuHost -no-snapshot -noaudio -no-boot-anim
+          script: bash ci/vulkan-probe.sh vulkan-api34-ownicd.txt
+
+      - name: Upload the probe output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vulkan-probe-own-icd
+          path: |
+            vulkan-api34-ownicd.txt
+            vkjson.txt
