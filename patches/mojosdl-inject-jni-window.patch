@@ -1,0 +1,120 @@
+--- a/src/core/android/SDL_android.c	2026-12-24 04:18:17.163860778 +0200
++++ b/src/core/android/SDL_android.c	2026-12-24 04:18:17.158723902 +0200
+@@ -178,6 +178,11 @@
+ static SDL_Condition *Android_WindowCondition = NULL;
+ static SDL_AtomicInt Android_WindowAvailable;
+ 
++/* Sindbad: window injected from the process that owns the Surface, so SDL can be
++ * driven from a JVM that loaded its own copy of this library. NULL means "ask the
++ * activity class for it", which is the upstream behaviour. */
++static ANativeWindow *Android_InjectedNativeWindow = NULL;
++
+ // Java class SDLActivity
+ JNIEXPORT jstring JNICALL SDL_JAVA_INTERFACE(nativeGetVersion)(
+     JNIEnv *env, jclass cls);
+@@ -792,6 +797,67 @@
+ #endif
+ }
+ 
++/* Sindbad (fork modification, see NOTICE.md): the two entry points that let a JVM
++ * which loaded its own copy of libSDL3 give it the Android JNI state and the
++ * window, so SDL can run without SDLActivity. Both are exported through
++ * src/dynapi/SDL_dynapi.sym. Return 0 on success, negative on failure. */
++int SDL_Android_InjectJNI(JavaVM *vm, jobject activityClassGlobal, jobject activityGlobal)
++{
++    JNIEnv *env = NULL;
++
++    if (!vm || !activityClassGlobal) {
++        return -1;
++    }
++
++    mJavaVM = vm;
++    Android_JNI_CreateKey_once();
++
++    if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK || !env) {
++        __android_log_print(ANDROID_LOG_ERROR, "SDL", "Sindbad: AttachCurrentThread failed");
++        return -2;
++    }
++    Android_JNI_SetEnv(env);
++
++    mActivityClass = (jclass)activityClassGlobal;
++    (void)activityGlobal; /* the class is what the callbacks need; the object stays owned by the caller */
++
++    /* Only what the video path actually calls. Anything else stays NULL, and the
++     * upstream code paths that use it are not reached in this configuration. */
++    midGetContext = (*env)->GetStaticMethodID(env, mActivityClass, "getContext", "()Landroid/app/Activity;");
++    if ((*env)->ExceptionCheck(env)) {
++        (*env)->ExceptionClear(env);
++        midGetContext = NULL;
++    }
++    if (!midGetContext) {
++        __android_log_print(ANDROID_LOG_ERROR, "SDL", "Sindbad: injected class has no getContext()");
++        return -3;
++    }
++
++    midGetNativeSurface = (*env)->GetStaticMethodID(env, mActivityClass, "getNativeSurface", "()Landroid/view/Surface;");
++    if ((*env)->ExceptionCheck(env)) {
++        (*env)->ExceptionClear(env);
++        midGetNativeSurface = NULL;
++    }
++
++    __android_log_print(ANDROID_LOG_INFO, "SDL", "Sindbad: injected JavaVM=%p class=%p getContext=%p getNativeSurface=%p",
++                        (void *)vm, (void *)mActivityClass, (void *)midGetContext, (void *)midGetNativeSurface);
++    return 0;
++}
++
++int SDL_Android_InjectWindow(ANativeWindow *window)
++{
++    if (!window) {
++        return -1;
++    }
++    Android_InjectedNativeWindow = window;
++    SDL_SetAtomicInt(&Android_WindowAvailable, true);
++    if (Android_WindowCondition) {
++        SDL_BroadcastCondition(Android_WindowCondition);
++    }
++    __android_log_print(ANDROID_LOG_INFO, "SDL", "Sindbad: injected window %p", (void *)window);
++    return 0;
++}
++
+ #ifndef SDL_AUDIO_DISABLED
+ // Audio support
+ // Audio initialization -- called before SDL_main() to initialize JNI bindings
+@@ -2925,7 +2991,13 @@
+ {
+     ANativeWindow *anw = NULL;
+     jobject s;
+-    JNIEnv *env = Android_JNI_GetEnv();
++    JNIEnv *env;
++
++    if (Android_InjectedNativeWindow) {
++        return Android_InjectedNativeWindow;
++    }
++
++    env = Android_JNI_GetEnv();
+ 
+     s = (*env)->CallStaticObjectMethod(env, mActivityClass, midGetNativeSurface);
+     if (s) {
+@@ -2940,6 +3012,10 @@
+     ANativeWindow *anw = NULL;
+     jobject s;
+ 
++    if (Android_InjectedNativeWindow) {
++        return Android_InjectedNativeWindow;
++    }
++
+     if(!SDL_GetAtomicInt(&Android_WindowAvailable)) {
+         SDL_Log("ANativeWindow is not yet available, waiting till it arrives...");
+         SDL_LockMutex(Android_LifecycleMutex);
+--- a/src/dynapi/SDL_dynapi.sym	2026-12-24 04:18:17.165189892 +0200
++++ b/src/dynapi/SDL_dynapi.sym	2026-12-24 04:18:17.158887550 +0200
+@@ -1316,6 +1316,9 @@
+     SDL_GetOpenHarmonyInternalStoragePath;
+     SDL_RequestOpenHarmonyPermission;
+     SDL_GetAudioDeviceProperties;
++    # Sindbad: our two injected entry points (see NOTICE.md)
++    SDL_Android_InjectJNI;
++    SDL_Android_InjectWindow;
+     # extra symbols go here (don't modify this line)
+   local: *;
+ };

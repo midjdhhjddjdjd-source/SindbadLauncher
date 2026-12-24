@@ -26,6 +26,7 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <jni.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <pthread.h>
@@ -191,6 +192,51 @@ static jint launchJVM(int margc, char** margv) {
                    const_cpwildcard, const_javaw, const_ergo_class);
    HLOG("JLI_Launch returned %d", (int) jli_result);
    return jli_result;
+}
+
+/* Sindbad: hand the Android runtime's JavaVM, a global ref, and the ANativeWindow of
+ * a Surface to the in-process game JVM, which injects them into its own copy of
+ * libSDL3 (see patches/mojosdl-inject-jni-window.patch). Each function captures the
+ * JavaVM lazily from the calling env, so no JNI_OnLoad is needed. */
+static JavaVM *sindbad_android_vm = NULL;
+
+JNIEXPORT jlong JNICALL Java_git_mojo_sdl_HarnessBridge_nativeJavaVM(JNIEnv *env, jclass clazz) {
+    if (sindbad_android_vm == NULL && env != NULL) {
+        if ((*env)->GetJavaVM(env, &sindbad_android_vm) != JNI_OK) {
+            return 0;
+        }
+    }
+    return (jlong)(intptr_t)sindbad_android_vm;
+}
+
+JNIEXPORT jlong JNICALL Java_git_mojo_sdl_HarnessBridge_nativeGlobalRef(JNIEnv *env, jclass clazz, jobject object) {
+    if (env == NULL || object == NULL) {
+        return 0;
+    }
+    return (jlong)(intptr_t)(*env)->NewGlobalRef(env, object);
+}
+
+/* libandroid 没有链进 pojavexec，所以按符号取 ANativeWindow_fromSurface：
+ * 不新增链接依赖，也就不用改 Android.mk。 */
+typedef void *(*sindbad_anw_from_surface_fn)(JNIEnv *, jobject);
+
+JNIEXPORT jlong JNICALL Java_git_mojo_sdl_HarnessBridge_nativeWindowFromSurface(JNIEnv *env, jclass clazz, jobject surface) {
+    static sindbad_anw_from_surface_fn from_surface = NULL;
+
+    if (env == NULL || surface == NULL) {
+        return 0;
+    }
+    if (from_surface == NULL) {
+        void *handle = dlopen("libandroid.so", RTLD_NOW | RTLD_LOCAL);
+        if (handle == NULL) {
+            return 0;
+        }
+        from_surface = (sindbad_anw_from_surface_fn)dlsym(handle, "ANativeWindow_fromSurface");
+        if (from_surface == NULL) {
+            return 0;
+        }
+    }
+    return (jlong)(intptr_t)from_surface(env, surface);
 }
 
 JNIEXPORT jint JNICALL Java_com_oracle_dalvik_VMLauncher_launchJVM(JNIEnv *env, jclass clazz, jobjectArray argsArray) {

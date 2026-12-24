@@ -24,6 +24,18 @@ git -C "$SRC" remote add origin "$MOJOSDL_REPO"
 git -C "$SRC" fetch -q --depth 1 origin "$MOJOSDL_SHA" || { echo "RESULT FAIL fetch $MOJOSDL_SHA"; exit 1; }
 git -C "$SRC" checkout -q FETCH_HEAD
 echo "checked out $(git -C "$SRC" rev-parse HEAD)"
+
+# Sindbad 的改动（见 patches/ 和 NOTICE.md）：两个导出入口，让加载了自己那份
+# libSDL3 的 JVM 把 JavaVM、activity 类和窗口注入进去，从而不需要 SDLActivity。
+for p in patches/*.patch; do
+  [ -e "$p" ] || continue
+  if ! git -C "$SRC" apply --check "$PWD/$p" 2>/dev/null; then
+    echo "RESULT FAIL patch does not apply: $p"
+    exit 1
+  fi
+  git -C "$SRC" apply "$PWD/$p" || { echo "RESULT FAIL patch $p"; exit 1; }
+  echo "applied $(basename "$p")"
+done
 echo "license: $(head -1 "$SRC/LICENSE.txt")"
 
 # MojoSDL 的 CMakeLists 在 export() 里引用了一个本项目里并不存在的 mojoexec 目标
@@ -97,6 +109,14 @@ for ABI in arm64-v8a x86_64; do
   if [ -n "$so" ]; then
     cp "$so" "$OUT/libSDL3-$ABI.so"
     echo "libSDL3.so $ABI bytes=$(stat -c%s "$so")"
+    NM_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+    if [ -x "$NM_BIN" ]; then
+      for sym in SDL_Android_InjectJNI SDL_Android_InjectWindow; do
+        "$NM_BIN" -D --defined-only "$so" | grep -q " T $sym" \
+          || { echo "RESULT FAIL $sym is not exported from $ABI libSDL3.so"; exit 1; }
+      done
+      echo "inject entry points exported for $ABI"
+    fi
     "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$so" 2>/dev/null | grep -E 'SONAME|NEEDED' | sed 's/^/  /'
     "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only "$so" 2>/dev/null | grep -c 'Java_' | sed 's/^/  JNI symbols: /'
     NM="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"

@@ -136,7 +136,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            bash ci/sdl-harness.sh
+            HARNESS_ACTIVITY=com.movtery.zalithlauncher.sdlharness.InjectProbeActivity bash ci/sdl-harness.sh
 
       - name: Upload evidence
         if: always()

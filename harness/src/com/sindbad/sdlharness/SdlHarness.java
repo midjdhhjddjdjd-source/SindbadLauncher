@@ -45,6 +45,55 @@ public final class SdlHarness {
         }
     }
 
+    private static long propLong(String key) {
+        String value = System.getProperty(key);
+        if (value == null || value.isEmpty()) return 0L;
+        try {
+            return Long.decode(value.trim());
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    /** 把 ART 给的 JavaVM、activity 类和 ANativeWindow 交给这一份 libSDL3。 */
+    private static void injectFromProperties() {
+        long vm = propLong("sindbad.inject.vm");
+        long clazz = propLong("sindbad.inject.clazz");
+        long activity = propLong("sindbad.inject.activity");
+        long window = propLong("sindbad.inject.window");
+        log("inject values vm=" + vm + " class=" + clazz + " activity=" + activity + " window=" + window);
+
+        long fnJni = SDL.getLibrary().getFunctionAddress("SDL_Android_InjectJNI");
+        long fnWin = SDL.getLibrary().getFunctionAddress("SDL_Android_InjectWindow");
+        log("inject symbols jni=" + fnJni + " window=" + fnWin);
+
+        if (fnJni == 0L) {
+            log("RESULT FAIL inject: SDL_Android_InjectJNI is not exported by this libSDL3");
+            return;
+        }
+        if (vm == 0L || clazz == 0L) {
+            log("RESULT FAIL inject: missing vm or class pointer");
+            return;
+        }
+        int rcJni = JNI.invokePPPI(fnJni, vm, clazz, activity);
+        log("SDL_Android_InjectJNI rc=" + rcJni);
+
+        if (fnWin != 0L && window != 0L) {
+            int rcWin = JNI.invokePI(fnWin, window);
+            log("SDL_Android_InjectWindow rc=" + rcWin);
+        } else {
+            log("inject window skipped: fn=" + fnWin + " window=" + window);
+        }
+
+        long fnEnv = SDL.getLibrary().getFunctionAddress("SDL_GetAndroidJNIEnv");
+        if (fnEnv != 0L) {
+            long env = JNI.invokeP(fnEnv);
+            log("SDL_GetAndroidJNIEnv=" + env + (env == 0L ? " (NULL)" : " (non-null)"));
+        } else {
+            log("SDL_GetAndroidJNIEnv is not exported");
+        }
+    }
+
     public static void main(String[] args) {
         int step = 0;
         try {
@@ -63,6 +112,10 @@ public final class SdlHarness {
                 log("System.loadLibrary(SDL3) failed: " + t);
             }
             logSdlMaps("after-load");
+
+            // JVM 自己 dlopen 的那份 libSDL3 从来没有跑过 nativeSetupJNI，缺的就是 JavaVM、
+            // activity 类和窗口。三个值由 ART 那边算好，通过 -D 传进来，这里注入。
+            injectFromProperties();
 
             // 从普通 Java main 里驱动 SDL：必须先告诉 SDL 主函数已就绪，否则 SDL_Init 会直接拒绝。
             // 我们的 LWJGL 绑定没有包 SDL_SetMainReady，所以按符号地址直接调用。

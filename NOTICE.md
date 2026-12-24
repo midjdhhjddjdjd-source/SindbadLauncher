@@ -47,6 +47,26 @@ were.
   download service. LGPL-3.0 code is combined here under GPL-3.0, which the LGPL
   permits; the ported file keeps a header naming the source, revision and changes.
 
+## MojoSDL, and the modification we make to it
+
+MojoSDL (https://github.com/MojoLauncher/MojoSDL) is a fork of SDL3 under the
+zlib licence, used here as the SDL build for the x86_64 SDL work. We build it
+from source at a pinned revision and apply one patch of our own,
+`patches/mojosdl-inject-jni-window.patch`, applied by `ci/mojosdl-build.sh`:
+
+- `SDL_Android_InjectJNI(JavaVM *, jobject activityClass, jobject activity)` and
+  `SDL_Android_InjectWindow(ANativeWindow *)` are added and exported through
+  `src/dynapi/SDL_dynapi.sym`.
+- Why: Android gives a second, independent copy of a shared library to a
+  process that opens it through a different linker namespace. The game JVM loads
+  its own copy of libSDL3, so that copy never runs `nativeSetupJNI` and has no
+  `JavaVM`, activity class or window. These two entry points let the JVM hand it
+  the three values it is missing, so SDL can be driven from the game JVM without
+  `SDLActivity` and without their Java classes.
+
+The patch changes no behaviour when the entry points are not called: the
+injected window is `NULL` by default, which is the upstream path.
+
 ## Source
 
 The source for this build is this repository, at the commit the release was built

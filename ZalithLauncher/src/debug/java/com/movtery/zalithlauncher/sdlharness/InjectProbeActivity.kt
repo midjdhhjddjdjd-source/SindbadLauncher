@@ -1,0 +1,90 @@
+/*
+ * Sindbad Launcher - debug only. The injection probe: our own Activity, our own
+ * SurfaceView, no SDLActivity. It hands the game JVM the three raw Android values it
+ * needs (JavaVM, our host class, the Surface's ANativeWindow) and the JVM injects them
+ * into its own copy of libSDL3.
+ */
+package com.movtery.zalithlauncher.sdlharness
+
+import android.os.Bundle
+import android.util.Log
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.WindowManager
+import android.widget.FrameLayout
+import androidx.appcompat.app.AppCompatActivity
+import java.io.File
+
+class InjectProbeActivity : AppCompatActivity() {
+    private var started = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        Log.w(TAG, "[SDLHARNESS] INJECT PROBE: our Activity, our SurfaceView, no SDLActivity. " +
+            "SDL gets its JavaVM, activity class and window injected.")
+
+        val root = FrameLayout(this)
+        val surfaceView = SurfaceView(this)
+        root.addView(surfaceView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        setContentView(root)
+
+        surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                if (started) return
+                started = true
+                git.mojo.sdl.SdlHost.set(this@InjectProbeActivity, holder.surface)
+
+                val vm = git.mojo.sdl.HarnessBridge.nativeJavaVM()
+                val clazz = git.mojo.sdl.HarnessBridge.nativeGlobalRef(git.mojo.sdl.SdlHost::class.java)
+                val activity = git.mojo.sdl.HarnessBridge.nativeGlobalRef(this@InjectProbeActivity)
+                val window = git.mojo.sdl.HarnessBridge.nativeWindowFromSurface(holder.surface)
+                Log.i(TAG, "[SDLHARNESS] inject values: vm=$vm class=$clazz activity=$activity window=$window " +
+                    "surfaceValid=${holder.surface.isValid}")
+
+                if (vm == 0L || clazz == 0L || window == 0L) {
+                    Log.e(TAG, "[SDLHARNESS] RESULT FAIL injection values missing: vm=$vm class=$clazz window=$window")
+                    return
+                }
+
+                logMaps("before-jvm")
+                HarnessLaunch.start(
+                    this@InjectProbeActivity,
+                    "-Dsindbad.inject.vm=$vm -Dsindbad.inject.clazz=$clazz " +
+                        "-Dsindbad.inject.activity=$activity -Dsindbad.inject.window=$window"
+                ) { logMaps("after-jvm") }
+            }
+
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                Log.i(TAG, "[SDLHARNESS] surfaceChanged ${width}x$height")
+            }
+
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                Log.i(TAG, "[SDLHARNESS] surfaceDestroyed")
+            }
+        })
+    }
+
+    private fun logMaps(label: String) {
+        runCatching {
+            val bases = sortedSetOf<String>()
+            var lines = 0
+            File("/proc/self/maps").forEachLine { line ->
+                if (line.contains("libSDL3")) {
+                    lines++
+                    Log.i(TAG, "[SDLHARNESS] artmap $label| $line")
+                    val parts = line.trim().split(Regex("\\s+"))
+                    if (parts.size > 1 && parts[1] == "r-xp") bases.add(parts[0].substringBefore("-"))
+                }
+            }
+            Log.i(TAG, "[SDLHARNESS] artmap $label: $lines line(s), distinct exec bases=${bases.size} $bases")
+        }.onFailure { Log.w(TAG, "[SDLHARNESS] artmap $label failed: ${it.message}") }
+    }
+
+    companion object {
+        private const val TAG = "SDLHARNESS"
+    }
+}
