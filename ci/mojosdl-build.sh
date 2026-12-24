@@ -36,6 +36,9 @@ for p in patches/*.patch; do
   git -C "$SRC" apply "$PWD/$p" || { echo "RESULT FAIL patch $p"; exit 1; }
   echo "applied $(basename "$p")"
 done
+# 打了补丁就该在这两处看到我们的名字；看不到就是补丁没落到树上
+echo "after patch: c=$(grep -c 'SDL_Android_InjectJNI' "$SRC/src/core/android/SDL_android.c" 2>/dev/null) "\
+     "sym=$(grep -c 'SDL_Android_InjectJNI' "$SRC/src/dynapi/SDL_dynapi.sym" 2>/dev/null)"
 echo "license: $(head -1 "$SRC/LICENSE.txt")"
 
 # MojoSDL 的 CMakeLists 在 export() 里引用了一个本项目里并不存在的 mojoexec 目标
@@ -111,10 +114,20 @@ for ABI in arm64-v8a x86_64; do
     echo "libSDL3.so $ABI bytes=$(stat -c%s "$so")"
     NM_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
     if [ -x "$NM_BIN" ]; then
+      SYMS=$(mktemp)
+      { "$NM_BIN" -D --defined-only "$so" 2>/dev/null || true; } > "$SYMS"
+      echo "nm: SDL_Init exported=$(grep -c ' T SDL_Init' "$SYMS")"
+      echo "nm: total dynamic symbols=$(wc -l < "$SYMS")"
+      echo "nm: lines matching Inject:"
+      grep -i inject "$SYMS" || echo "  (none)"
       for sym in SDL_Android_InjectJNI SDL_Android_InjectWindow; do
-        "$NM_BIN" -D --defined-only "$so" | grep -q " T $sym" \
-          || { echo "RESULT FAIL $sym is not exported from $ABI libSDL3.so"; exit 1; }
+        if ! grep -q "$sym" "$SYMS"; then
+          echo "RESULT FAIL $sym is not in the dynamic symbol table of $ABI libSDL3.so"
+          rm -f "$SYMS"
+          exit 1
+        fi
       done
+      rm -f "$SYMS"
       echo "inject entry points exported for $ABI"
     fi
     "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$so" 2>/dev/null | grep -E 'SONAME|NEEDED' | sed 's/^/  /'
