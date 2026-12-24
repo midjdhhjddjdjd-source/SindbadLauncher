@@ -1,0 +1,78 @@
+name: Engine build (Rust, no publish)
+
+# Builds the vendored Horizon engine for arm64 on every push to feature/rust-engine.
+# Nothing is published: this job exists to prove the engine we took into the tree
+# still compiles for the device, and to record its size as the baseline that every
+# optimisation has to beat.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feature/rust-engine'
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/horizon/target
+          key: horizon-engine-${{ runner.os }}-${{ hashFiles('engine/horizon/Cargo.lock') }}
+          restore-keys: horizon-engine-${{ runner.os }}-
+
+      - name: Install cargo-ndk
+        run: |
+          version="4.1.2"
+          curl -sL "https://github.com/bbqsrc/cargo-ndk/releases/download/v${version}/cargo-ndk-x86_64-unknown-linux-gnu-v${version}.tgz" |
+            tar xz -C "$HOME/.cargo/bin" --strip-components=1
+          chmod +x "$HOME/.cargo/bin"/cargo-ndk*
+          cargo ndk --version
+
+      - name: Setup Android NDK
+        run: |
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+          if [ -z "$ndk" ] || [ ! -f "$ndk/source.properties" ]; then
+            sdkmanager --install "ndk;27.0.12077973"
+            ndk=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)
+          fi
+          test -f "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+
+      - name: Build the engine for arm64
+        working-directory: engine/horizon
+        run: |
+          set -o pipefail
+          cargo ndk -t arm64-v8a build --release -p horizon-android 2>&1 | tail -60
+
+      - name: Record the baseline
+        run: |
+          so=$(find engine/horizon/target/aarch64-linux-android/release -name '*.so' -maxdepth 1 | head -1)
+          echo "engine baseline: ${so:-none} $(stat -c%s "$so" 2>/dev/null || echo 0) bytes"
+          {
+            echo "## Engine baseline (arm64)"
+            echo ""
+            echo "| artifact | bytes |"
+            echo "|---|---|"
+            for f in engine/horizon/target/aarch64-linux-android/release/*.so; do
+              [ -f "$f" ] || continue
+              echo "| $(basename "$f") | $(stat -c%s "$f") |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
