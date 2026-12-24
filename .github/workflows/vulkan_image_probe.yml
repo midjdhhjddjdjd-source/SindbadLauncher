@@ -10,11 +10,11 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     strategy:
+      # 镜像之间互不依赖：并行跑，谁慢谁自己慢，不要排队
       fail-fast: false
       matrix:
         api: [34, 35]
         gpu: [host, software]
-      max-parallel: 1
     steps:
       - uses: actions/checkout@v6
 
