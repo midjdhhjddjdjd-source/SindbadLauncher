@@ -42,15 +42,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
-          script: |
-            OUT="vulkan-api${{ matrix.api }}-${{ matrix.gpu }}.txt"
-            echo "=== api ${{ matrix.api }} gpu ${{ matrix.gpu }}" > "$OUT"
-            adb shell getprop | grep -i vulkan >> "$OUT" 2>&1 || echo "(no vulkan property)" >> "$OUT"
-            adb shell pm list features | grep -i vulkan >> "$OUT" 2>&1 || echo "(no vulkan feature)" >> "$OUT"
-            adb shell 'ls -l /vendor/lib64/hw/vulkan.* 2>/dev/null' >> "$OUT" 2>&1 || echo "(no vulkan hal)" >> "$OUT"
-            adb shell 'cat /vendor/etc/vulkan/icd.d/*.json 2>/dev/null' >> "$OUT" 2>&1 || true
-            adb wait-for-device shell getprop sys.boot_completed
-            cat "$OUT"
+          script: bash ci/vulkan-probe.sh vulkan-api${{ matrix.api }}-${{ matrix.gpu }}.txt
 
       - name: Upload the probe output
         if: always()
