@@ -13,10 +13,15 @@ jobs:
       # 镜像之间互不依赖：并行跑，谁慢谁自己慢，不要排队
       fail-fast: false
       matrix:
-        api: [34, 35]
-        gpu: [host, software]
+        api: [34]
+        gpu: [software]
     steps:
       - uses: actions/checkout@v6
+
+      - name: Start the adb server before the emulator does
+        run: |
+          adb start-server
+          adb devices
 
       - name: Enable KVM for the emulator
         run: |
@@ -42,6 +47,7 @@ jobs:
             adb shell pm list features | grep -i vulkan >> "$OUT" 2>&1 || echo "(no vulkan feature)" >> "$OUT"
             adb shell 'ls -l /vendor/lib64/hw/vulkan.* 2>/dev/null' >> "$OUT" 2>&1 || echo "(no vulkan hal)" >> "$OUT"
             adb shell 'cat /vendor/etc/vulkan/icd.d/*.json 2>/dev/null' >> "$OUT" 2>&1 || true
+            adb wait-for-device shell getprop sys.boot_completed
             cat "$OUT"
 
       - name: Upload the probe output
