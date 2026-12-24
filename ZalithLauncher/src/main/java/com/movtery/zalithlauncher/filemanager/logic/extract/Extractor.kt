@@ -40,6 +40,7 @@ import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.Paths
+import com.movtery.zalithlauncher.utils.file.ExtractionBudget
 
 private const val TAG = "FmExtract"
 private const val BUFFER_SIZE = 64 * 1024
@@ -109,6 +110,8 @@ object Extractor {
         }
         var completed = 0
         var bytesDone = 0L
+        //一个压缩包一份预算：条目太多或者解压后太大就拒绝，7z/tar/zip 共用同一套规则
+        val budget = ExtractionBudget()
         val bytesTotal = runCatching { Files.size(archive) }.getOrDefault(0L)
         fun report(name: String?) = onProgress(completed, total, name)
         fun countBytes(n: Int) {
@@ -121,19 +124,19 @@ object Extractor {
         when (type) {
             ArchiveType.ZIP -> {
                 extractZip(
-                    archive, outputDir, options, ::report, checkCancel,
+                    archive, outputDir, options, ::report, checkCancel, budget,
                     setCompleted = { completed = it }, onBytesN = ::countBytes
                 )
             }
             ArchiveType.SEVEN_Z -> {
                 extractSevenZ(
-                    archive, outputDir, options, ::report, checkCancel,
+                    archive, outputDir, options, ::report, checkCancel, budget,
                     setCompleted = { completed = it }, onBytesN = ::countBytes
                 )
             }
             ArchiveType.TAR -> {
                 extractTar(
-                    archive, outputDir, ::report, checkCancel,
+                    archive, outputDir, ::report, checkCancel, budget,
                     setCompleted = { completed = it }, onBytesN = ::countBytes
                 )
             }
@@ -244,6 +247,7 @@ object Extractor {
         options: ExtractOptions,
         report: (String?) -> Unit,
         checkCancel: () -> Boolean,
+        budget: ExtractionBudget,
         setCompleted: (Int) -> Unit,
         onBytesN: (Int) -> Unit
     ) {
@@ -286,7 +290,7 @@ object Extractor {
                     }
                     input.use { ins ->
                         BufferedOutputStream(Files.newOutputStream(target)).use { out ->
-                            copyBuffer(ins, out, checkCancel, onBytesN)
+                            copyBuffer(ins, out, checkCancel, budget, name, onBytesN)
                         }
                     }
                     FilePermissions.apply(target)
@@ -329,6 +333,7 @@ object Extractor {
         options: ExtractOptions,
         report: (String?) -> Unit,
         checkCancel: () -> Boolean,
+        budget: ExtractionBudget,
         setCompleted: (Int) -> Unit,
         onBytesN: (Int) -> Unit
     ) {
@@ -357,7 +362,7 @@ object Extractor {
                         throw e
                     }
                     try {
-                        extractSevenZEntry(sz, entry, outputDir, checkCancel, onBytesN)
+                        extractSevenZEntry(sz, entry, outputDir, checkCancel, budget, onBytesN)
                     } catch (e: Exception) {
                         if (isPasswordError(e)) throw passwordException(options, e)
                         throw e
@@ -377,6 +382,7 @@ object Extractor {
         entry: SevenZArchiveEntry,
         outputDir: Path,
         checkCancel: () -> Boolean,
+        budget: ExtractionBudget,
         onBytesN: (Int) -> Unit
     ) {
         val relative = safeRelative(entry.name) ?: return
@@ -395,7 +401,7 @@ object Extractor {
             val input = sevenZ.getInputStream(entry)
             input.use { ins ->
                 BufferedOutputStream(Files.newOutputStream(target)).use { out ->
-                    copyBuffer(ins, out, checkCancel, onBytesN)
+                    copyBuffer(ins, out, checkCancel, budget, entry.name, onBytesN)
                 }
             }
         }
@@ -423,6 +429,7 @@ object Extractor {
         outputDir: Path,
         report: (String?) -> Unit,
         checkCancel: () -> Boolean,
+        budget: ExtractionBudget,
         setCompleted: (Int) -> Unit,
         onBytesN: (Int) -> Unit
     ) {
@@ -443,7 +450,7 @@ object Extractor {
                         }
                         Files.createDirectories(target.parent)
                         BufferedOutputStream(Files.newOutputStream(target)).use { out ->
-                            copyBuffer(tar, out, checkCancel, onBytesN)
+                            copyBuffer(tar, out, checkCancel, budget, entry.name, onBytesN)
                         }
                         FilePermissions.apply(target)
                         completed++
@@ -533,6 +540,8 @@ object Extractor {
         input: InputStream,
         output: OutputStream,
         checkCancel: () -> Boolean,
+        budget: ExtractionBudget,
+        entryName: String,
         onBytesN: (Int) -> Unit
     ) {
         val buf = ByteArray(BUFFER_SIZE)
@@ -540,6 +549,8 @@ object Extractor {
             checkCancel()
             val n = input.read(buf)
             if (n < 0) break
+            //按实际写出的字节记账，压缩包声明的长度不可信
+            budget.accountBytes(entryName, n.toLong())
             output.write(buf, 0, n)
             onBytesN(n)
         }
