@@ -37,6 +37,8 @@ void SDL_DestroyWindow(SDL_Window *window);
 void *SDL_EGL_GetProcAddress(const char *proc);
 bool SDL_GetWindowSize(SDL_Window *window, int *w, int *h);
 bool SDL_GetWindowSizeInPixels(SDL_Window *window, int *w, int *h);
+bool SDL_PushEvent(const void *event);
+uint32_t SDL_GetWindowID(SDL_Window *window);
 
 // SDL 路径下通过 EGL 交换代理统计帧率
 void calculateFPS(void);
@@ -62,6 +64,8 @@ DECL_DLSYM(SDL_DestroyWindow)
 DECL_DLSYM(SDL_EGL_GetProcAddress)
 DECL_DLSYM(SDL_GetWindowSize)
 DECL_DLSYM(SDL_GetWindowSizeInPixels)
+DECL_DLSYM(SDL_PushEvent)
+DECL_DLSYM(SDL_GetWindowID)
 
 typedef void *EGLDisplay;
 typedef void *EGLConfig;
@@ -515,6 +519,82 @@ static SDL_Window *custom_SDL_CreateWindowWithProperties_Func(uint32_t props) {
     }
     BYTEHOOK_POP_STACK();
     return wnd;
+}
+
+// --- SDL 事件注入 ---
+// 注入的窗口属于游戏侧这个 SDL 实例，事件必须从这里压进队列：
+// 应用侧再 dlopen 一次 libSDL3 会拿到另一个实例，那里一个窗口都看不见。
+#define SDL_EVENT_UNION_SIZE 128
+#define SDL_EVENT_MOUSE_MOTION 0x400
+#define SDL_EVENT_MOUSE_BUTTON_DOWN 0x401
+#define SDL_EVENT_MOUSE_BUTTON_UP 0x402
+
+typedef struct {
+    uint32_t type;
+    uint32_t reserved;
+    uint64_t timestamp;
+    uint32_t windowID;
+    uint32_t which;
+    uint32_t state;
+    float x, y;
+    float xrel, yrel;
+} SdlHookMouseMotionEvent;
+
+typedef struct {
+    uint32_t type;
+    uint32_t reserved;
+    uint64_t timestamp;
+    uint32_t windowID;
+    uint32_t which;
+    uint8_t button;
+    uint8_t down;
+    uint8_t clicks;
+    uint8_t padding;
+    float x, y;
+} SdlHookMouseButtonEvent;
+
+static uint32_t hookWindowId(void) {
+    if (sPrimaryWindow == NULL) return 0;
+    return SDL_GetWindowID(sPrimaryWindow);
+}
+
+void sdlHookPushMouseMotion(float x, float y, uint32_t buttonState) {
+    if (SDL_PushEvent == NULL) {
+        LOG_TO_E("<%s> %s", "SDL", "pointer input: SDL_PushEvent is not resolved");
+        return;
+    }
+    unsigned char buffer[SDL_EVENT_UNION_SIZE];
+    memset(buffer, 0, sizeof(buffer));
+    SdlHookMouseMotionEvent *motion = (SdlHookMouseMotionEvent *) buffer;
+    motion->type = SDL_EVENT_MOUSE_MOTION;
+    motion->windowID = hookWindowId();
+    motion->which = 1;
+    motion->state = buttonState;
+    motion->x = x;
+    motion->y = y;
+    bool pushed = SDL_PushEvent(buffer);
+    LOG_TO_I("<%s> pointer input: game-side push motion window=%u pushed=%d", "SDL", motion->windowID, pushed ? 1 : 0);
+}
+
+void sdlHookPushMouseButton(int button, bool pressed, float x, float y, uint32_t buttonState) {
+    if (SDL_PushEvent == NULL) {
+        LOG_TO_E("<%s> %s", "SDL", "pointer input: SDL_PushEvent is not resolved");
+        return;
+    }
+    unsigned char buffer[SDL_EVENT_UNION_SIZE];
+    memset(buffer, 0, sizeof(buffer));
+    SdlHookMouseButtonEvent *event = (SdlHookMouseButtonEvent *) buffer;
+    event->type = pressed ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+    event->windowID = hookWindowId();
+    event->which = 1;
+    event->button = (uint8_t) button;
+    event->down = pressed ? 1 : 0;
+    event->clicks = 1;
+    event->x = x;
+    event->y = y;
+    (void) buttonState;
+    bool pushed = SDL_PushEvent(buffer);
+    LOG_TO_I("<%s> pointer input: game-side push button=%d down=%d window=%u pushed=%d", "SDL", button, pressed ? 1 : 0, event->windowID, pushed ? 1 : 0);
 }
 
 // ---------- dlsym 层代理 ----------

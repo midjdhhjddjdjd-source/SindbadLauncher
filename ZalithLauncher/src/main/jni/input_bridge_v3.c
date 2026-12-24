@@ -822,115 +822,45 @@ static bool tryCriticalNative(JNIEnv *env) {
 /*
  * SDL 渲染路径的指针输入。
  *
- * 注入的窗口没有 SDLActivity 那一层 Java，触摸/鼠标事件只能自己塞进 SDL 的事件队列。
- * 这段代码在本模块里自己解析 SDL3 的符号：窗口句柄在 exithook 那个库里，
- * 跨库直接调用会在链接期找不到符号，所以这里用 SDL_GetWindows 自己取主窗口。
+ * 事件必须压进游戏侧那个 SDL 实例：这里再 dlopen 一次 libSDL3 会拿到另一个实例，
+ * 那个实例一个窗口都看不见（harness 实测 count=0、pushed=0）。真正的推送函数在
+ * exithook 库的 sdl_hook.c 里，和游戏共用同一个 SDL，所以这里运行时解析它的符号，
+ * 而不是链接期直接调用——跨库链接会留下 undefined symbol。
  */
-#define SDL_EVENT_UNION_SIZE 128
-#define SDL_EVENT_MOUSE_MOTION 0x400
-#define SDL_EVENT_MOUSE_BUTTON_DOWN 0x401
-#define SDL_EVENT_MOUSE_BUTTON_UP 0x402
+typedef void (*SdlHookPushMouseMotionFn)(float x, float y, uint32_t buttonState);
+typedef void (*SdlHookPushMouseButtonFn)(int button, bool pressed, float x, float y, uint32_t buttonState);
 
-typedef struct {
-    uint32_t type;
-    uint32_t reserved;
-    uint64_t timestamp;
-    uint32_t windowID;
-    uint32_t which;
-    uint32_t state;
-    float x, y;
-    float xrel, yrel;
-} SdlBridgeMouseMotionEvent;
+static SdlHookPushMouseMotionFn sdlHookPushMouseMotionFn = NULL;
+static SdlHookPushMouseButtonFn sdlHookPushMouseButtonFn = NULL;
+static bool sdlHookSymbolsResolved = false;
 
-typedef struct {
-    uint32_t type;
-    uint32_t reserved;
-    uint64_t timestamp;
-    uint32_t windowID;
-    uint32_t which;
-    uint8_t button;
-    uint8_t down;
-    uint8_t clicks;
-    uint8_t padding;
-    float x, y;
-} SdlBridgeMouseButtonEvent;
-
-static bool (*sdlPushEventFn)(const void *event) = NULL;
-static uint32_t (*sdlGetWindowIdFn)(void *window) = NULL;
-static int (*sdlGetWindowsFn)(void **windows, int max) = NULL;
-static bool sdlInputSymbolsResolved = false;
-
-static void resolveSdlInputSymbols(void) {
-    if (sdlInputSymbolsResolved) return;
-    sdlInputSymbolsResolved = true;
-    void *handle = dlopen("libSDL3.so", RTLD_NOW);
+static void resolveSdlHookSymbols(void) {
+    if (sdlHookSymbolsResolved) return;
+    sdlHookSymbolsResolved = true;
+    void *handle = dlopen("libexithook.so", RTLD_NOW);
     if (handle == NULL) {
-        LOG_TO_E("<%s> %s", "SDL", "pointer input: libSDL3.so dlopen failed");
+        LOG_TO_E("<%s> %s", "SDL", "pointer input: libexithook.so dlopen failed");
         return;
     }
-    sdlPushEventFn = (bool (*)(const void *)) dlsym(handle, "SDL_PushEvent");
-    sdlGetWindowIdFn = (uint32_t (*)(void *)) dlsym(handle, "SDL_GetWindowID");
-    sdlGetWindowsFn = (int (*)(void **, int)) dlsym(handle, "SDL_GetWindows");
-    if (sdlPushEventFn == NULL || sdlGetWindowIdFn == NULL || sdlGetWindowsFn == NULL) {
-        LOG_TO_E("<%s> %s", "SDL", "pointer input: SDL event symbols missing");
+    sdlHookPushMouseMotionFn = (SdlHookPushMouseMotionFn) dlsym(handle, "sdlHookPushMouseMotion");
+    sdlHookPushMouseButtonFn = (SdlHookPushMouseButtonFn) dlsym(handle, "sdlHookPushMouseButton");
+    if (sdlHookPushMouseMotionFn == NULL || sdlHookPushMouseButtonFn == NULL) {
+        LOG_TO_E("<%s> %s", "SDL", "pointer input: game-side push symbols missing");
     }
-}
-
-static uint32_t sdlPrimaryWindowId(void) {
-    if (sdlGetWindowsFn == NULL || sdlGetWindowIdFn == NULL) return 0;
-    void *windows[1] = { NULL };
-    int count = sdlGetWindowsFn(windows, 1);
-    if (count <= 0 || windows[0] == NULL) {
-        LOG_TO_I("<%s> pointer input: no SDL window visible from this side (count=%d)", "SDL", count);
-        return 0;
-    }
-    uint32_t id = sdlGetWindowIdFn(windows[0]);
-    LOG_TO_I("<%s> pointer input: window count=%d id=%u", "SDL", count, id);
-    return id;
-}
-
-static void pushMouseMotion(float x, float y, uint32_t buttonState) {
-    resolveSdlInputSymbols();
-    if (sdlPushEventFn == NULL) return;
-    unsigned char buffer[SDL_EVENT_UNION_SIZE];
-    memset(buffer, 0, sizeof(buffer));
-    SdlBridgeMouseMotionEvent *motion = (SdlBridgeMouseMotionEvent *) buffer;
-    motion->type = SDL_EVENT_MOUSE_MOTION;
-    motion->windowID = sdlPrimaryWindowId();
-    motion->which = 1;
-    motion->state = buttonState;
-    motion->x = x;
-    motion->y = y;
-    bool pushed = sdlPushEventFn(buffer);
-    LOG_TO_I("<%s> pointer input: push motion (%f,%f) window=%u pushed=%d", "SDL", x, y, motion->windowID, pushed ? 1 : 0);
-}
-
-static void pushMouseButton(int button, bool pressed, float x, float y) {
-    resolveSdlInputSymbols();
-    if (sdlPushEventFn == NULL) return;
-    unsigned char buffer[SDL_EVENT_UNION_SIZE];
-    memset(buffer, 0, sizeof(buffer));
-    SdlBridgeMouseButtonEvent *event = (SdlBridgeMouseButtonEvent *) buffer;
-    event->type = pressed ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-    event->windowID = sdlPrimaryWindowId();
-    event->which = 1;
-    event->button = (uint8_t) button;
-    event->down = pressed ? 1 : 0;
-    event->clicks = 1;
-    event->x = x;
-    event->y = y;
-    sdlPushEventFn(buffer);
 }
 
 JNIEXPORT void JNICALL
 Java_com_movtery_zalithlauncher_game_sdl_SdlBridge_nativePushMouseMotion(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz, jfloat x, jfloat y, jint buttonState) {
-    pushMouseMotion((float) x, (float) y, (uint32_t) buttonState);
+    resolveSdlHookSymbols();
+    if (sdlHookPushMouseMotionFn == NULL) return;
+    sdlHookPushMouseMotionFn((float) x, (float) y, (uint32_t) buttonState);
 }
 
 JNIEXPORT void JNICALL
 Java_com_movtery_zalithlauncher_game_sdl_SdlBridge_nativePushMouseButton(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz, jint button, jboolean pressed, jfloat x, jfloat y, jint buttonState) {
-    (void) buttonState;
-    pushMouseButton((int) button, pressed == JNI_TRUE, (float) x, (float) y);
+    resolveSdlHookSymbols();
+    if (sdlHookPushMouseButtonFn == NULL) return;
+    sdlHookPushMouseButtonFn((int) button, pressed == JNI_TRUE, (float) x, (float) y, (uint32_t) buttonState);
 }
 
 static void registerFunctions(JNIEnv *env) {
