@@ -58,10 +58,7 @@ jobs:
           emulator-boot-timeout: 900
           script: |
             chmod +x gradlew
-            ./gradlew --no-daemon -Darch=x86_64 \
-              :ZalithLauncher:connectedDebugAndroidTest \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.movtery.zalithlauncher.game.multirt.TarTraversalTest \
-              --stacktrace
+            ./gradlew --no-daemon -Darch=x86_64 :ZalithLauncher:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.movtery.zalithlauncher.game.multirt.TarTraversalTest --stacktrace
 
       - name: Print the test results
         if: always()
