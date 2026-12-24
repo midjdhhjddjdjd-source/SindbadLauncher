@@ -436,7 +436,6 @@ Java_org_lwjgl_glfw_CallbackBridge_nativeEnableGamepadDirectInput(__attribute__(
     return JNI_TRUE;
 }
 
-JNIEXPORT void JNICALL
 /*
  * SDL 渲染路径的指针输入：注入的窗口没有 SDLActivity 那一层 Java，
  * 触摸/鼠标事件由启动器直接塞进 SDL 的事件队列。
@@ -451,6 +450,7 @@ Java_com_movtery_zalithlauncher_game_sdl_SdlBridge_nativePushMouseButton(__attri
     sdlHookPushMouseButton((int) button, pressed == JNI_TRUE, (float) x, (float) y, (uint32_t) buttonState);
 }
 
+JNIEXPORT void JNICALL
 Java_com_movtery_zalithlauncher_game_sdl_SdlBridge_initializeControllerSubsystems(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz) {
     typedef int (*SDL_Init_Func)(unsigned int flags);
     void* handle = dlopen("libSDL3.so", RTLD_NOW);
