@@ -13,6 +13,7 @@
 #include <jni.h>
 #include <stdlib.h>
 #include <string.h>
+#include <android/log.h>
 
 // 仅声明 hook 所需的 SDL3 类型和函数
 typedef uint32_t SDL_InitFlags;
@@ -587,7 +588,7 @@ void sdlHookPushMouseMotion(float x, float y, uint32_t buttonState) {
     motion->x = x;
     motion->y = y;
     bool pushed = sdlPushEventPtr(buffer);
-    LOG_TO_I("<%s> pointer input: game-side push motion window=%u pushed=%d", "SDL", motion->windowID, pushed ? 1 : 0);
+    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side push motion window=%u pushed=%d", motion->windowID, pushed ? 1 : 0);
 }
 
 void sdlHookPushMouseButton(int button, bool pressed, float x, float y, uint32_t buttonState) {
@@ -606,7 +607,7 @@ void sdlHookPushMouseButton(int button, bool pressed, float x, float y, uint32_t
     event->y = y;
     (void) buttonState;
     bool pushed = sdlPushEventPtr(buffer);
-    LOG_TO_I("<%s> pointer input: game-side push button=%d down=%d window=%u pushed=%d", "SDL", button, pressed ? 1 : 0, event->windowID, pushed ? 1 : 0);
+    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side push button=%d down=%d window=%u pushed=%d", button, pressed ? 1 : 0, event->windowID, pushed ? 1 : 0);
 }
 
 // ---------- dlsym 层代理 ----------
