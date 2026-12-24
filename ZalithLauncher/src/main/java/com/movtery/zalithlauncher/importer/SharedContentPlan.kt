@@ -56,6 +56,11 @@ object SharedContentPlan {
         for (raw in sourcePaths) {
             val path = raw.replace('\\', '/').trimStart('/')
             if (path.isEmpty()) continue
+            // ".." 会让拼出来的落点跑出目标目录，直接在计划阶段就丢掉
+            if (path.split('/').any { it == ".." || it == "." }) {
+                ignored += path
+                continue
+            }
             val folder = path.substringBefore('/')
             if (folder !in FOLDERS) {
                 ignored += path

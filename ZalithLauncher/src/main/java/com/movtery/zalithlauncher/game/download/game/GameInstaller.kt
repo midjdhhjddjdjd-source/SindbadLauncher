@@ -76,6 +76,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apache.commons.io.FileUtils
 import java.io.File
+import com.movtery.zalithlauncher.utils.file.safeSegment
 
 private const val TAG = "GameInstaller"
 
@@ -209,9 +210,11 @@ class GameInstaller(
      */
     private fun createPathConfig(checkVersionExists: Boolean = true): InstallationPathConfig {
         //目标版本目录
-        val targetClientDir1 = File(getVersionsHome(targetGameFolder.absolutePath), info.customVersionName)
+        // 版本名会成为目录名和文件名，所以先收成安全的一段
+        val safeVersionName = safeSegment(info.customVersionName)
+        val targetClientDir1 = File(getVersionsHome(targetGameFolder.absolutePath), safeVersionName)
         targetClientDir = targetClientDir1
-        val targetVersionJson = File(targetClientDir1, "${info.customVersionName}.json")
+        val targetVersionJson = File(targetClientDir1, "$safeVersionName.json")
 
         //目标版本已经安装的情况，退出
         if (checkVersionExists && targetVersionJson.exists()) {
@@ -791,7 +794,7 @@ class GameInstaller(
                 downloadFileFromSources(
                     urls = modVersion.file.url.mapMCIMMirrorUrls(),
                     sha1 = modVersion.file.hashes.sha1,
-                    outputFile = File(tempModsDir, modVersion.file.fileName),
+                    outputFile = File(tempModsDir, safeSegment(modVersion.file.fileName)),
                     sizeCallback = report
                 )
             }

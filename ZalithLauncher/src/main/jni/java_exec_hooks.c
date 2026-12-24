@@ -44,10 +44,17 @@ static void replaceLibPathInEnvBlock(JNIEnv *env, jbyteArray* envBlock, jint* en
  */
 static jint hooked_ProcessImpl_forkAndExec(JNIEnv *env, jobject process, jint mode, jbyteArray helperpath, jbyteArray prog, jbyteArray argBlock, jint argc, jbyteArray envBlock, jint envc, jbyteArray dir, jintArray std_fds, jboolean redirectErrorStream) {
     const char *pProg = (char *)((*env)->GetByteArrayElements(env, prog, NULL));
-    const char* pProgBaseName = basename(pProg);
-    const size_t basename_len = strlen(pProgBaseName);
-    char prog_basename[basename_len];
-    memcpy(&prog_basename, pProgBaseName, basename_len + 1);
+    /* basename() 在路径以 '/' 结尾时返回 NULL，原来的代码直接 strlen 它会崩；
+     * 而且 VLA 只分配了 basename_len 字节却 memcpy 了 basename_len + 1 字节，
+     * 每次调用都多写一个字节到栈上。改成定长缓冲加截断。 */
+    char prog_basename[256];
+    prog_basename[0] = '\0';
+    if (pProg != NULL) {
+        const char *pProgBaseName = basename(pProg);
+        if (pProgBaseName != NULL) {
+            snprintf(prog_basename, sizeof(prog_basename), "%s", pProgBaseName);
+        }
+    }
     (*env)->ReleaseByteArrayElements(env, prog, (jbyte *)pProg, 0);
 
     if(strcmp(prog_basename, "xdg-open") == 0) {

@@ -72,9 +72,21 @@ bool loadSymbolsVirGL() {
     dlsym_OSMesa();
     dlsym_EGL();
 
-    char *fileName = calloc(1, 1024);
+    /* getenv 可能是 NULL，长值也会溢出这个 1024 字节的缓冲：
+     * 先检查环境变量，再用 snprintf 限定长度。 */
+    const char *nativeDir = getenv("POJAV_NATIVEDIR");
+    if (nativeDir == NULL) {
+        printf("VirGL: POJAV_NATIVEDIR is not set\n");
+        return false;
+    }
 
-    sprintf(fileName, "%s/libvirgl_test_server.so", getenv("POJAV_NATIVEDIR"));
+    char *fileName = calloc(1, 1024);
+    if (fileName == NULL) {
+        printf("VirGL: could not allocate the library path\n");
+        return false;
+    }
+
+    snprintf(fileName, 1024, "%s/libvirgl_test_server.so", nativeDir);
     void *handle = dlopen(fileName, RTLD_LAZY);
     printf("VirGL: libvirgl_test_server = %p\n", handle);
     if (!handle) {

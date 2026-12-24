@@ -117,10 +117,8 @@ internal suspend fun readInstallerProfile(
             for (library in libraryList) {
                 val path = artifactToPath(library) ?: continue
                 zip.getEntry("maven/$path")?.let { entry ->
-                    // 安装器 profile 里的路径不可信，落点必须在 libraries 目录内
-                    val dest = File(tempMinecraftFolder, "libraries/$path")
-                        .resolveInside(File(tempMinecraftFolder, "libraries")) ?: return@let
-                    zip.extractEntryToFile(entry, dest)
+                    // 安装器 profile 里的路径不可信；extractEntryToFile 自己保证落点仍在 libraries 内
+                    zip.extractEntryToFile(entry, File(tempMinecraftFolder, "libraries"), path)
                 }
             }
         }
@@ -128,9 +126,7 @@ internal suspend fun readInstallerProfile(
         installProfile["path"]?.takeIf { it.isJsonPrimitive }?.let { path ->
             val libraryPath = getLibraryPath(path.asString)
             zip.getEntry("maven/$libraryPath")?.let { entry ->
-                val dest = File(tempMinecraftFolder, "libraries/$libraryPath")
-                    .resolveInside(File(tempMinecraftFolder, "libraries")) ?: return@let
-                zip.extractEntryToFile(entry, dest)
+                zip.extractEntryToFile(entry, File(tempMinecraftFolder, "libraries"), libraryPath)
             }
         }
 
@@ -231,7 +227,7 @@ private suspend fun scheduleMojangMappings(
                                     .removePrefix("\\")
                                     .removePrefix("/")
                                     .replace("\\", "/")
-                                zip.extractEntryToFile(item, dest.toFile())
+                                zip.extractEntryToFile(item, dest.toFile().parentFile!!, dest.toFile().name)
                                 dest.toString()
                             }
                         )?.let {

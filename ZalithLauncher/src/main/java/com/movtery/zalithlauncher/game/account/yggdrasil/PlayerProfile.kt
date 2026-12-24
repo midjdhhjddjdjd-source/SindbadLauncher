@@ -23,6 +23,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import java.io.File
+import com.movtery.zalithlauncher.utils.file.safeSegment
 
 @Serializable
 data class PlayerProfile(
@@ -99,5 +100,6 @@ fun PlayerProfile.Skin.getSkinModel(): SkinModelType {
  * 获取披风在本地的目标文件
  */
 fun PlayerProfile.Cape.getFile(path: File): File {
-    return File(path, "$id.png")
+    // 披风 id 来自 Mojang 的 profile 响应，不可信：它要当文件名用
+    return File(path, "${safeSegment(id)}.png")
 }

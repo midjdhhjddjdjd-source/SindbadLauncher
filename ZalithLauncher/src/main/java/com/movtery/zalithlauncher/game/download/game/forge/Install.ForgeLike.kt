@@ -144,7 +144,7 @@ private suspend fun installNewForgeHMCLWay(
     val installProfile = ZipFile(tempInstaller).use { zip ->
         val installProfile = zip.readText("install_profile.json").parseToJson()
         //解压版本Json
-        zip.extractEntryToFile("version.json", tempVersionJson)
+        zip.extractEntryToFile("version.json", tempVersionJson.parentFile!!, tempVersionJson.name)
 
         task.updateProgress(0.2f)
         task.updateMessage(androidText(R.string.download_game_install_forgelike_preparing_mapping_file, loaderName))
@@ -163,7 +163,7 @@ private suspend fun installNewForgeHMCLWay(
                                     .removePrefix("\\")
                                     .removePrefix("/")
                                     .replace("\\", "/")
-                                zip.extractEntryToFile(item, dest.toFile())
+                                zip.extractEntryToFile(item, dest.toFile().parentFile!!, dest.toFile().name)
                                 Logger.info(TAG, "Extracting item $item to directory $dest")
                                 dest.toString()
                             }
@@ -247,11 +247,18 @@ private suspend fun installOldForge(
             val artifact = installProfile["install"].asJsonObject["path"].asString
             val jarPath = getLibraryPath(artifact, baseFolder = tempMinecraftDir.absolutePath)
 
-            val jarFile = File(jarPath)
+            // install.path 来自安装器自带的 install_profile.json，不可信：落点必须在 libraries 内
+            val librariesRoot = File(tempMinecraftDir, "libraries")
+            val jarFile = File(jarPath).resolveInside(librariesRoot)
+                ?: throw IOException("Illegal installer artifact path: $artifact")
             if (jarFile.exists()) jarFile.delete()
 
             //解压 Jar 文件
-            zip.extractEntryToFile(installProfile["install"].asJsonObject["filePath"].asString, jarFile)
+            zip.extractEntryToFile(
+                installProfile["install"].asJsonObject["filePath"].asString,
+                librariesRoot,
+                jarFile.relativeTo(librariesRoot).path
+            )
             task.updateProgress(0.9f)
 
             //建立 Json 文件

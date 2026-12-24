@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import org.apache.commons.io.FileUtils
 import java.io.File
+import com.movtery.zalithlauncher.utils.file.safeSegment
 
 private const val TAG = "PackExporter"
 
@@ -97,7 +98,8 @@ class PackExporter(
     ) = withContext(Dispatchers.IO) {
         val exportCachePath = PathManager.DIR_CACHE_MODPACK_EXPORTER
         val tempPath = File(exportCachePath, "temp")
-        val pack = File(exportCachePath, "${exportInfo.name}.${exportInfo.packType.fileSuffix}")
+        // 导出名来自用户输入，不可信：它要当文件名用
+        val pack = File(exportCachePath, "${safeSegment(exportInfo.name)}.${exportInfo.packType.fileSuffix}")
 
         listOf(
             buildPhase {

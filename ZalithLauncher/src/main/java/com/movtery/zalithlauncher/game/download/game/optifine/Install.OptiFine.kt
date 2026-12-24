@@ -52,6 +52,7 @@ import java.time.format.DateTimeFormatter
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import com.movtery.zalithlauncher.utils.file.safeSegment
 
 private const val TAG = "Install.OptiFine"
 
@@ -193,16 +194,20 @@ private fun installLaunchWrapper(zip: ZipFile, libFolder: File): List<String> {
 
     //launchwrapper-2.0.jar -> optifine:launchwrapper:2.0
     if (zip.getEntry("launchwrapper-2.0.jar") != null) {
-        val target = File(libFolder, "optifine/launchwrapper/2.0/launchwrapper-2.0.jar")
-        zip.extractEntryToFile("launchwrapper-2.0.jar", target)
+        zip.extractEntryToFile("launchwrapper-2.0.jar", libFolder, "optifine/launchwrapper/2.0/launchwrapper-2.0.jar")
         libs.add("optifine:launchwrapper:2.0")
     }
 
     //launchwrapper-of-<版本>.jar -> optifine:launchwrapper-of:<版本>
     val lwVersion = zip.getEntry("launchwrapper-of.txt")?.readText(zip)?.trim()
     if (lwVersion != null && zip.getEntry("launchwrapper-of-$lwVersion.jar") != null) {
-        val target = File(libFolder, "optifine/launchwrapper-of/$lwVersion/launchwrapper-of-$lwVersion.jar")
-        zip.extractEntryToFile("launchwrapper-of-$lwVersion.jar", target)
+        // lwVersion 来自安装器 jar 里的 launchwrapper-of.txt，不可信：它要当路径段用
+        val safeVersion = safeSegment(lwVersion)
+        zip.extractEntryToFile(
+            "launchwrapper-of-$lwVersion.jar",
+            libFolder,
+            "optifine/launchwrapper-of/$safeVersion/launchwrapper-of-$safeVersion.jar"
+        )
         libs.add("optifine:launchwrapper-of:$lwVersion")
     }
 

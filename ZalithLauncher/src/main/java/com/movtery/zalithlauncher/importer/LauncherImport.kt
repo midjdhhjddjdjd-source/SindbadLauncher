@@ -36,6 +36,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import com.movtery.zalithlauncher.utils.file.safeSegment
+import com.movtery.zalithlauncher.utils.file.resolveInside
 
 private const val TAG = "LauncherImport"
 
@@ -300,7 +302,8 @@ object LauncherImport {
         var copied = 0
         decision.copy.forEach { path ->
             val source = sources[path] ?: return@forEach
-            val dest = File(target, path)
+            // 计划阶段已经挡掉 ".."，这里再确认落点仍在目标目录内
+            val dest = File(target, path).resolveInside(target) ?: return@forEach
             runCatching {
                 copyTree(context, source, dest)
                 copied++
@@ -374,7 +377,7 @@ object LauncherImport {
                 return@forEach
             }
             runCatching {
-                File(PathManager.DIR_CONTROL_LAYOUTS, name).writeText(text)
+                File(PathManager.DIR_CONTROL_LAYOUTS, safeSegment(name)).writeText(text)
                 copied++
             }.onFailure { Logger.error(TAG, "Could not import layout $name", it) }
         }

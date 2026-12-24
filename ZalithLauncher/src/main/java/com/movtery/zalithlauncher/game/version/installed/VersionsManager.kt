@@ -35,6 +35,7 @@ import kotlinx.coroutines.sync.withLock
 import org.apache.commons.io.FileUtils
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import com.movtery.zalithlauncher.utils.file.safeSegment
 
 private const val TAG = "VersionsManager"
 
@@ -278,10 +279,12 @@ object VersionsManager {
 
         versionFolder.renameTo(renameFolder)
 
+        // 新名字会成为文件名，先收成安全的一段
+        val safeName = safeSegment(name)
         val versionJsonFile = File(renameFolder, "$originalName.json")
         val versionJarFile = File(renameFolder, "$originalName.jar")
-        val renameJsonFile = File(renameFolder, "$name.json")
-        val renameJarFile = File(renameFolder, "$name.jar")
+        val renameJsonFile = File(renameFolder, "$safeName.json")
+        val renameJarFile = File(renameFolder, "$safeName.jar")
 
         versionJsonFile.renameTo(renameJsonFile)
         versionJarFile.renameTo(renameJarFile)

@@ -27,6 +27,7 @@ import com.movtery.zalithlauncher.utils.logging.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.movtery.zalithlauncher.utils.file.safeSegment
 
 private const val TAG = "AccountTransfer"
 
@@ -141,8 +142,10 @@ object AccountTransfer {
         }
         var written = 0
         images.forEach { (uuid, bytes) ->
-            val target = File(dir, "$uuid.png")
-            val temp = File(dir, "$uuid.tmp")
+            // uuid 来自备份里的 accounts.json，不可信：它要当文件名用
+            val safeUuid = safeSegment(uuid)
+            val target = File(dir, "$safeUuid.png")
+            val temp = File(dir, "$safeUuid.tmp")
             runCatching {
                 temp.writeBytes(bytes)
                 if (target.exists()) target.delete()

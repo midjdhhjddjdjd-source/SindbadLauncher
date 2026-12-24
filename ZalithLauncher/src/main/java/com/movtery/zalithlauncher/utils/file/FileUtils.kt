@@ -397,19 +397,27 @@ private suspend fun <T : ZipEntryBase> extractZipEntries(
  * @throws IllegalArgumentException 如果条目不存在或是目录
  * @throws SecurityException 如果输出文件路径不合法
  */
-fun ZipFile.extractEntryToFile(entryPath: String, outputFile: File) {
+fun ZipFile.extractEntryToFile(entryPath: String, root: File, relativePath: String) {
     val entry = getEntry(entryPath) ?: throw IllegalArgumentException("ZIP entry does not exist: $entryPath")
-    this.extractEntryToFile(entry, outputFile)
+    this.extractEntryToFile(entry, root, relativePath)
 }
 
 /**
  * 提取指定ZIP条目到独立文件
- * @param outputFile 目标输出文件路径
+ *
+ * 落点由 [root] 和 [relativePath] 一起决定，函数自己保证解析后的路径仍在 [root] 内：
+ * 这样每个调用点都必须说清楚"这个文件属于哪个目录"，编译器会盯着，漏不掉。
+ *
+ * @param root 落点必须在这个目录内
+ * @param relativePath 相对 [root] 的路径，可以带子目录
  * @throws IllegalArgumentException 如果条目是目录
- * @throws SecurityException 如果输出文件路径不合法
+ * @throws SecurityException 如果落点解析后不在 [root] 内
  */
-fun ZipFile.extractEntryToFile(entry: ZipEntry, outputFile: File) {
+fun ZipFile.extractEntryToFile(entry: ZipEntry, root: File, relativePath: String) {
     require(!entry.isDirectory) { "Cannot extract directory to file: ${entry.name}" }
+
+    val outputFile = File(root, relativePath).resolveInside(root)
+        ?: throw SecurityException("Illegal extraction path outside $root: $relativePath")
 
     outputFile.ensureParentDirectory()
 
@@ -423,6 +431,21 @@ fun ZipFile.extractEntryToFile(entry: ZipEntry, outputFile: File) {
             }
         }
     }
+}
+
+/**
+ * 把一个不可信的名字收成安全的单段文件名。
+ *
+ * 用在"名字本身就是一整个路径段"的地方：版本名、图标键、导出名、披风 id 等。
+ * 名字里出现分隔符、".." 或空字符就拒绝，而不是悄悄改掉，因为那说明数据本身有问题。
+ */
+fun safeSegment(name: String): String {
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) throw SecurityException("Empty name is not a valid file name")
+    if (trimmed == "." || trimmed == "..") throw SecurityException("Illegal file name: $name")
+    if (trimmed.contains('/') || trimmed.contains('\\')) throw SecurityException("Illegal file name: $name")
+    if (trimmed.contains('\u0000')) throw SecurityException("Illegal file name: $name")
+    return trimmed
 }
 
 /**

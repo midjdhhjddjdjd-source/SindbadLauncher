@@ -41,6 +41,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
+import com.movtery.zalithlauncher.utils.file.safeSegment
 
 private const val TAG = "MultiMCPack"
 
@@ -105,7 +106,8 @@ open class MultiMCPack(
 
                         //迁移图标（如果有）
                         task.updateProgress(-1f)
-                        val iconKey = configuration?.iconKey ?: "icon"
+                        // iconKey 来自实例的 instance.cfg，不可信：它要当文件名用
+                        val iconKey = safeSegment(configuration?.iconKey ?: "icon")
                         val iconFile = File(minecraftDir, "$iconKey.png").takeIf { file ->
                             file.exists() && file.isFile
                         } ?: File(minecraftDir, "icon.png")
