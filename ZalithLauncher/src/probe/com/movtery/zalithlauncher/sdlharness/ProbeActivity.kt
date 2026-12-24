@@ -43,6 +43,9 @@ class ProbeActivity : git.mojo.sdl.SDLActivity() {
     private var pollCount = 0
     private val handler = Handler(Looper.getMainLooper())
 
+    // 他们的 SDLThread 在 main() 返回后会 finish() 这个 Activity，所以 main() 必须阻塞到 JVM 退出。
+    private val sdlMainExited = java.util.concurrent.CountDownLatch(1)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 屏幕别灭：Surface 一销毁就再也等不到了
@@ -68,8 +71,17 @@ class ProbeActivity : git.mojo.sdl.SDLActivity() {
      * JVM 由 harness 自己起，所以这里只记一行日志。
      */
     protected override fun main() {
-        Log.i(TAG, "[SDLHARNESS] their SDLMain thread reached main(); shimmed to a no-op - " +
+        Log.i(TAG, "[SDLHARNESS] their SDLMain thread reached main(); blocked here - " +
             "our own JVM start replaces the C entry point")
+        // 真正的 SDL 应用里 main() 一直跑到 SDL_QUIT 才返回。返回就等于告诉他们的 SDLThread
+        // "C 应用结束了"，它会立刻 finish() 这个 Activity：surface 被销毁，我们等来的窗口就没了。
+        // 所以这里阻塞到 JVM 退出为止。
+        try {
+            sdlMainExited.await()
+        } catch (e: InterruptedException) {
+            Log.w(TAG, "[SDLHARNESS] main() interrupted: ${e.message}")
+        }
+        Log.i(TAG, "[SDLHARNESS] main() returning, the JVM is done")
     }
 
     /**
@@ -257,6 +269,8 @@ class ProbeActivity : git.mojo.sdl.SDLActivity() {
             }.onFailure {
                 Log.e(TAG, "[SDLHARNESS] RESULT FAIL launcher: ${it.message}", it)
             }
+            // 让 main() 放行，他们的 SDLThread 才会收尾并 finish() 这个 Activity
+            sdlMainExited.countDown()
         }
     }
 
