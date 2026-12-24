@@ -12,7 +12,7 @@
  // Java class SDLActivity
  JNIEXPORT jstring JNICALL SDL_JAVA_INTERFACE(nativeGetVersion)(
      JNIEnv *env, jclass cls);
-@@ -792,6 +797,141 @@
+@@ -792,6 +797,145 @@
  #endif
  }
  
@@ -127,6 +127,10 @@
 +            }
 +            if (*mids[i].slot) {
 +                resolved++;
++            } else {
++                /* 名字和签名都打出来：少一个也永远有证据，不用猜是哪个。 */
++                __android_log_print(ANDROID_LOG_ERROR, "SDL", "Sindbad: unresolved activity method %s%s",
++                                    mids[i].name, mids[i].sig);
 +            }
 +        }
 +        __android_log_print(ANDROID_LOG_INFO, "SDL", "Sindbad: resolved %d of %d activity methods", resolved, (int)SDL_arraysize(mids));

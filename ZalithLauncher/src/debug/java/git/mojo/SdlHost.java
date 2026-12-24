@@ -273,8 +273,12 @@ public final class SdlHost {
         notImplemented("setOrientation");
     }
 
-    /** No-op for now: should raise the soft keyboard and route text into SDL. */
-    public static boolean showTextInput(int x, int y, int w, int h) {
+    /**
+     * No-op for now: should raise the soft keyboard and route text into SDL.
+     * 上游签名是 (inputType, x, y, w, h) 五个 int；少一个参数 GetStaticMethodID 就返回 NULL，
+     * 而 ART 里用 NULL 的 jmethodID 是致命错误。这就是之前 35 个里少的那一个。
+     */
+    public static boolean showTextInput(int inputType, int x, int y, int w, int h) {
         notImplemented("showTextInput");
         return false;
     }
