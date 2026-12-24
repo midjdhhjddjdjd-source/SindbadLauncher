@@ -49,4 +49,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vulkan-probe-api${{ matrix.api }}-${{ matrix.gpu }}
-          path: vulkan-api${{ matrix.api }}-${{ matrix.gpu }}.txt
+          path: |
+            vulkan-api${{ matrix.api }}-${{ matrix.gpu }}.txt
+            vkjson.txt
