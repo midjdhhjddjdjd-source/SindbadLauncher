@@ -116,7 +116,8 @@ class JnaNativeDownloaderTest {
             abi = "arm64-v8a",
             aarFile = File(dir, "jna.aar"),
             downloadRoot = File(dir, "downloads"),
-            aarUrls = listOf(server.url("/jna.aar").toString())
+            aarUrls = listOf(server.url("/jna.aar").toString()),
+            hashUrls = listOf(server.url("/jna.aar.sha1").toString())
         )
 
         val target = File(dir, "downloads/5.19.1/libjnidispatch.so")
@@ -145,7 +146,8 @@ class JnaNativeDownloaderTest {
                     aarUrls = listOf(
                         server.url("/one.aar").toString(),
                         server.url("/two.aar").toString()
-                    )
+                    ),
+                    hashUrls = listOf(server.url("/one.aar.sha1").toString())
                 )
             }
         }
@@ -172,7 +174,8 @@ class JnaNativeDownloaderTest {
                     abi = "arm64-v8a",
                     aarFile = File(dir, "jna.aar"),
                     downloadRoot = File(dir, "downloads"),
-                    aarUrls = listOf(server.url("/jna.aar").toString())
+                    aarUrls = listOf(server.url("/jna.aar").toString()),
+                    hashUrls = listOf(server.url("/jna.aar.sha1").toString())
                 )
             }
         }
@@ -290,4 +293,34 @@ class JnaNativeDownloaderTest {
         return MessageDigest.getInstance("SHA-1").digest(bytes)
             .joinToString(separator = "") { "%02x".format(it) }
     }
+    @Test
+    fun `a mirror cannot vouch for its own bytes`() = runBlocking<Unit> {
+        val aarBytes = aar("jni/arm64-v8a/libjnidispatch.so" to "mirror-supplied".toByteArray())
+        val server = startServer { request ->
+            when (request.target) {
+                "/jna.aar" -> response(200, aarBytes)
+                //镜像同时给出字节和与它自洽的哈希，这一份必须被忽略
+                "/jna.aar.sha1" -> response(200, sha1(aarBytes).toByteArray())
+                "/canonical.sha1" -> response(200, "0".repeat(40).toByteArray())
+                else -> response(404, ByteArray(0))
+            }
+        }
+        val dir = newWorkDir()
+
+        assertThrows(AllSourcesFailedException::class.java) {
+            runBlocking {
+                downloadJnaNative(
+                    libraryVersion = "5.19.1-mojang",
+                    abi = "arm64-v8a",
+                    aarFile = File(dir, "jna.aar"),
+                    downloadRoot = File(dir, "downloads"),
+                    aarUrls = listOf(server.url("/jna.aar").toString()),
+                    hashUrls = listOf(server.url("/canonical.sha1").toString())
+                )
+            }
+        }
+
+        assertFalse(File(dir, "downloads/5.19.1/libjnidispatch.so").exists())
+    }
+
 }

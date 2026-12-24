@@ -28,6 +28,7 @@ import com.movtery.zalithlauncher.utils.string.naturalCompare
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okio.Buffer
 import okio.BufferedSource
 import okio.buffer
 import okio.sink
@@ -325,6 +326,42 @@ suspend fun CompressZipFile.extractFromZip(internalPath: String, outputDir: File
 }
 
 /**
+ * 解压上限。压缩包可以把很小的字节展开成任意大的数据，没有上限的解压等于把设备交给压缩包。
+ * 这些值远高于任何正常的游戏包、整合包或运行库，只挡住病态压缩包。
+ */
+internal object ExtractionLimits {
+    const val MAX_ENTRIES: Int = 200_000
+    const val MAX_TOTAL_BYTES: Long = 8L * 1024 * 1024 * 1024
+    const val MAX_ENTRY_BYTES: Long = 2L * 1024 * 1024 * 1024
+}
+
+/**
+ * 一次解压的预算：条目数与解压后的总字节数都要记账，超了就拒绝整个压缩包。
+ */
+internal class ExtractionBudget(
+    private val maxEntries: Int = ExtractionLimits.MAX_ENTRIES,
+    private val maxTotalBytes: Long = ExtractionLimits.MAX_TOTAL_BYTES,
+    val maxEntryBytes: Long = ExtractionLimits.MAX_ENTRY_BYTES
+) {
+    private var entryCount = 0
+    private var totalBytes = 0L
+
+    fun beginEntry(name: String) {
+        entryCount++
+        if (entryCount > maxEntries) {
+            throw SecurityException("Archive has more than $maxEntries entries, refusing to extract: $name")
+        }
+    }
+
+    fun accountBytes(name: String, bytes: Long) {
+        totalBytes += bytes
+        if (totalBytes > maxTotalBytes) {
+            throw SecurityException("Archive expands beyond $maxTotalBytes bytes, refusing to extract: $name")
+        }
+    }
+}
+
+/**
  * 抽象核心提取逻辑，适用于任何类型的 ZIP 条目
  */
 private suspend fun <T : ZipEntryBase> extractZipEntries(
@@ -344,6 +381,7 @@ private suspend fun <T : ZipEntryBase> extractZipEntries(
     }
 
     val createdDirs = HashSet<String>()
+    val budget = ExtractionBudget()
 
     withContext(Dispatchers.IO) {
         while (entriesIter.hasNext()) {
@@ -354,6 +392,9 @@ private suspend fun <T : ZipEntryBase> extractZipEntries(
 
             //忽略非目标目录
             if (!name.startsWith(prefix)) continue
+
+            //条目数与总解压量记账，病态压缩包在这里被拒绝
+            budget.beginEntry(name)
 
             val relative = name.removePrefix(prefix)
             if (relative.isEmpty()) continue
@@ -381,10 +422,28 @@ private suspend fun <T : ZipEntryBase> extractZipEntries(
                 parent.mkdirs()
             }
 
-            inputStreamProvider(entry).source().use { source ->
-                targetFile.sink().buffer().use { sink ->
-                    sink.writeAll(source)
+            //按实际写出的字节记账，压缩包里声明的长度不可信
+            var written = 0L
+            try {
+                inputStreamProvider(entry).source().use { source ->
+                    targetFile.sink().buffer().use { sink ->
+                        val buffer = Buffer()
+                        while (true) {
+                            val read = source.read(buffer, 64L * 1024)
+                            if (read == -1L) break
+                            written += read
+                            if (written > budget.maxEntryBytes) {
+                                throw SecurityException("Archive entry expands beyond ${budget.maxEntryBytes} bytes: $name")
+                            }
+                            budget.accountBytes(name, read)
+                            sink.write(buffer, read)
+                        }
+                    }
                 }
+            } catch (e: Throwable) {
+                //写到一半才超限时不要留下半个文件
+                targetFile.delete()
+                throw e
             }
         }
     }
@@ -421,15 +480,33 @@ fun ZipFile.extractEntryToFile(entry: ZipEntry, root: File, relativePath: String
 
     outputFile.ensureParentDirectory()
 
-    getInputStream(entry).use { input ->
-        outputFile.outputStream().use { output ->
-            input.source().buffer().use { source ->
-                output.sink().buffer().use { sink ->
-                    sink.writeAll(source)
-                    sink.flush()
+    //单个条目同样要有上限：压缩包可以把一个很小的条目展开成任意大
+    var written = 0L
+    try {
+        getInputStream(entry).use { input ->
+            outputFile.outputStream().use { output ->
+                input.source().buffer().use { source ->
+                    output.sink().buffer().use { sink ->
+                        val buffer = Buffer()
+                        while (true) {
+                            val read = source.read(buffer, 64L * 1024)
+                            if (read == -1L) break
+                            written += read
+                            if (written > ExtractionLimits.MAX_ENTRY_BYTES) {
+                                throw SecurityException(
+                                    "Archive entry expands beyond ${ExtractionLimits.MAX_ENTRY_BYTES} bytes: ${entry.name}"
+                                )
+                            }
+                            sink.write(buffer, read)
+                        }
+                        sink.flush()
+                    }
                 }
             }
         }
+    } catch (e: Throwable) {
+        outputFile.delete()
+        throw e
     }
 }
 

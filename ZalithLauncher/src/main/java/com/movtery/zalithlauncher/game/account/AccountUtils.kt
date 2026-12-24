@@ -40,6 +40,7 @@ import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.screens.content.elements.MicrosoftLoginOperation
 import com.movtery.zalithlauncher.utils.copyText
+import com.movtery.zalithlauncher.utils.network.upgradeToHttpsIfPlaintext
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import kotlinx.coroutines.CancellationException
@@ -438,9 +439,13 @@ fun tryGetFullServerUrl(baseUrl: String): String {
  * <br>原项目版权归原作者所有，遵循GPL v3协议
  */
 private fun addHttpsIfMissing(baseUrl: String): String {
-    return if (!baseUrl.startsWith("http://", true) && !baseUrl.startsWith("https://")) {
-        "https://$baseUrl".lowercase(Locale.ROOT)
-    } else baseUrl.lowercase(Locale.ROOT)
+    val trimmed = baseUrl.trim()
+    return if (!trimmed.startsWith("http://", true) && !trimmed.startsWith("https://", true)) {
+        "https://$trimmed".lowercase(Locale.ROOT)
+    } else {
+        //明文 http 只在回环地址上保留，其余一律升级为 https：这里之后就要发密码了
+        upgradeToHttpsIfPlaintext(trimmed).lowercase(Locale.ROOT)
+    }
 }
 
 /**

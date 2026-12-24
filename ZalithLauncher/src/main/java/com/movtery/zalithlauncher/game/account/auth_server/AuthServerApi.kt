@@ -31,6 +31,7 @@ import com.movtery.zalithlauncher.game.account.auth_server.models.AuthResult
 import com.movtery.zalithlauncher.game.account.auth_server.models.Refresh
 import com.movtery.zalithlauncher.game.account.parseLoginApiError
 import com.movtery.zalithlauncher.path.GLOBAL_CLIENT
+import com.movtery.zalithlauncher.utils.network.requireSecureEndpoint
 import com.movtery.zalithlauncher.utils.network.safeBodyAsJson
 import com.movtery.zalithlauncher.utils.network.safeBodyAsText
 import com.movtery.zalithlauncher.utils.string.toUuidStr
@@ -144,7 +145,7 @@ class AuthServerApi(private var baseUrl: String) {
         requireBaseUrl(context)
 
         return withContext(Dispatchers.IO) {
-            val response = GLOBAL_CLIENT.post("$baseUrl/authserver/validate") {
+            val response = GLOBAL_CLIENT.post(secureUrl("/authserver/validate")) {
                 contentType(ContentType.Application.Json)
                 expectSuccess = false
                 setBody(
@@ -176,12 +177,22 @@ class AuthServerApi(private var baseUrl: String) {
         }
     }
 
+    /**
+     * 密码与令牌只会发往 https，或者本机回环上的明文地址。
+     * 用户可以把任意地址填进认证服务器列表，这一层不接受明文 http。
+     */
+    private fun secureUrl(path: String): String = try {
+        requireSecureEndpoint(baseUrl + path, "Auth server")
+    } catch (e: IllegalArgumentException) {
+        throw IOException(e.message, e)
+    }
+
     private suspend fun requestAuth(
         data: String,
         url: String,
         stage: LoginStage
     ): AuthResult = withContext(Dispatchers.IO) {
-        val response = GLOBAL_CLIENT.post(baseUrl + url) {
+        val response = GLOBAL_CLIENT.post(secureUrl(url)) {
             contentType(ContentType.Application.Json)
             expectSuccess = false
             setBody(data)

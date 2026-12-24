@@ -62,6 +62,12 @@ import java.util.concurrent.TimeUnit
 private const val TAG = "OfflineYggdrasil"
 
 /**
+ * 离线皮肤服务器只服务本机游戏进程，绑定回环地址。
+ * 绑定 0.0.0.0 会让同一网络里的任何人都能读到角色信息，也没有任何理由需要这样。
+ */
+internal const val OFFLINE_YGGDRASIL_BIND_HOST = "127.0.0.1"
+
+/**
  * 离线账号 Yggdrasil 服务器，用于本地加载玩家皮肤、披风
  * [Reference from HMCL](https://github.com/HMCL-dev/HMCL/blob/15e490f/HMCLCore/src/main/java/org/jackhuang/hmcl/auth/offline/YggdrasilServer.java)
  */
@@ -83,7 +89,7 @@ class OfflineYggdrasilServer(
     private var server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
 
     fun start() {
-        server = embeddedServer(CIO, port = port) {
+        server = embeddedServer(CIO, host = OFFLINE_YGGDRASIL_BIND_HOST, port = port) {
             install(ContentNegotiation) {
                 json(Json {
                     prettyPrint = true
@@ -146,6 +152,11 @@ class OfflineYggdrasilServer(
         isServerRunning = false
         server?.stop(1000, 5000)
         serverStartedLatch.countDown()
+    }
+
+    /** 服务器实际绑定的地址，用来确认它没有暴露到回环之外 */
+    internal fun boundHosts(): List<String> = runBlocking {
+        runCatching { server?.engine?.resolvedConnectors()?.map { it.host } ?: emptyList() }.getOrElse { emptyList() }
     }
 
     fun getPort(): Int? {

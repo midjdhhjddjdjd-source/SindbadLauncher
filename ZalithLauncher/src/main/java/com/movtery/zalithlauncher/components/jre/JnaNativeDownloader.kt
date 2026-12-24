@@ -87,20 +87,30 @@ suspend fun ensureJnaNative(gameManifests: List<GameManifest>) {
         abi = abi,
         aarFile = aarFile,
         downloadRoot = downloadRoot,
-        aarUrls = aarUrl.mapBMCLMirrorUrls()
+        aarUrls = aarUrl.mapBMCLMirrorUrls(),
+        //哈希只从官方仓库取，镜像只负责字节
+        hashUrls = listOf("$aarUrl.sha1")
     )
     Logger.info(TAG, "JNA native prepared: $libraryVersion -> $nativeVersion ($abi)")
 }
 
+/**
+ * 下载并校验 JNA 的 AAR。
+ *
+ * @param aarUrls 实际下载字节的地址，可能是镜像
+ * @param hashUrls 期望哈希的地址，必须来自与 [aarUrls] 不同的来源（官方 Maven Central）。
+ *        从同一个镜像取哈希等于没有校验：镜像同时给出字节和"正确的"哈希。
+ */
 internal suspend fun downloadJnaNative(
     libraryVersion: String,
     abi: String,
     aarFile: File,
     downloadRoot: File,
-    aarUrls: List<String>
+    aarUrls: List<String>,
+    hashUrls: List<String>
 ) {
-    // 拉取 jna 的 sha1
-    val sha1 = fetchStringFromUrls(aarUrls.map { "$it.sha1" }).let { response ->
+    // 拉取 jna 的 sha1（不与字节同源）
+    val sha1 = fetchStringFromUrls(hashUrls).let { response ->
         SHA1_PATTERN.find(response)?.value
             ?: throw IOException("Invalid SHA-1 response for JNA AAR: $libraryVersion")
     }

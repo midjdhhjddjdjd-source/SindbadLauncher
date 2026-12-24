@@ -297,6 +297,8 @@ class LaunchArgs(
         }
 
         val jvmArgs = gameManifest.arguments?.jvm
+            //启动清单可能来自整合包：先去掉注入与内存类参数，再处理路径
+            ?.mapNotNull { arg -> (arg as? String)?.let { sanitizePackJvmArg(it) } }
             ?.mapNotNull { it.processJvmArg() }
             ?.toTypedArray()
             ?: emptyArray()
