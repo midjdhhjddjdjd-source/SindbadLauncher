@@ -1,0 +1,50 @@
+name: Vulkan image probe (no build, no publish)
+
+# 只回答一个问题：这一版模拟器镜像报告的是什么 Vulkan 版本。
+# Minecraft 26.4 的 Vulkan 后端无条件按 1.2 建实例，低于 1.2 直接被拒，
+# 所以先按版本号筛镜像，扩展和特性等过了这一关再枚举。
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34, 35]
+        gpu: [swiftshader_indirect, host]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Boot api-${{ matrix.api }} with ${{ matrix.gpu }} and read the Vulkan version
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
+          script: |
+            OUT="vulkan-api${{ matrix.api }}-${{ matrix.gpu }}.txt"
+            echo "=== api ${{ matrix.api }} gpu ${{ matrix.gpu }}" > "$OUT"
+            adb shell getprop | grep -i vulkan >> "$OUT" 2>&1 || echo "(no vulkan property)" >> "$OUT"
+            adb shell pm list features | grep -i vulkan >> "$OUT" 2>&1 || echo "(no vulkan feature)" >> "$OUT"
+            adb shell 'ls -l /vendor/lib64/hw/vulkan.* 2>/dev/null' >> "$OUT" 2>&1 || echo "(no vulkan hal)" >> "$OUT"
+            adb shell 'cat /vendor/etc/vulkan/icd.d/*.json 2>/dev/null' >> "$OUT" 2>&1 || true
+            cat "$OUT"
+
+      - name: Upload the probe output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vulkan-probe-api${{ matrix.api }}-${{ matrix.gpu }}
+          path: vulkan-api${{ matrix.api }}-${{ matrix.gpu }}.txt
