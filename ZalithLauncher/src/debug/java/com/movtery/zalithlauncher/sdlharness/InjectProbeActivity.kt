@@ -21,6 +21,10 @@ class InjectProbeActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // HarnessBridge 的三个 native 在 libpojavexec 里，启动器是懒加载它的，
+        // 所以这里先自己加载：不加载就是 UnsatisfiedLinkError（上一轮就是这么死的）。
+        runCatching { System.loadLibrary("pojavexec") }
+            .onFailure { Log.w(TAG, "[SDLHARNESS] loadLibrary(pojavexec) failed: ${it.message}") }
         Log.w(TAG, "[SDLHARNESS] INJECT PROBE: our Activity, our SurfaceView, no SDLActivity. " +
             "SDL gets its JavaVM, activity class and window injected.")
 
@@ -38,10 +42,15 @@ class InjectProbeActivity : AppCompatActivity() {
                 started = true
                 git.mojo.sdl.SdlHost.set(this@InjectProbeActivity, holder.surface)
 
-                val vm = git.mojo.sdl.HarnessBridge.nativeJavaVM()
-                val clazz = git.mojo.sdl.HarnessBridge.nativeGlobalRef(git.mojo.sdl.SdlHost::class.java)
-                val activity = git.mojo.sdl.HarnessBridge.nativeGlobalRef(this@InjectProbeActivity)
-                val window = git.mojo.sdl.HarnessBridge.nativeWindowFromSurface(holder.surface)
+                // 每个 native 单独 runCatching：一个没注册只让这一项变成 0，不至于让回调线程崩掉
+                val vm = runCatching { git.mojo.sdl.HarnessBridge.nativeJavaVM() }
+                    .getOrElse { Log.e(TAG, "[SDLHARNESS] nativeJavaVM failed: ${it.message}"); 0L }
+                val clazz = runCatching { git.mojo.sdl.HarnessBridge.nativeGlobalRef(git.mojo.sdl.SdlHost::class.java) }
+                    .getOrElse { Log.e(TAG, "[SDLHARNESS] nativeGlobalRef(class) failed: ${it.message}"); 0L }
+                val activity = runCatching { git.mojo.sdl.HarnessBridge.nativeGlobalRef(this@InjectProbeActivity) }
+                    .getOrElse { Log.e(TAG, "[SDLHARNESS] nativeGlobalRef(activity) failed: ${it.message}"); 0L }
+                val window = runCatching { git.mojo.sdl.HarnessBridge.nativeWindowFromSurface(holder.surface) }
+                    .getOrElse { Log.e(TAG, "[SDLHARNESS] nativeWindowFromSurface failed: ${it.message}"); 0L }
                 Log.i(TAG, "[SDLHARNESS] inject values: vm=$vm class=$clazz activity=$activity window=$window " +
                     "surfaceValid=${holder.surface.isValid}")
 
