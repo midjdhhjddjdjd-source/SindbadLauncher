@@ -20,8 +20,10 @@ jobs:
 
       - name: Start the adb server before the emulator does
         run: |
-          adb start-server
-          adb devices
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$ADB" start-server
+          "$ADB" devices
 
       - name: Enable KVM for the emulator
         run: |
