@@ -1,5 +1,5 @@
 --- a/src/core/android/SDL_android.c	2026-12-24 04:18:17.163860778 +0200
-+++ b/src/core/android/SDL_android.c	2026-12-24 04:57:15.964628151 +0200
++++ b/src/core/android/SDL_android.c	2026-12-24 08:58:50.104841057 +0200
 @@ -178,6 +178,11 @@
  static SDL_Condition *Android_WindowCondition = NULL;
  static SDL_AtomicInt Android_WindowAvailable;
@@ -12,7 +12,7 @@
  // Java class SDLActivity
  JNIEXPORT jstring JNICALL SDL_JAVA_INTERFACE(nativeGetVersion)(
      JNIEnv *env, jclass cls);
-@@ -792,6 +797,67 @@
+@@ -792,6 +797,70 @@
  #endif
  }
  
@@ -23,6 +23,9 @@
 +SDL_DECLSPEC int SDL_Android_InjectJNI(JavaVM *vm, jobject activityClassGlobal, jobject activityGlobal)
 +{
 +    JNIEnv *env = NULL;
++
++    __android_log_print(ANDROID_LOG_INFO, "SDL", "Sindbad: InjectJNI enter vm=%p class=%p activity=%p",
++                        (void *)vm, (void *)activityClassGlobal, (void *)activityGlobal);
 +
 +    if (!vm || !activityClassGlobal) {
 +        return -1;
@@ -80,7 +83,7 @@
  #ifndef SDL_AUDIO_DISABLED
  // Audio support
  // Audio initialization -- called before SDL_main() to initialize JNI bindings
-@@ -2925,7 +2991,13 @@
+@@ -2925,7 +2994,13 @@
  {
      ANativeWindow *anw = NULL;
      jobject s;
@@ -95,7 +98,7 @@
  
      s = (*env)->CallStaticObjectMethod(env, mActivityClass, midGetNativeSurface);
      if (s) {
-@@ -2940,6 +3012,10 @@
+@@ -2940,6 +3015,10 @@
      ANativeWindow *anw = NULL;
      jobject s;
  

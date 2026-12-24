@@ -67,5 +67,20 @@ for pulled in jvm-*; do
   grep -a 'SDLHARNESS' "$pulled" || true
 done
 
+# JVM 崩溃时 hs_err 写在 .minecraft 里，只有它能说明崩溃帧
+adb shell 'ls /sdcard/Android/data/com.sindbad.launcher.app.debug/files/.minecraft/hs_err_* 2>/dev/null' > /tmp/hs_err_list.txt || true
+cat /tmp/hs_err_list.txt
+while read -r remote; do
+  [ -n "$remote" ] || continue
+  adb pull "$remote" "hs_err-$(basename "$remote")" >/dev/null 2>&1 || true
+done < /tmp/hs_err_list.txt
+for pulled in hs_err-*; do
+  [ -f "$pulled" ] || continue
+  echo "=== $pulled (first 80 lines)"
+  head -80 "$pulled"
+  echo "=== $pulled (native frames)"
+  sed -n '/Native frames/,/Java frames/p' "$pulled" | head -30
+done
+
 echo "=== process state"
 adb shell pidof com.sindbad.launcher.app.debug || echo "app process gone"
