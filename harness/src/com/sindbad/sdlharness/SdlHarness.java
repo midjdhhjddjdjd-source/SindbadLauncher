@@ -165,13 +165,31 @@ public final class SdlHarness {
                 out.type(SDLEvents.SDL_EVENT_USER);
                 boolean pushed = SDLEvents.SDL_PushEvent(out);
                 log("step=push_event ok=" + pushed);
-                SDLEvents.SDL_PumpEvents();
-                SDL_Event in = SDL_Event.calloc(stack);
-                boolean polled = SDLEvents.SDL_PollEvent(in);
-                int type = polled ? in.type() : -1;
-                log("step=poll_event count=" + polled + " type=" + type);
-                if (type != SDLEvents.SDL_EVENT_USER) {
-                    log("RESULT FAIL step=poll_event type=" + type);
+                // 建窗口本身会先产生窗口事件，所以排空队列直到看到我们自己压的那个
+                int type = -1;
+                boolean sawUser = false;
+                for (int i = 0; i < 200; i++) {
+                    SDLEvents.SDL_PumpEvents();
+                    SDL_Event in = SDL_Event.calloc(stack);
+                    boolean polled = SDLEvents.SDL_PollEvent(in);
+                    if (!polled) {
+                        try {
+                            Thread.sleep(10L);
+                        } catch (InterruptedException ignored) {
+                            Thread.currentThread().interrupt();
+                        }
+                        continue;
+                    }
+                    type = in.type();
+                    log("step=poll_event #" + i + " type=" + type);
+                    if (type == SDLEvents.SDL_EVENT_USER) {
+                        sawUser = true;
+                        break;
+                    }
+                }
+                log("step=poll_event sawUserEvent=" + sawUser);
+                if (!sawUser) {
+                    log("RESULT FAIL step=poll_event no user event, last type=" + type);
                     return;
                 }
             }

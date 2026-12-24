@@ -48,7 +48,11 @@ echo "harness activity: $HARNESS_ACTIVITY"
 adb shell am start -n "com.sindbad.launcher.app.debug/$HARNESS_ACTIVITY" \
   || echo "RESULT FAIL harness activity did not start"
 
-sleep 150
+# 趁 JVM 还活着截一张：窗口如果真的建出来了，这里能看到
+sleep 60
+adb exec-out screencap -p > sdl-harness-screen.png 2>/dev/null || true
+ls -l sdl-harness-screen.png 2>/dev/null || echo "RESULT NOTE no screenshot"
+sleep 90
 
 adb logcat -d > logcat.txt
 echo "=== [SDLHARNESS] lines from logcat"

@@ -149,5 +149,6 @@ jobs:
             jli-pulled.txt
             jvm-*
             hs_err-*
+            sdl-harness-screen.png
             mojosdl-out/libSDL3-x86_64.so
 
