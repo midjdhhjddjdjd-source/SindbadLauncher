@@ -35,6 +35,7 @@ import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.file.ensureDirectory
 import com.movtery.zalithlauncher.utils.file.extractEntryToFile
 import com.movtery.zalithlauncher.utils.file.readText
+import com.movtery.zalithlauncher.utils.file.resolveInside
 import com.movtery.zalithlauncher.utils.json.merge
 import com.movtery.zalithlauncher.utils.json.parseToJson
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -119,7 +120,9 @@ private suspend fun analyseNewForge(
                 for (library in libraryList) {
                     val path = artifactToPath(library) ?: continue
                     zip.getEntry("maven/$path")?.let { entry ->
+                        // 安装器 profile 里的路径不可信，落点必须在 libraries 目录内
                         val dest = File(tempMinecraftFolder, "libraries/$path")
+                            .resolveInside(File(tempMinecraftFolder, "libraries")) ?: return@let
                         zip.extractEntryToFile(entry, dest)
                     }
                 }
@@ -129,6 +132,7 @@ private suspend fun analyseNewForge(
                 val libraryPath = getLibraryPath(path.asString)
                 zip.getEntry("maven/$libraryPath")?.let { entry ->
                     val dest = File(tempMinecraftFolder, "libraries/$libraryPath")
+                        .resolveInside(File(tempMinecraftFolder, "libraries")) ?: return@let
                     zip.extractEntryToFile(entry, dest)
                 }
             }

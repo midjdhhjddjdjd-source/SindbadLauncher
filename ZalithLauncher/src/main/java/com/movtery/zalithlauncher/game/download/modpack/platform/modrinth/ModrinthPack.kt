@@ -31,6 +31,7 @@ import com.movtery.zalithlauncher.transfer.mrpack.MrPackRules
 import com.movtery.zalithlauncher.game.download.modpack.platform.PackPlatform
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.file.copyDirectoryContents
+import com.movtery.zalithlauncher.utils.file.resolveInside
 import java.io.File
 
 /**
@@ -62,6 +63,10 @@ class ModrinthPack(
             if (!MrPackRules.isSafePath(manifestFile.path)) {
                 throw PackNotSupportedException(UnsupportedPackReason.UnsafePath)
             }
+            // 光看字符串还不够：符号链接和平台差异只有解析成真实路径才看得见。
+            // 落点必须真的在实例目录里，否则整包拒绝，理由和上面同一条。
+            val outputFile = File(targetFolder, manifestFile.path).resolveInside(targetFolder)
+                ?: throw PackNotSupportedException(UnsupportedPackReason.UnsafePath)
             // 只认 https：明文 http 拉一个要装进游戏的 jar，等于把内容交给路上任何人改。
             // 镜像替换在这之后做，它换出来的地址仍然是 https。
             val secureDownloads = manifestFile.downloads
@@ -71,7 +76,7 @@ class ModrinthPack(
             }
 
             ModFile(
-                outputFile = File(targetFolder, manifestFile.path),
+                outputFile = outputFile,
                 downloadUrls = secureDownloads.toTypedArray().mapMCIMMirrorUrls(),
                 sha1 = manifestFile.hashes.sha1,
                 sha512 = manifestFile.hashes.sha512

@@ -35,6 +35,7 @@ import com.movtery.zalithlauncher.game.download.modpack.platform.PackPlatform
 import com.movtery.zalithlauncher.game.version.installed.VersionFolders
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.file.copyDirectoryContents
+import com.movtery.zalithlauncher.utils.file.resolveInside
 import com.movtery.zalithlauncher.utils.logging.Logger
 import java.io.File
 import java.io.FileNotFoundException
@@ -96,8 +97,12 @@ class CurseForgePack(
                                     File(targetFolder, folderName)
                                 } ?: modsFolder
 
+                            // 平台给的文件名同样不可信：落点必须真的在目标目录里
+                            val outputFile = File(folder, fileName).resolveInside(folder)
+                                ?: throw IOException("Illegal file name from platform: $fileName")
+
                             ModFile(
-                                outputFile = File(folder, fileName),
+                                outputFile = outputFile,
                                 downloadUrls = url.mapMCIMMirrorUrls(),
                                 sha1 = version.getSHA1()
                             )
@@ -112,7 +117,9 @@ class CurseForgePack(
                 )
             } else {
                 ModFile(
-                    outputFile = File(modsFolder, manifestFile.fileName),
+                    // 清单里的文件名不可信，落点必须在 mods 目录内
+                    outputFile = File(modsFolder, manifestFile.fileName).resolveInside(modsFolder)
+                        ?: throw IOException("Illegal file name in manifest: ${manifestFile.fileName}"),
                     downloadUrls = listOf(manifestFile.getFileUrl()!!)
                 )
             }

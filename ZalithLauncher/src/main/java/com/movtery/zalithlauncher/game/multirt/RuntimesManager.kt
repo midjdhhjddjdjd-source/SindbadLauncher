@@ -25,6 +25,7 @@ import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.file.child
 import com.movtery.zalithlauncher.utils.file.ensureDirectory
 import com.movtery.zalithlauncher.utils.file.ensureParentDirectory
+import com.movtery.zalithlauncher.utils.file.resolveInside
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.math.findNearestPositive
 import com.movtery.zalithlauncher.utils.string.compareVersion
@@ -345,14 +346,31 @@ object RuntimesManager {
                 val tarEntryName = tarEntry.name
                 updateProgress(R.string.generic_unpacking, arrayOf(tarEntryName))
 
-                val destPath = File(dest, tarEntryName).ensureParentDirectory()
+                // 条目名不可信：解析符号链接和 .. 之后必须仍在 dest 内。
+                // 这样先放一个指向外部的符号链接、再用后一个条目顺着它写出去的两步攻击也会被拦下。
+                val rawPath = File(dest, tarEntryName)
+                val destPath = rawPath.resolveInside(dest)
+                if (destPath == null) {
+                    Logger.warning(TAG, "Skipped tar entry outside destination: $tarEntryName")
+                    return@forEach
+                }
+                destPath.ensureParentDirectory()
 
                 when {
                     tarEntry.isSymbolicLink -> try {
-                        if (destPath.exists()) destPath.delete()
-                        Os.symlink(tarEntry.linkName, destPath.absolutePath)
+                        // 符号链接的目标解析后也必须在 dest 内；包内的相对链接不受影响
+                        val linkFile = File(tarEntry.linkName)
+                        val linkTarget = if (linkFile.isAbsolute) linkFile
+                        else File(destPath.parentFile, tarEntry.linkName)
+                        if (linkTarget.resolveInside(dest) == null) {
+                            Logger.warning(TAG, "Skipped symbolic link outside destination: $tarEntryName -> ${tarEntry.linkName}")
+                        } else {
+                            // 链接要落在条目名指定的原始位置，不能换成解析后的规范路径
+                            if (rawPath.exists()) rawPath.delete()
+                            Os.symlink(tarEntry.linkName, rawPath.absolutePath)
+                        }
                     } catch (e: Throwable) {
-                        Logger.warning(TAG, "Failed to create symbolic link: ${destPath.absolutePath} -> ${tarEntry.linkName} (${e.message})")
+                        Logger.warning(TAG, "Failed to create symbolic link: ${rawPath.absolutePath} -> ${tarEntry.linkName} (${e.message})")
                     }
 
                     tarEntry.isDirectory -> destPath.ensureDirectory()
