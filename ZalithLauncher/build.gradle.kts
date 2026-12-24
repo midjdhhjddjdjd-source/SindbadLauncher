@@ -575,9 +575,58 @@ val verifyVendoredBinaries = tasks.register("verifyVendoredBinaries") {
     }
 }
 
+// MobileGlues 的渲染器二进制必须能说出来源：这四个哈希是官方 V2.0.1.1 发布
+// （MobileGL-Dev/MobileGlues-release，MobileGlues_2.0.1.1.apk）里对应 ABI 的 libmobileglues.so。
+// 换二进制就得同时改这里，否则构建失败——一个来源不明的渲染器二进制不应该悄悄进包。
+val mobileGluesOfficialSha256 = mapOf(
+    "arm64-v8a" to "c50a436eac5f70a77cd446ebbe1978dd6c2bb4089b1bf4468020a09a9f169fbc",
+    "armeabi-v7a" to "ebee53e7fe17ecc33216836acdaa3991aacafbb017e4bd4d003b19d4ebdbb6a2",
+    "x86" to "510adb82b309b598632f71a07e346b7fe86b00d04e6fc502bdbb37f6fa7a2844",
+    "x86_64" to "e5d2b01b427658b4e365a474e6de97832b37fb6158e374336520e46a2dc362f0"
+)
+
+val verifyMobileGluesBuild = tasks.register("verifyMobileGluesBuild") {
+    group = "verification"
+    description = "Fails when the bundled MobileGlues native libraries are not the official V2.0.1.1 build."
+    val aar = rootProject.file("ZalithLauncher/libs/MobileGlues-release.aar")
+    onlyIf { aar.isFile }
+    doLast {
+        java.util.zip.ZipFile(aar).use { zip ->
+            val mismatched = mutableListOf<String>()
+            mobileGluesOfficialSha256.forEach { (abi, expected) ->
+                val entry = zip.getEntry("jni/$abi/libmobileglues.so")
+                if (entry == null) {
+                    mismatched += "$abi: missing from the AAR"
+                    return@forEach
+                }
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                zip.getInputStream(entry).use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        digest.update(buffer, 0, read)
+                    }
+                }
+                val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                if (actual != expected) {
+                    mismatched += "$abi: expected $expected, found $actual"
+                }
+            }
+            if (mismatched.isNotEmpty()) {
+                throw GradleException(
+                    "The bundled MobileGlues build is not the official V2.0.1.1 release:\n" +
+                        mismatched.joinToString("\n")
+                )
+            }
+        }
+    }
+}
+
 tasks.named("preBuild") {
     dependsOn(cargoBuildFmHash)
     dependsOn(verifyVendoredBinaries)
+    dependsOn(verifyMobileGluesBuild)
 }
 
 // ---- Horizon-Android 引擎（MIT，实验性第二引擎）----
