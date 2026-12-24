@@ -280,9 +280,10 @@ public final class SdlHarness {
                 // 这里等它出现，证明注入窗口的输入路径真的通
                 boolean sawMouse = false;
                 long mouseDeadline = System.currentTimeMillis() + 20000L;
+                //事件对象只分配一次：每轮都 calloc 会把 MemoryStack 用尽（OutOfMemoryError: Out of stack space）
+                SDL_Event in = SDL_Event.calloc(stack);
                 for (int i = 0; i < 4000; i++) {
                     SDLEvents.SDL_PumpEvents();
-                    SDL_Event in = SDL_Event.calloc(stack);
                     boolean polled = SDLEvents.SDL_PollEvent(in);
                     if (!polled) {
                         try {
