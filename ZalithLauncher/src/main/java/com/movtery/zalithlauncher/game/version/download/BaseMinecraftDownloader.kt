@@ -30,6 +30,8 @@ import com.movtery.zalithlauncher.game.versioninfo.models.GameManifest
 import com.movtery.zalithlauncher.game.versioninfo.models.VersionManifest.Version
 import com.movtery.zalithlauncher.utils.file.ensureDirectory
 import com.movtery.zalithlauncher.utils.file.ensureParentDirectory
+import com.movtery.zalithlauncher.utils.file.resolveInside
+import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.string.isNotEmptyOrBlank
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -181,7 +183,13 @@ class BaseMinecraftDownloader(
                         "https://libraries.minecraft.net/$artifactPath"
                     }
 
-                scheduleDownload(url.mapBMCLMirrorUrls(), sha1, File(targetDir, artifactPath), size, isDownloadable)
+                // 清单里的库路径不可信：落点必须真的在目标目录里
+                val targetFile = File(targetDir, artifactPath).resolveInside(targetDir)
+                if (targetFile == null) {
+                    Logger.warning(DOWNLOADER_TAG, "Skipped library outside target dir: ${library.name}")
+                    return@forEach
+                }
+                scheduleDownload(url.mapBMCLMirrorUrls(), sha1, targetFile, size, isDownloadable)
             }
         }
     }
