@@ -1,5 +1,5 @@
 --- a/src/core/android/SDL_android.c	2026-12-24 04:18:17.163860778 +0200
-+++ b/src/core/android/SDL_android.c	2026-12-24 04:18:17.158723902 +0200
++++ b/src/core/android/SDL_android.c	2026-12-24 04:57:15.964628151 +0200
 @@ -178,6 +178,11 @@
  static SDL_Condition *Android_WindowCondition = NULL;
  static SDL_AtomicInt Android_WindowAvailable;
@@ -20,7 +20,7 @@
 + * which loaded its own copy of libSDL3 give it the Android JNI state and the
 + * window, so SDL can run without SDLActivity. Both are exported through
 + * src/dynapi/SDL_dynapi.sym. Return 0 on success, negative on failure. */
-+int SDL_Android_InjectJNI(JavaVM *vm, jobject activityClassGlobal, jobject activityGlobal)
++SDL_DECLSPEC int SDL_Android_InjectJNI(JavaVM *vm, jobject activityClassGlobal, jobject activityGlobal)
 +{
 +    JNIEnv *env = NULL;
 +
@@ -63,7 +63,7 @@
 +    return 0;
 +}
 +
-+int SDL_Android_InjectWindow(ANativeWindow *window)
++SDL_DECLSPEC int SDL_Android_InjectWindow(ANativeWindow *window)
 +{
 +    if (!window) {
 +        return -1;
