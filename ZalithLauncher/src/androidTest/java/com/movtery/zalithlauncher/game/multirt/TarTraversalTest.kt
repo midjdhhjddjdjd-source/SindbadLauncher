@@ -60,7 +60,7 @@ class TarTraversalTest {
     }
 
     @Test
-    fun `a normal runtime archive is extracted as before`() = runBlocking {
+    fun normalArchiveIsExtracted() = runBlocking {
         val dest = tempDir("tar-normal")
         val archive = tarXz(
             listOf(
@@ -76,7 +76,7 @@ class TarTraversalTest {
     }
 
     @Test
-    fun `an entry climbing out of the destination is refused`() = runBlocking {
+    fun entryClimbingOutIsRefused() = runBlocking {
         val dest = tempDir("tar-hostile")
         val escaped = File(dest.parentFile, "escaped.txt")
         escaped.delete()
@@ -88,7 +88,7 @@ class TarTraversalTest {
     }
 
     @Test
-    fun `a hostile entry does not stop the rest of the archive`() = runBlocking {
+    fun hostileEntryDoesNotStopTheArchive() = runBlocking {
         val dest = tempDir("tar-mixed")
         val escaped = File(dest.parentFile, "mixed-escaped.txt")
         escaped.delete()
