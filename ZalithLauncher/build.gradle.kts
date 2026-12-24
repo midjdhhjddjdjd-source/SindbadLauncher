@@ -591,7 +591,7 @@ val verifyMobileGluesBuild = tasks.register("verifyMobileGluesBuild") {
     val aar = rootProject.file("ZalithLauncher/libs/MobileGlues-release.aar")
     onlyIf { aar.isFile }
     doLast {
-        java.util.zip.ZipFile(aar).use { zip ->
+        ZipFile(aar).use { zip ->
             val mismatched = mutableListOf<String>()
             mobileGluesOfficialSha256.forEach { (abi, expected) ->
                 val entry = zip.getEntry("jni/$abi/libmobileglues.so")
@@ -599,7 +599,7 @@ val verifyMobileGluesBuild = tasks.register("verifyMobileGluesBuild") {
                     mismatched += "$abi: missing from the AAR"
                     return@forEach
                 }
-                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                val digest = MessageDigest.getInstance("SHA-256")
                 zip.getInputStream(entry).use { input ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
