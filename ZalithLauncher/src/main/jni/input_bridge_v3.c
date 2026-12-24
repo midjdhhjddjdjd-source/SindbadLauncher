@@ -880,8 +880,13 @@ static uint32_t sdlPrimaryWindowId(void) {
     if (sdlGetWindowsFn == NULL || sdlGetWindowIdFn == NULL) return 0;
     void *windows[1] = { NULL };
     int count = sdlGetWindowsFn(windows, 1);
-    if (count <= 0 || windows[0] == NULL) return 0;
-    return sdlGetWindowIdFn(windows[0]);
+    if (count <= 0 || windows[0] == NULL) {
+        LOG_TO_I("<%s> pointer input: no SDL window visible from this side (count=%d)", "SDL", count);
+        return 0;
+    }
+    uint32_t id = sdlGetWindowIdFn(windows[0]);
+    LOG_TO_I("<%s> pointer input: window count=%d id=%u", "SDL", count, id);
+    return id;
 }
 
 static void pushMouseMotion(float x, float y, uint32_t buttonState) {
@@ -896,7 +901,8 @@ static void pushMouseMotion(float x, float y, uint32_t buttonState) {
     motion->state = buttonState;
     motion->x = x;
     motion->y = y;
-    sdlPushEventFn(buffer);
+    bool pushed = sdlPushEventFn(buffer);
+    LOG_TO_I("<%s> pointer input: push motion (%f,%f) window=%u pushed=%d", "SDL", x, y, motion->windowID, pushed ? 1 : 0);
 }
 
 static void pushMouseButton(int button, bool pressed, float x, float y) {
