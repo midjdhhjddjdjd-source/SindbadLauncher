@@ -34,7 +34,9 @@ class AccountSecretCodecTest {
 
     private fun key(): SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
 
-    private fun codec(): AccountSecretCodec = AccountSecretCodec(SecretBox(keyProvider = { key() }))
+    /** 一把钥匙一个 codec：keyProvider 每次调用都会重新取密钥，不能在里面新生成 */
+    private fun codec(key: SecretKey = key()): AccountSecretCodec =
+        AccountSecretCodec(SecretBox(keyProvider = { key }))
 
     private fun account() = Account(
         uniqueUUID = "uuid-1",
