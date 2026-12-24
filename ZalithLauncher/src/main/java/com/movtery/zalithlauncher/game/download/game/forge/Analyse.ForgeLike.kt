@@ -46,6 +46,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
 private const val TAG = "Analyse.ForgeLike"
@@ -109,6 +110,7 @@ internal suspend fun readInstallerProfile(
         val installProfileString = zip.readText("install_profile.json")
         val versionString = zip.readText("version.json")
 
+        val librariesRoot = File(tempMinecraftFolder, "libraries")
         val installProfile = installProfileString.parseToJson()
         installProfile["libraries"]?.takeIf { it.isJsonArray }?.let { libraries ->
             val libraryList: List<GameManifest.Library> =
@@ -117,8 +119,9 @@ internal suspend fun readInstallerProfile(
             for (library in libraryList) {
                 val path = artifactToPath(library) ?: continue
                 zip.getEntry("maven/$path")?.let { entry ->
-                    // 安装器 profile 里的路径不可信；extractEntryToFile 自己保证落点仍在 libraries 内
-                    zip.extractEntryToFile(entry, File(tempMinecraftFolder, "libraries"), path)
+                    // 安装器 profile 里的路径不可信；extractEntryToFile 保证落点仍在 libraries 内。
+                    // 越界的条目只跳过这一个，其余正常库照旧装出来。
+                    extractIntoLibraries(zip, entry, librariesRoot, path)
                 }
             }
         }
@@ -126,11 +129,25 @@ internal suspend fun readInstallerProfile(
         installProfile["path"]?.takeIf { it.isJsonPrimitive }?.let { path ->
             val libraryPath = getLibraryPath(path.asString)
             zip.getEntry("maven/$libraryPath")?.let { entry ->
-                zip.extractEntryToFile(entry, File(tempMinecraftFolder, "libraries"), libraryPath)
+                extractIntoLibraries(zip, entry, librariesRoot, libraryPath)
             }
         }
 
         installProfile to versionString
+    }
+}
+
+/**
+ * 把安装器自带的一个库条目解到 `libraries/` 下。
+ *
+ * 落点越界时只跳过这一个条目：安装器 profile 是第三方数据，一条坏路径不应该让整次安装失败，
+ * 但也不能把任何东西写到 `libraries/` 外面去。
+ */
+private fun extractIntoLibraries(zip: ZipFile, entry: ZipEntry, librariesRoot: File, relativePath: String) {
+    try {
+        zip.extractEntryToFile(entry, librariesRoot, relativePath)
+    } catch (e: SecurityException) {
+        Logger.warning(TAG, "Skipping a library that would land outside libraries/: $relativePath")
     }
 }
 
