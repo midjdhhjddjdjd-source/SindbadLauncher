@@ -124,6 +124,26 @@ class ProbeActivity : git.mojo.sdl.SDLActivity() {
      * decorView 的尺寸。android.view.Surface 本身不公开 width/height，
      * 而他们的 SDLSurface 就是 content view，所以 decorView 的尺寸就是 surface 的尺寸。
      */
+    /**
+     * 从 ART 这边看 libSDL3 被映射了几次。和 harness 在 JVM 里读到的那份对照：
+     * 两个不同的 r-xp 基址就说明进程里有两个库实例，各自有自己的 mJavaVM。
+     */
+    private fun logSdlMapsFromActivity(label: String) {
+        runCatching {
+            val bases = sortedSetOf<String>()
+            var lines = 0
+            File("/proc/self/maps").forEachLine { line ->
+                if (line.contains("libSDL3")) {
+                    lines++
+                    Log.i(TAG, "[SDLHARNESS] artmap $label| $line")
+                    val parts = line.trim().split(Regex("\\s+"))
+                    if (parts.size > 1 && parts[1] == "r-xp") bases.add(parts[0].substringBefore("-"))
+                }
+            }
+            Log.i(TAG, "[SDLHARNESS] artmap $label: $lines line(s), distinct exec bases=${bases.size} $bases")
+        }.onFailure { Log.w(TAG, "[SDLHARNESS] artmap $label failed: ${it.message}") }
+    }
+
     private fun surfaceSize(): Pair<Int, Int> {
         val view = window.decorView
         return view.width to view.height
@@ -165,6 +185,9 @@ class ProbeActivity : git.mojo.sdl.SDLActivity() {
         started = true
         Log.i(TAG, "[SDLHARNESS] probe window ready, starting the game JVM")
         Log.i(TAG, "[SDLHARNESS] host state at start: ${hostState()}")
+        // JVM 起来之后再从这一侧数一次：两次 dlopen 会得到两个实例，这里的数字是证据
+        logSdlMapsFromActivity("at-start")
+        handler.postDelayed({ logSdlMapsFromActivity("after-5s") }, 5000)
         logSdlMappings("probe start")
         startHarness()
     }
