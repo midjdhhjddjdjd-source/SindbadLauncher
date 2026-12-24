@@ -150,5 +150,6 @@ jobs:
             jvm-*
             hs_err-*
             sdl-harness-screen.png
+            sdl-harness-screen2.png
             mojosdl-out/libSDL3-x86_64.so
 

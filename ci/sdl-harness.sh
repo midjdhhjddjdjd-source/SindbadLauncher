@@ -52,7 +52,11 @@ adb shell am start -n "com.sindbad.launcher.app.debug/$HARNESS_ACTIVITY" \
 sleep 60
 adb exec-out screencap -p > sdl-harness-screen.png 2>/dev/null || true
 ls -l sdl-harness-screen.png 2>/dev/null || echo "RESULT NOTE no screenshot"
-sleep 90
+# 20 秒后再截一张：两张颜色不同就说明 GL 循环一直在画，不是冻住的一帧
+sleep 20
+adb exec-out screencap -p > sdl-harness-screen2.png 2>/dev/null || true
+ls -l sdl-harness-screen2.png 2>/dev/null || echo "RESULT NOTE no second screenshot"
+sleep 70
 
 adb logcat -d > logcat.txt
 echo "=== [SDLHARNESS] lines from logcat"

@@ -109,6 +109,103 @@ public final class SdlHarness {
         }
     }
 
+    /** SDL 报告的 GL 属性：上下文是不是按我们要求建起来的，看这里而不是看返回值。 */
+    private static void logGlAttributes(long window) {
+        int[] attrs = {
+            SDLVideo.SDL_GL_CONTEXT_MAJOR_VERSION, SDLVideo.SDL_GL_CONTEXT_MINOR_VERSION,
+            SDLVideo.SDL_GL_CONTEXT_PROFILE_MASK, SDLVideo.SDL_GL_RED_SIZE, SDLVideo.SDL_GL_GREEN_SIZE,
+            SDLVideo.SDL_GL_BLUE_SIZE, SDLVideo.SDL_GL_ALPHA_SIZE, SDLVideo.SDL_GL_DEPTH_SIZE,
+            SDLVideo.SDL_GL_STENCIL_SIZE, SDLVideo.SDL_GL_DOUBLEBUFFER,
+        };
+        String[] names = {
+            "major", "minor", "profile_mask", "red", "green", "blue", "alpha", "depth", "stencil", "doublebuffer",
+        };
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            java.nio.IntBuffer out = stack.callocInt(1);
+            for (int i = 0; i < attrs.length; i++) {
+                out.put(0, 0);
+                boolean ok = SDLVideo.SDL_GL_GetAttribute(attrs[i], out);
+                log("step=gl_attr " + names[i] + " ok=" + ok + " value=" + out.get(0));
+            }
+        }
+    }
+
+    /**
+     * GL 字符串只能从当前上下文里问。GLES 的入口点是平台提供的，这里用反射拿，
+     * 免得给 harness 加一个编译期依赖；上下文本身仍然是 lwjgl-sdl 建的。
+     */
+    private static String glesString(int name) {
+        try {
+            Class<?> gles = Class.forName("android.opengl.GLES20");
+            Object value = gles.getMethod("glGetString", int.class).invoke(null, name);
+            return String.valueOf(value);
+        } catch (Throwable t) {
+            return "unavailable(" + t + ")";
+        }
+    }
+
+    private static void gles(String name, Class<?>[] signature, Object... args) {
+        try {
+            Class<?> gles = Class.forName("android.opengl.GLES20");
+            gles.getMethod(name, signature).invoke(null, args);
+        } catch (Throwable t) {
+            throw new IllegalStateException("GLES20." + name + " failed", t);
+        }
+    }
+
+    private static String fmt(float value) {
+        return String.format(java.util.Locale.US, "%.2f", value);
+    }
+
+    /**
+     * 转满整段截图窗口：每帧排空 SDL 事件、清成当前颜色、swap。
+     * 颜色随时间变化，这样两张截图颜色不同就说明循环是活的，不是冻住的一帧。
+     */
+    private static int runGlLoop(long window, int seconds) {
+        int frames = 0;
+        long end = System.currentTimeMillis() + seconds * 1000L;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            java.nio.IntBuffer widthBuf = stack.callocInt(1);
+            java.nio.IntBuffer heightBuf = stack.callocInt(1);
+            SDLVideo.SDL_GetWindowSize(window, widthBuf, heightBuf);
+            int width = widthBuf.get(0);
+            int height = heightBuf.get(0);
+            log("step=gl_viewport size=" + width + "x" + height);
+
+            SDL_Event event = SDL_Event.calloc(stack);
+            while (System.currentTimeMillis() < end) {
+                SDLEvents.SDL_PumpEvents();
+                while (SDLEvents.SDL_PollEvent(event)) {
+                    // 事件必须排空，否则 SDL 的窗口和生命周期逻辑会卡住
+                }
+
+                float phase = (frames % 60) / 60.0f;
+                float red = 0.05f;
+                float green = 0.55f + 0.40f * phase;
+                float blue = 0.20f + 0.30f * (1.0f - phase);
+
+                gles("glViewport", new Class<?>[] { int.class, int.class, int.class, int.class },
+                     0, 0, width, height);
+                gles("glClearColor", new Class<?>[] { float.class, float.class, float.class, float.class },
+                     red, green, blue, 1.0f);
+                gles("glClear", new Class<?>[] { int.class }, 0x4000 /* GL_COLOR_BUFFER_BIT */);
+                boolean swapped = SDLVideo.SDL_GL_SwapWindow(window);
+                if (frames % 60 == 0) {
+                    log("step=frame #" + frames + " clear=(" + fmt(red) + "," + fmt(green) + "," + fmt(blue)
+                        + ") swap=" + swapped);
+                }
+                frames++;
+                try {
+                    Thread.sleep(50L);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+        return frames;
+    }
+
     public static void main(String[] args) {
         int step = 0;
         try {
@@ -194,7 +291,40 @@ public final class SdlHarness {
                 }
             }
 
-            log("RESULT OK window=" + window);
+            // ---- GL: 上下文由 lwjgl-sdl 建，和 26.3 走的是同一条路 ----
+            step = 4;
+            long ctx = SDLVideo.SDL_GL_CreateContext(window);
+            log("step=gl_context ctx=" + ctx + " error=[" + SDLError.SDL_GetError() + "]");
+            if (ctx == 0L) {
+                log("RESULT FAIL step=gl_context");
+                return;
+            }
+            boolean current = SDLVideo.SDL_GL_MakeCurrent(window, ctx);
+            log("step=gl_make_current ok=" + current + " error=[" + SDLError.SDL_GetError() + "]");
+            if (!current) {
+                log("RESULT FAIL step=gl_make_current");
+                return;
+            }
+            log("step=gl_swap_interval ok=" + SDLVideo.SDL_GL_SetSwapInterval(1));
+            logGlAttributes(window);
+
+            step = 5;
+            log("step=gl_strings version=[" + glesString(0x1F02) + "] renderer=[" + glesString(0x1F01)
+                + "] vendor=[" + glesString(0x1F00) + "]");
+
+            // ---- 把画面刷成不可能是黑屏的颜色，然后一直转，直到 CI 截完图 ----
+            step = 6;
+            int seconds = (int) propLong("sindbad.gl.seconds");
+            if (seconds <= 0) seconds = 180;
+            log("step=gl_loop entering seconds=" + seconds);
+            int frames = runGlLoop(window, seconds);
+            log("step=gl_loop done frames=" + frames);
+            if (frames == 0) {
+                log("RESULT FAIL step=gl_loop no frame was drawn");
+                return;
+            }
+
+            log("RESULT OK window=" + window + " gl_context=" + ctx + " frames=" + frames);
         } catch (Throwable error) {
             log("RESULT FAIL step=" + step + " " + error);
             error.printStackTrace(System.out);
