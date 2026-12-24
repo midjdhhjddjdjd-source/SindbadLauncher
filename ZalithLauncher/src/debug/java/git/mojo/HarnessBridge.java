@@ -1,4 +1,9 @@
 /*
+ * 放在 git/mojo/ 而不是 git/mojo/sdl/：ci/mojosdl-probe-host.sh 会 rm -rf 并重写
+ * git/mojo/sdl 这个目录来放他们自己的 host 类，我们的桥接文件放在里面会被删掉，
+ * SdlHarnessActivity 就会编译不过。包名仍然是 git.mojo.sdl，javac 不要求目录与包名一致。
+ */
+/*
  * Sindbad Launcher - debug-only bridge into MojoSDL's host.
  *
  * MojoSDL 的 host 类改过名：发布版（MojoSDL b997051）叫 git.mojo.sdl.SDLActivity，
