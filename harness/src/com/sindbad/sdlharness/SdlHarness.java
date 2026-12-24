@@ -276,7 +276,11 @@ public final class SdlHarness {
                 // 建窗口本身会先产生窗口事件，所以排空队列直到看到我们自己压的那个
                 int type = -1;
                 boolean sawUser = false;
-                for (int i = 0; i < 200; i++) {
+                // 指针输入通道：启动器在应用侧把 SDL_EVENT_MOUSE_MOTION 压进队列，
+                // 这里等它出现，证明注入窗口的输入路径真的通
+                boolean sawMouse = false;
+                long mouseDeadline = System.currentTimeMillis() + 20000L;
+                for (int i = 0; i < 4000; i++) {
                     SDLEvents.SDL_PumpEvents();
                     SDL_Event in = SDL_Event.calloc(stack);
                     boolean polled = SDLEvents.SDL_PollEvent(in);
@@ -290,12 +294,16 @@ public final class SdlHarness {
                     }
                     type = in.type();
                     log("step=poll_event #" + i + " type=" + type);
-                    if (type == SDLEvents.SDL_EVENT_USER) {
-                        sawUser = true;
-                        break;
+                    if (type == 0x400) {
+                        //SDL_EVENT_MOUSE_MOTION
+                        sawMouse = true;
+                        log("step=mouse_event type=" + type + " seen=true");
                     }
+                    if (sawUser && sawMouse) break;
+                    if (sawUser && System.currentTimeMillis() > mouseDeadline) break;
                 }
                 log("step=poll_event sawUserEvent=" + sawUser);
+                log("step=mouse_event sawMouseEvent=" + sawMouse);
                 if (!sawUser) {
                     log("RESULT FAIL step=poll_event no user event, last type=" + type);
                     return;

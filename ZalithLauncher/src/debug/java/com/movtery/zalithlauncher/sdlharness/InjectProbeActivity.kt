@@ -65,6 +65,23 @@ class InjectProbeActivity : AppCompatActivity() {
                     "-Dsindbad.inject.vm=$vm -Dsindbad.inject.clazz=$clazz " +
                         "-Dsindbad.inject.activity=$activity -Dsindbad.inject.window=$window"
                 ) { logMaps("after-jvm") }
+
+                // 指针输入通道的往返验证：从应用侧把鼠标移动压进 SDL 队列，
+                // 游戏 JVM 那边的 harness 会 poll 到它（SDL_EVENT_MOUSE_MOTION = 0x400）
+                val handler = android.os.Handler(mainLooper)
+                var pushes = 0
+                val push = object : Runnable {
+                    override fun run() {
+                        if (pushes >= 20) return
+                        pushes++
+                        val ok = runCatching {
+                            com.movtery.zalithlauncher.game.sdl.SdlBridge.nativePushMouseMotion(111f, 77f, 0)
+                        }.isSuccess
+                        Log.i(TAG, "[SDLHARNESS] pointer push #$pushes ok=$ok")
+                        handler.postDelayed(this, 2000L)
+                    }
+                }
+                handler.postDelayed(push, 8000L)
             }
 
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
