@@ -67,6 +67,14 @@ for pulled in jvm-*; do
   grep -a 'SDLHARNESS' "$pulled" || true
 done
 
+# Java 侧的日志（含我们打的 rc 行）只在 jli.log 里，进程一崩就没人 dump 了，直接读
+adb shell run-as com.sindbad.launcher.app.debug cat cache/jli.log > jli-pulled.txt 2>/dev/null || true
+if [ -s jli-pulled.txt ]; then
+  echo "=== jli.log (last 120 lines)"
+  tail -120 jli-pulled.txt
+fi
+adb shell run-as com.sindbad.launcher.app.debug ls -la files/.minecraft 2>/dev/null | head -20 || true
+
 # JVM 崩溃时 hs_err 写在 .minecraft 里，只有它能说明崩溃帧
 adb shell 'ls /sdcard/Android/data/com.sindbad.launcher.app.debug/files/.minecraft/hs_err_* 2>/dev/null' > /tmp/hs_err_list.txt || true
 cat /tmp/hs_err_list.txt

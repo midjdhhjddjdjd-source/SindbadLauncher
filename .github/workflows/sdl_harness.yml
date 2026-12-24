@@ -146,6 +146,8 @@ jobs:
           path: |
             logcat.txt
             jvmlogs.txt
+            jli-pulled.txt
             jvm-*
+            hs_err-*
             mojosdl-out/libSDL3-x86_64.so
 
