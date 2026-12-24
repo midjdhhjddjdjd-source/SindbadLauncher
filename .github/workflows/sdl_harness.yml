@@ -136,15 +136,14 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            {
-              echo "=== vulkan ICD probe"
-              adb shell pm list features | grep -i vulkan || echo "(no vulkan feature reported)"
-              adb shell getprop | grep -i vulkan || echo "(no vulkan system property)"
-              adb shell 'ls -l /vendor/etc/vulkan /vendor/etc/vulkan/icd.d /system/etc/vulkan/icd.d 2>/dev/null' || echo "(no vulkan etc dir)"
-              adb shell 'cat /vendor/etc/vulkan/icd.d/*.json /system/etc/vulkan/icd.d/*.json 2>/dev/null' || echo "(no ICD json)"
-              adb shell 'ls -l /vendor/lib64/hw/vulkan.* /vendor/lib64/libvulkan.so 2>/dev/null' || echo "(no vulkan libs)"
-              adb shell 'dumpsys SurfaceFlinger | grep -i vulkan | head -5' || true
-            } 2>&1 | tee vulkan-icd.txt
+            echo "=== vulkan ICD probe" | tee vulkan-icd.txt
+            adb shell pm list features | grep -i vulkan >> vulkan-icd.txt 2>&1 || echo "(no vulkan feature reported)" >> vulkan-icd.txt
+            adb shell getprop | grep -i vulkan >> vulkan-icd.txt 2>&1 || echo "(no vulkan system property)" >> vulkan-icd.txt
+            adb shell 'ls -l /vendor/etc/vulkan /vendor/etc/vulkan/icd.d /system/etc/vulkan/icd.d 2>/dev/null' >> vulkan-icd.txt 2>&1 || echo "(no vulkan etc dir)" >> vulkan-icd.txt
+            adb shell 'cat /vendor/etc/vulkan/icd.d/*.json /system/etc/vulkan/icd.d/*.json 2>/dev/null' >> vulkan-icd.txt 2>&1 || echo "(no ICD json)" >> vulkan-icd.txt
+            adb shell 'ls -l /vendor/lib64/hw/vulkan.* /vendor/lib64/libvulkan.so 2>/dev/null' >> vulkan-icd.txt 2>&1 || echo "(no vulkan libs)" >> vulkan-icd.txt
+            adb shell 'dumpsys SurfaceFlinger | grep -i vulkan | head -5' >> vulkan-icd.txt 2>&1 || true
+            cat vulkan-icd.txt
             HARNESS_ACTIVITY=com.movtery.zalithlauncher.sdlharness.InjectProbeActivity bash ci/sdl-harness.sh
 
       - name: Upload evidence
