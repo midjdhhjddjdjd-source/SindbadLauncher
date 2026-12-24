@@ -15,6 +15,9 @@ import org.lwjgl.system.MemoryStack;
  * Prints one [SDLHARNESS] line per step so the CI log alone says where it stopped.
  */
 public final class SdlHarness {
+    /** 只有 native shim 载入之后，GL 调用才走得通。 */
+    private static boolean shimLoaded = false;
+
     private static void log(String message) {
         System.out.println("[SDLHARNESS] " + message);
         System.out.flush();
@@ -83,6 +86,7 @@ public final class SdlHarness {
             try {
                 com.sindbad.sdlharness.SdlNative.load(pojavexec);
                 shim = true;
+                shimLoaded = true;
                 log("inject shim loaded from " + pojavexec);
             } catch (Throwable t) {
                 log("inject shim load failed: " + t);
@@ -131,26 +135,28 @@ public final class SdlHarness {
     }
 
     /**
-     * GL 字符串只能从当前上下文里问。GLES 的入口点是平台提供的，这里用反射拿，
-     * 免得给 harness 加一个编译期依赖；上下文本身仍然是 lwjgl-sdl 建的。
+     * GL 入口点由 SDL 交给我们：这是同一个 libSDL3，同一个上下文，只是调用要经过
+     * native shim，因为 float 参数没法从 Java 侧直接传给一个裸函数指针。
+     * 游戏 JVM 里没有 android.opengl，所以上一版用平台 GLES 类的做法在这里行不通。
      */
-    private static String glesString(int name) {
-        try {
-            Class<?> gles = Class.forName("android.opengl.GLES20");
-            Object value = gles.getMethod("glGetString", int.class).invoke(null, name);
-            return String.valueOf(value);
-        } catch (Throwable t) {
-            return "unavailable(" + t + ")";
+    private static long glProc(String name) {
+        long address = SDLVideo.SDL_GL_GetProcAddress(name);
+        if (address == 0L) {
+            throw new IllegalStateException("SDL_GL_GetProcAddress(" + name + ") returned NULL");
+        }
+        return address;
+    }
+
+    private static void requireShim(String what) {
+        if (!shimLoaded) {
+            throw new IllegalStateException(what + " needs the native shim, which is not loaded");
         }
     }
 
-    private static void gles(String name, Class<?>[] signature, Object... args) {
-        try {
-            Class<?> gles = Class.forName("android.opengl.GLES20");
-            gles.getMethod(name, signature).invoke(null, args);
-        } catch (Throwable t) {
-            throw new IllegalStateException("GLES20." + name + " failed", t);
-        }
+    private static String glString(long fn, int name) {
+        if (fn == 0L) return "no glGetString";
+        String value = com.sindbad.sdlharness.SdlNative.nativeGlGetString(fn, name);
+        return value == null ? "NULL" : value;
     }
 
     private static String fmt(float value) {
@@ -161,7 +167,7 @@ public final class SdlHarness {
      * 转满整段截图窗口：每帧排空 SDL 事件、清成当前颜色、swap。
      * 颜色随时间变化，这样两张截图颜色不同就说明循环是活的，不是冻住的一帧。
      */
-    private static int runGlLoop(long window, int seconds) {
+    private static int runGlLoop(long window, int seconds, long fnClearColor, long fnClear, long fnViewport) {
         int frames = 0;
         long end = System.currentTimeMillis() + seconds * 1000L;
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -170,6 +176,13 @@ public final class SdlHarness {
             SDLVideo.SDL_GetWindowSize(window, widthBuf, heightBuf);
             int width = widthBuf.get(0);
             int height = heightBuf.get(0);
+            if (width <= 0 || height <= 0) {
+                // SDL 还没有窗口尺寸，用 Surface 的实际大小，否则 viewport 是空的
+                width = 320;
+                height = 640;
+                log("step=gl_viewport window size was " + widthBuf.get(0) + "x" + heightBuf.get(0)
+                    + ", falling back to surface size " + width + "x" + height);
+            }
             log("step=gl_viewport size=" + width + "x" + height);
 
             SDL_Event event = SDL_Event.calloc(stack);
@@ -184,11 +197,9 @@ public final class SdlHarness {
                 float green = 0.55f + 0.40f * phase;
                 float blue = 0.20f + 0.30f * (1.0f - phase);
 
-                gles("glViewport", new Class<?>[] { int.class, int.class, int.class, int.class },
-                     0, 0, width, height);
-                gles("glClearColor", new Class<?>[] { float.class, float.class, float.class, float.class },
-                     red, green, blue, 1.0f);
-                gles("glClear", new Class<?>[] { int.class }, 0x4000 /* GL_COLOR_BUFFER_BIT */);
+                com.sindbad.sdlharness.SdlNative.nativeGlViewport(fnViewport, 0, 0, width, height);
+                com.sindbad.sdlharness.SdlNative.nativeGlClearColor(fnClearColor, red, green, blue, 1.0f);
+                com.sindbad.sdlharness.SdlNative.nativeGlClear(fnClear, 0x4000 /* GL_COLOR_BUFFER_BIT */);
                 boolean swapped = SDLVideo.SDL_GL_SwapWindow(window);
                 if (frames % 60 == 0) {
                     log("step=frame #" + frames + " clear=(" + fmt(red) + "," + fmt(green) + "," + fmt(blue)
@@ -309,15 +320,22 @@ public final class SdlHarness {
             logGlAttributes(window);
 
             step = 5;
-            log("step=gl_strings version=[" + glesString(0x1F02) + "] renderer=[" + glesString(0x1F01)
-                + "] vendor=[" + glesString(0x1F00) + "]");
+            requireShim("gl");
+            long fnClearColor = glProc("glClearColor");
+            long fnClear = glProc("glClear");
+            long fnViewport = glProc("glViewport");
+            long fnGetString = glProc("glGetString");
+            log("step=gl_proc clearColor=" + fnClearColor + " clear=" + fnClear
+                + " viewport=" + fnViewport + " getString=" + fnGetString);
+            log("step=gl_strings version=[" + glString(fnGetString, 0x1F02) + "] renderer=["
+                + glString(fnGetString, 0x1F01) + "] vendor=[" + glString(fnGetString, 0x1F00) + "]");
 
             // ---- 把画面刷成不可能是黑屏的颜色，然后一直转，直到 CI 截完图 ----
             step = 6;
             int seconds = (int) propLong("sindbad.gl.seconds");
             if (seconds <= 0) seconds = 180;
             log("step=gl_loop entering seconds=" + seconds);
-            int frames = runGlLoop(window, seconds);
+            int frames = runGlLoop(window, seconds, fnClearColor, fnClear, fnViewport);
             log("step=gl_loop done frames=" + frames);
             if (frames == 0) {
                 log("RESULT FAIL step=gl_loop no frame was drawn");

@@ -271,6 +271,42 @@ JNIEXPORT jint JNICALL Java_com_sindbad_sdlharness_SdlNative_nativeInjectWindow(
     return call((void *)(intptr_t)window);
 }
 
+/* Sindbad: GL calls made through pointers from SDL_GL_GetProcAddress. The context
+ * is SDL's; only the call needs a C prototype, because a float argument cannot be
+ * passed correctly from Java through a raw pointer. */
+typedef void (*sindbad_gl_clear_color_fn)(float, float, float, float);
+typedef void (*sindbad_gl_clear_fn)(unsigned int);
+typedef void (*sindbad_gl_viewport_fn)(int, int, int, int);
+typedef const unsigned char *(*sindbad_gl_get_string_fn)(unsigned int);
+
+JNIEXPORT void JNICALL Java_com_sindbad_sdlharness_SdlNative_nativeGlClearColor(
+        JNIEnv *env, jclass clazz, jlong fn, jfloat r, jfloat g, jfloat b, jfloat a) {
+    sindbad_gl_clear_color_fn call = (sindbad_gl_clear_color_fn)(intptr_t)fn;
+    if (call != NULL) call(r, g, b, a);
+}
+
+JNIEXPORT void JNICALL Java_com_sindbad_sdlharness_SdlNative_nativeGlClear(
+        JNIEnv *env, jclass clazz, jlong fn, jint mask) {
+    sindbad_gl_clear_fn call = (sindbad_gl_clear_fn)(intptr_t)fn;
+    if (call != NULL) call((unsigned int)mask);
+}
+
+JNIEXPORT void JNICALL Java_com_sindbad_sdlharness_SdlNative_nativeGlViewport(
+        JNIEnv *env, jclass clazz, jlong fn, jint x, jint y, jint w, jint h) {
+    sindbad_gl_viewport_fn call = (sindbad_gl_viewport_fn)(intptr_t)fn;
+    if (call != NULL) call(x, y, w, h);
+}
+
+JNIEXPORT jstring JNICALL Java_com_sindbad_sdlharness_SdlNative_nativeGlGetString(
+        JNIEnv *env, jclass clazz, jlong fn, jint name) {
+    sindbad_gl_get_string_fn call = (sindbad_gl_get_string_fn)(intptr_t)fn;
+    const unsigned char *value;
+    if (call == NULL) return NULL;
+    value = call((unsigned int)name);
+    if (value == NULL) return NULL;
+    return (*env)->NewStringUTF(env, (const char *)value);
+}
+
 JNIEXPORT jint JNICALL Java_com_oracle_dalvik_VMLauncher_launchJVM(JNIEnv *env, jclass clazz, jobjectArray argsArray) {
     jint res = 0;
 

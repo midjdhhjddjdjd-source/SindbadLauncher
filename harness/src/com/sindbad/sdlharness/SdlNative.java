@@ -17,4 +17,12 @@ public final class SdlNative {
     static native int nativeInjectJni(long fn, long vm, long activityClass, long activity);
 
     static native int nativeInjectWindow(long fn, long window);
+
+    static native void nativeGlClearColor(long fn, float r, float g, float b, float a);
+
+    static native void nativeGlClear(long fn, int mask);
+
+    static native void nativeGlViewport(long fn, int x, int y, int w, int h);
+
+    static native String nativeGlGetString(long fn, int name);
 }
