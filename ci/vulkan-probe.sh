@@ -12,6 +12,18 @@ OUT="${1:-vulkan-probe.txt}"
   adb shell 'cat /vendor/etc/vulkan/icd.d/*.json 2>/dev/null' || true
 } > "$OUT" 2>&1
 
+
+# Android 自带的 Vulkan 转储：有它就能一次拿到扩展和特性，不用自己写客户端
+echo "=== cmd gpu vkjson"
+adb shell cmd gpu vkjson > vkjson.txt 2>&1 || echo "(cmd gpu vkjson not available)"
+wc -c vkjson.txt
+for ext in VK_KHR_synchronization2 VK_EXT_vertex_attribute_divisor VK_KHR_swapchain; do
+  if grep -q "$ext" vkjson.txt 2>/dev/null; then echo "RESULT extension $ext present"; else echo "RESULT extension $ext absent-or-unknown"; fi
+done
+for feat in multiDrawIndirect drawIndirectFirstInstance samplerAnisotropy shaderDrawParameters timelineSemaphore hostQueryReset synchronization2 vertexAttributeInstanceRateDivisor; do
+  if grep -q "$feat" vkjson.txt 2>/dev/null; then echo "RESULT feature $feat present"; else echo "RESULT feature $feat absent-or-unknown"; fi
+done
+
 cat "$OUT"
 
 # 把版本号解成人能读的形式，省得每次都要手算

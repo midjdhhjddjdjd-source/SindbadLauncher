@@ -94,6 +94,50 @@ fun getForgeLikeAnalyseTask(
  * [Reference PCL2](https://github.com/Hex-Dragon/PCL2/blob/bf6fa718c89e8615b947d1c639ed16a72ce125e0/Plain%20Craft%20Launcher%202/Pages/PageDownload/ModDownloadLib.vb#L1324-L1411)
  * 处理新版 Forge、NeoForge
  */
+/**
+ * 从安装器 jar 里读出 install_profile.json 与 version.json，并把它自带的 maven 条目
+ * 解到 `libraries/` 下面。
+ *
+ * 单独拆出来是为了能直接用真实的安装器 jar 验证路径穿越防护：这一步不需要网络、
+ * 不需要 Task，也不需要下载器，落点检查就发生在这里。生产路径与之前完全一致。
+ */
+internal suspend fun readInstallerProfile(
+    installer: File,
+    tempMinecraftFolder: File,
+): Pair<JsonObject, String> = withContext(Dispatchers.IO) {
+    ZipFile(installer).use { zip ->
+        val installProfileString = zip.readText("install_profile.json")
+        val versionString = zip.readText("version.json")
+
+        val installProfile = installProfileString.parseToJson()
+        installProfile["libraries"]?.takeIf { it.isJsonArray }?.let { libraries ->
+            val libraryList: List<GameManifest.Library> =
+                GSON.fromJson(libraries, object : TypeToken<List<GameManifest.Library>>() {}.type) ?: return@let
+
+            for (library in libraryList) {
+                val path = artifactToPath(library) ?: continue
+                zip.getEntry("maven/$path")?.let { entry ->
+                    // 安装器 profile 里的路径不可信，落点必须在 libraries 目录内
+                    val dest = File(tempMinecraftFolder, "libraries/$path")
+                        .resolveInside(File(tempMinecraftFolder, "libraries")) ?: return@let
+                    zip.extractEntryToFile(entry, dest)
+                }
+            }
+        }
+
+        installProfile["path"]?.takeIf { it.isJsonPrimitive }?.let { path ->
+            val libraryPath = getLibraryPath(path.asString)
+            zip.getEntry("maven/$libraryPath")?.let { entry ->
+                val dest = File(tempMinecraftFolder, "libraries/$libraryPath")
+                    .resolveInside(File(tempMinecraftFolder, "libraries")) ?: return@let
+                zip.extractEntryToFile(entry, dest)
+            }
+        }
+
+        installProfile to versionString
+    }
+}
+
 private suspend fun analyseNewForge(
     task: Task,
     downloader: BaseMinecraftDownloader,
@@ -106,39 +150,8 @@ private suspend fun analyseNewForge(
 
     //解析 NeoForge 的支持库列表，并统一进行下载
     val (installProfile, versionString) = withContext(Dispatchers.IO) {
-        ZipFile(installer).use { zip ->
-            task.updateProgress(0.2f)
-
-            val installProfileString = zip.readText("install_profile.json")
-            val versionString = zip.readText("version.json")
-
-            val installProfile = installProfileString.parseToJson()
-            installProfile["libraries"]?.takeIf { it.isJsonArray }?.let { libraries ->
-                val libraryList: List<GameManifest.Library> =
-                    GSON.fromJson(libraries, object : TypeToken<List<GameManifest.Library>>() {}.type) ?: return@let
-
-                for (library in libraryList) {
-                    val path = artifactToPath(library) ?: continue
-                    zip.getEntry("maven/$path")?.let { entry ->
-                        // 安装器 profile 里的路径不可信，落点必须在 libraries 目录内
-                        val dest = File(tempMinecraftFolder, "libraries/$path")
-                            .resolveInside(File(tempMinecraftFolder, "libraries")) ?: return@let
-                        zip.extractEntryToFile(entry, dest)
-                    }
-                }
-            }
-
-            installProfile["path"]?.takeIf { it.isJsonPrimitive }?.let { path ->
-                val libraryPath = getLibraryPath(path.asString)
-                zip.getEntry("maven/$libraryPath")?.let { entry ->
-                    val dest = File(tempMinecraftFolder, "libraries/$libraryPath")
-                        .resolveInside(File(tempMinecraftFolder, "libraries")) ?: return@let
-                    zip.extractEntryToFile(entry, dest)
-                }
-            }
-
-            installProfile to versionString
-        }
+        task.updateProgress(0.2f)
+        readInstallerProfile(installer, tempMinecraftFolder)
     }
 
     //合并为一个Json
