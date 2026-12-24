@@ -38,7 +38,7 @@ class SecretBoxTest {
 
     @Test
     fun roundTripsAndNeverRepeatsTheSameCiphertext() {
-        val box = SecretBox { key() }
+        val box = SecretBox(keyProvider = { key() })
         val token = "eyJhbGciOiJub25lIn0.access.token"
         val first = box.seal(token)
         val second = box.seal(token)
@@ -50,15 +50,15 @@ class SecretBoxTest {
 
     @Test
     fun anotherKeyCannotOpenIt() {
-        val sealed = SecretBox { key() }.seal("secret")
+        val sealed = SecretBox(keyProvider = { key() }).seal("secret")
         assertThrows(AEADBadTagException::class.java) {
-            SecretBox { key() }.open(sealed)
+            SecretBox(keyProvider = { key() }).open(sealed)
         }
     }
 
     @Test
     fun aChangedByteIsRejected() {
-        val box = SecretBox { key() }
+        val box = SecretBox(keyProvider = { key() })
         val sealed = box.seal("secret")
         val flipped = sealed.dropLast(2) + if (sealed.last() == 'A') "B=" else "A="
         assertThrows(Exception::class.java) { box.open(flipped) }
@@ -66,7 +66,7 @@ class SecretBoxTest {
 
     @Test
     fun legacyPlaintextStillReadsDuringMigration() {
-        val box = SecretBox { key() }
+        val box = SecretBox(keyProvider = { key() })
         assertFalse(SecretBox.isSealed("plain-old-token"))
         assertEquals("plain-old-token", box.openOrPlain("plain-old-token"))
         assertEquals("secret", box.openOrPlain(box.seal("secret")))
