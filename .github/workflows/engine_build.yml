@@ -60,6 +60,9 @@ jobs:
         working-directory: engine/horizon
         run: |
           set -o pipefail
+          # rust-toolchain.toml pins the channel, so the target has to be added to that
+          # toolchain, not to the default one the setup action installed
+          rustup target add aarch64-linux-android
           cargo ndk -t arm64-v8a build --release -p horizon-android 2>&1 | tail -60
 
       - name: Record the baseline
