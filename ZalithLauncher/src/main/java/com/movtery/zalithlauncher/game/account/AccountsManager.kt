@@ -40,6 +40,7 @@ import org.apache.commons.io.FileUtils
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import com.movtery.zalithlauncher.setting.launcherMMKV
+import com.movtery.zalithlauncher.game.account.crypto.AccountSecretStorage
 
 private const val TAG = "AccountManager"
 
@@ -102,7 +103,11 @@ object AccountsManager {
     }
 
     private suspend fun suspendReloadAccounts() {
-        val loadedAccounts = accountDao.getAllAccounts()
+        //加密开关打开时，出库的行要先还原秘密字段；关闭时原样返回
+        val secrets = AccountSecretStorage.codec()
+        val loadedAccounts = accountDao.getAllAccounts().map { account ->
+            secrets?.readFromStorage(account) ?: account
+        }
         //老版本把外置账号的密码存在库里，这里一次性抹掉，之后也不再写
         loadedAccounts.filter { !it.otherPassword.isNullOrEmpty() }.forEach { account ->
             account.otherPassword = ""
@@ -289,7 +294,9 @@ object AccountsManager {
         runCatching {
             //密码只在内存里活着。写库前先抹掉，而不是写完再靠重载去擦：
             //两步之间进程被杀的话，那个窗口里磁盘上就有明文密码。
-            accountDao.saveAccount(account.copy(otherPassword = ""))
+            //密码只在内存里活着；其余秘密字段在开关打开时封装后再写库
+            val stored = AccountSecretStorage.codec()?.sealForStorage(account) ?: account
+            accountDao.saveAccount(stored.copy(otherPassword = ""))
             Logger.info(TAG, "Saved account: ${account.username}")
             //同时设置当前账号：用内存里那个，这一局还要靠它登录
             setCurrentAccountInternal(account)
