@@ -136,6 +136,15 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
+            {
+              echo "=== vulkan ICD probe"
+              adb shell pm list features | grep -i vulkan || echo "(no vulkan feature reported)"
+              adb shell getprop | grep -i vulkan || echo "(no vulkan system property)"
+              adb shell 'ls -l /vendor/etc/vulkan /vendor/etc/vulkan/icd.d /system/etc/vulkan/icd.d 2>/dev/null' || echo "(no vulkan etc dir)"
+              adb shell 'cat /vendor/etc/vulkan/icd.d/*.json /system/etc/vulkan/icd.d/*.json 2>/dev/null' || echo "(no ICD json)"
+              adb shell 'ls -l /vendor/lib64/hw/vulkan.* /vendor/lib64/libvulkan.so 2>/dev/null' || echo "(no vulkan libs)"
+              adb shell 'dumpsys SurfaceFlinger | grep -i vulkan | head -5' || true
+            } 2>&1 | tee vulkan-icd.txt
             HARNESS_ACTIVITY=com.movtery.zalithlauncher.sdlharness.InjectProbeActivity bash ci/sdl-harness.sh
 
       - name: Upload evidence
@@ -151,5 +160,6 @@ jobs:
             hs_err-*
             sdl-harness-screen.png
             sdl-harness-screen2.png
+            vulkan-icd.txt
             mojosdl-out/libSDL3-x86_64.so
 
