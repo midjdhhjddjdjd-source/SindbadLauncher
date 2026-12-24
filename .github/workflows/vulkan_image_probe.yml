@@ -61,6 +61,8 @@ jobs:
       - name: Prepare a no-dma_buf Lavapipe ICD
         run: |
           set -euo pipefail
+          # 模拟器包是 emulator-runner 那一步才装的，这里先装好再取 Lavapipe
+          sdkmanager --install emulator --channel=0 > /dev/null
           LVP_DIR="$ANDROID_HOME/emulator/lib64/vulkan"
           ls -l "$LVP_DIR" || true
           mkdir -p /tmp/lvp
