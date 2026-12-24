@@ -339,6 +339,8 @@ static void custom_SDL_UnloadObject_Func(void *handle) {
 
 // 首个真实 SDL 窗口，后续创建请求复用该窗口
 static SDL_Window *sPrimaryWindow = NULL;
+// 输入用：窗口创建时无条件记下，和"复用主窗口"的开关无关
+static SDL_Window *sInputWindow = NULL;
 // 每次复用增加一个逻辑引用
 static unsigned int sPrimaryWindowRefs = 0;
 
@@ -491,6 +493,7 @@ static SDL_Window *custom_SDL_CreateWindow_Func(const char *title, int w, int h,
     SDL_Window *wnd = BYTEHOOK_CALL_PREV(custom_SDL_CreateWindow_Func, SDL_CreateWindow_t, title, w, h, flags);
     if (wnd != NULL) {
         rememberWindowSize(w, h);
+        sInputWindow = wnd;
     }
     if (reuse && wnd != NULL) {
         sPrimaryWindow = wnd;
@@ -571,8 +574,9 @@ static void resolveSdlEventSymbols(void) {
 
 static uint32_t hookWindowId(void) {
     resolveSdlEventSymbols();
-    if (sPrimaryWindow == NULL || sdlGetWindowIdPtr == NULL) return 0;
-    return sdlGetWindowIdPtr(sPrimaryWindow);
+    SDL_Window *window = sInputWindow != NULL ? sInputWindow : sPrimaryWindow;
+    if (window == NULL || sdlGetWindowIdPtr == NULL) return 0;
+    return sdlGetWindowIdPtr(window);
 }
 
 void sdlHookPushMouseMotion(float x, float y, uint32_t buttonState) {
@@ -654,6 +658,7 @@ static SDL_Window *proxy_SDL_CreateWindow(const char *title, int w, int h, uint3
     SDL_Window *window = realSdlCreateWindow(title, w, h, flags);
     if (window != NULL) {
         rememberWindowSize(w, h);
+        sInputWindow = window;
     }
     if (window != NULL && shouldReusePrimaryWindow()) {
         sPrimaryWindow = window;
@@ -688,6 +693,7 @@ static bool proxy_SDL_GetWindowSizeInPixels(SDL_Window *window, int *w, int *h) 
 }
 
 static void proxy_SDL_DestroyWindow(SDL_Window *window) {
+    if (window == sInputWindow) sInputWindow = NULL;
     if (releasePrimaryWindow(window)) realSdlDestroyWindow(window);
 }
 
