@@ -25,6 +25,23 @@ jobs:
           "$ADB" start-server
           "$ADB" devices
 
+      - name: Enumerate the host ICD's own capabilities
+        run: |
+          set -uo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq vulkan-tools || echo "(vulkan-tools install failed)"
+          export VK_DRIVER_FILES=/tmp/lvp/lvp_icd.json
+          export VK_ICD_FILENAMES=/tmp/lvp/lvp_icd.json
+          vulkaninfo --summary > host-vulkaninfo-summary.txt 2>&1 || true
+          vulkaninfo > host-vulkaninfo-full.txt 2>&1 || true
+          for ext in VK_KHR_synchronization2 VK_EXT_vertex_attribute_divisor VK_KHR_swapchain; do
+            if grep -q "$ext" host-vulkaninfo-full.txt; then echo "RESULT host-icd extension $ext present"; else echo "RESULT host-icd extension $ext absent"; fi
+          done
+          for feat in multiDrawIndirect drawIndirectFirstInstance samplerAnisotropy shaderDrawParameters timelineSemaphore hostQueryReset synchronization2 vertexAttributeInstanceRateDivisor; do
+            if grep -q "$feat" host-vulkaninfo-full.txt; then echo "RESULT host-icd feature $feat present"; else echo "RESULT host-icd feature $feat absent"; fi
+          done
+          head -40 host-vulkaninfo-summary.txt || true
+
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -103,3 +120,5 @@ jobs:
           path: |
             vulkan-api34-ownicd.txt
             vkjson.txt
+            host-vulkaninfo-summary.txt
+            host-vulkaninfo-full.txt
