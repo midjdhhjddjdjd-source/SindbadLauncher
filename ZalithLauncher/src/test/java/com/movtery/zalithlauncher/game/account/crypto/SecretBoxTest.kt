@@ -33,12 +33,16 @@ import javax.crypto.KeyGenerator
  */
 class SecretBoxTest {
 
-    private fun key(): javax.crypto.SecretKey =
+    private fun newKey(): javax.crypto.SecretKey =
         KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+
+    /** 同一个 box 必须始终用同一把钥匙：keyProvider 每次调用都会重新取密钥 */
+    private fun boxWithKey(key: javax.crypto.SecretKey = newKey()): SecretBox =
+        SecretBox(keyProvider = { key })
 
     @Test
     fun roundTripsAndNeverRepeatsTheSameCiphertext() {
-        val box = SecretBox(keyProvider = { key() })
+        val box = boxWithKey()
         val token = "eyJhbGciOiJub25lIn0.access.token"
         val first = box.seal(token)
         val second = box.seal(token)
@@ -50,15 +54,15 @@ class SecretBoxTest {
 
     @Test
     fun anotherKeyCannotOpenIt() {
-        val sealed = SecretBox(keyProvider = { key() }).seal("secret")
+        val sealed = boxWithKey().seal("secret")
         assertThrows(AEADBadTagException::class.java) {
-            SecretBox(keyProvider = { key() }).open(sealed)
+            boxWithKey().open(sealed)
         }
     }
 
     @Test
     fun aChangedByteIsRejected() {
-        val box = SecretBox(keyProvider = { key() })
+        val box = boxWithKey()
         val sealed = box.seal("secret")
         val flipped = sealed.dropLast(2) + if (sealed.last() == 'A') "B=" else "A="
         assertThrows(Exception::class.java) { box.open(flipped) }
@@ -66,7 +70,7 @@ class SecretBoxTest {
 
     @Test
     fun legacyPlaintextStillReadsDuringMigration() {
-        val box = SecretBox(keyProvider = { key() })
+        val box = boxWithKey()
         assertFalse(SecretBox.isSealed("plain-old-token"))
         assertEquals("plain-old-token", box.openOrPlain("plain-old-token"))
         assertEquals("secret", box.openOrPlain(box.seal("secret")))
