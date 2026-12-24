@@ -37,8 +37,6 @@ void SDL_DestroyWindow(SDL_Window *window);
 void *SDL_EGL_GetProcAddress(const char *proc);
 bool SDL_GetWindowSize(SDL_Window *window, int *w, int *h);
 bool SDL_GetWindowSizeInPixels(SDL_Window *window, int *w, int *h);
-bool SDL_PushEvent(const void *event);
-uint32_t SDL_GetWindowID(SDL_Window *window);
 
 // SDL 路径下通过 EGL 交换代理统计帧率
 void calculateFPS(void);
@@ -64,8 +62,6 @@ DECL_DLSYM(SDL_DestroyWindow)
 DECL_DLSYM(SDL_EGL_GetProcAddress)
 DECL_DLSYM(SDL_GetWindowSize)
 DECL_DLSYM(SDL_GetWindowSizeInPixels)
-DECL_DLSYM(SDL_PushEvent)
-DECL_DLSYM(SDL_GetWindowID)
 
 typedef void *EGLDisplay;
 typedef void *EGLConfig;
@@ -553,16 +549,34 @@ typedef struct {
     float x, y;
 } SdlHookMouseButtonEvent;
 
+// 这个库不链接 libSDL3：直接调用会在链接期留下 undefined symbol，
+// 所以按 soname dlopen 拿到游戏已经加载的那个实例，再取函数指针。
+static bool (*sdlPushEventPtr)(const void *event) = NULL;
+static uint32_t (*sdlGetWindowIdPtr)(SDL_Window *window) = NULL;
+
+static void resolveSdlEventSymbols(void) {
+    if (sdlPushEventPtr != NULL && sdlGetWindowIdPtr != NULL) return;
+    void *handle = dlopen("libSDL3.so", RTLD_NOW);
+    if (handle == NULL) {
+        LOG_TO_E("<%s> %s", "SDL", "pointer input: libSDL3.so dlopen failed");
+        return;
+    }
+    if (sdlPushEventPtr == NULL) sdlPushEventPtr = (bool (*)(const void *)) dlsym(handle, "SDL_PushEvent");
+    if (sdlGetWindowIdPtr == NULL) sdlGetWindowIdPtr = (uint32_t (*)(SDL_Window *)) dlsym(handle, "SDL_GetWindowID");
+    if (sdlPushEventPtr == NULL || sdlGetWindowIdPtr == NULL) {
+        LOG_TO_E("<%s> %s", "SDL", "pointer input: SDL event symbols missing");
+    }
+}
+
 static uint32_t hookWindowId(void) {
-    if (sPrimaryWindow == NULL) return 0;
-    return SDL_GetWindowID(sPrimaryWindow);
+    resolveSdlEventSymbols();
+    if (sPrimaryWindow == NULL || sdlGetWindowIdPtr == NULL) return 0;
+    return sdlGetWindowIdPtr(sPrimaryWindow);
 }
 
 void sdlHookPushMouseMotion(float x, float y, uint32_t buttonState) {
-    if (SDL_PushEvent == NULL) {
-        LOG_TO_E("<%s> %s", "SDL", "pointer input: SDL_PushEvent is not resolved");
-        return;
-    }
+    resolveSdlEventSymbols();
+    if (sdlPushEventPtr == NULL) return;
     unsigned char buffer[SDL_EVENT_UNION_SIZE];
     memset(buffer, 0, sizeof(buffer));
     SdlHookMouseMotionEvent *motion = (SdlHookMouseMotionEvent *) buffer;
@@ -572,15 +586,13 @@ void sdlHookPushMouseMotion(float x, float y, uint32_t buttonState) {
     motion->state = buttonState;
     motion->x = x;
     motion->y = y;
-    bool pushed = SDL_PushEvent(buffer);
+    bool pushed = sdlPushEventPtr(buffer);
     LOG_TO_I("<%s> pointer input: game-side push motion window=%u pushed=%d", "SDL", motion->windowID, pushed ? 1 : 0);
 }
 
 void sdlHookPushMouseButton(int button, bool pressed, float x, float y, uint32_t buttonState) {
-    if (SDL_PushEvent == NULL) {
-        LOG_TO_E("<%s> %s", "SDL", "pointer input: SDL_PushEvent is not resolved");
-        return;
-    }
+    resolveSdlEventSymbols();
+    if (sdlPushEventPtr == NULL) return;
     unsigned char buffer[SDL_EVENT_UNION_SIZE];
     memset(buffer, 0, sizeof(buffer));
     SdlHookMouseButtonEvent *event = (SdlHookMouseButtonEvent *) buffer;
@@ -593,7 +605,7 @@ void sdlHookPushMouseButton(int button, bool pressed, float x, float y, uint32_t
     event->x = x;
     event->y = y;
     (void) buttonState;
-    bool pushed = SDL_PushEvent(buffer);
+    bool pushed = sdlPushEventPtr(buffer);
     LOG_TO_I("<%s> pointer input: game-side push button=%d down=%d window=%u pushed=%d", "SDL", button, pressed ? 1 : 0, event->windowID, pushed ? 1 : 0);
 }
 
