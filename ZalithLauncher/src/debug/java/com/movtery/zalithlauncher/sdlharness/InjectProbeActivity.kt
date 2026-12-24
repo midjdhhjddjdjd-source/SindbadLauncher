@@ -72,16 +72,16 @@ class InjectProbeActivity : AppCompatActivity() {
                 var pushes = 0
                 val push = object : Runnable {
                     override fun run() {
-                        if (pushes >= 20) return
+                        if (pushes >= 60) return
                         pushes++
                         val ok = runCatching {
                             com.movtery.zalithlauncher.game.sdl.SdlBridge.nativePushMouseMotion(111f, 77f, 0)
                         }.isSuccess
                         Log.i(TAG, "[SDLHARNESS] pointer push #$pushes ok=$ok")
-                        handler.postDelayed(this, 2000L)
+                        handler.postDelayed(this, 1000L)
                     }
                 }
-                handler.postDelayed(push, 8000L)
+                handler.postDelayed(push, 1500L)
             }
 
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
