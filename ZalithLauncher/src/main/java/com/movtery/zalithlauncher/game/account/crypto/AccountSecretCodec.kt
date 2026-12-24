@@ -34,7 +34,7 @@ internal class AccountSecretCodec(
         accessToken = sealIfNeeded(account.accessToken),
         clientToken = sealIfNeeded(account.clientToken),
         refreshToken = sealIfNeeded(account.refreshToken),
-        otherPassword = sealIfNeeded(account.otherPassword)
+        otherPassword = account.otherPassword?.let { sealIfNeeded(it) }
     )
 
     /** 出库后：把秘密字段还原成明文，老数据原样返回 */
@@ -42,13 +42,17 @@ internal class AccountSecretCodec(
         accessToken = box.openOrPlain(account.accessToken),
         clientToken = box.openOrPlain(account.clientToken),
         refreshToken = box.openOrPlain(account.refreshToken),
-        otherPassword = box.openOrPlain(account.otherPassword)
+        otherPassword = account.otherPassword?.let { box.openOrPlain(it) }
     )
 
     /** 这一行是否还需要迁移（还有明文秘密字段） */
-    fun needsMigration(account: Account): Boolean =
-        listOf(account.accessToken, account.clientToken, account.refreshToken, account.otherPassword)
-            .any { it.isNotEmpty() && !SecretBox.isSealed(it) }
+    fun needsMigration(account: Account): Boolean {
+        val secrets = listOf(account.accessToken, account.clientToken, account.refreshToken)
+        if (secrets.any { it.isNotEmpty() && !SecretBox.isSealed(it) }) return true
+        //otherPassword 可以为 null（不保存密码的账号），null 不算需要迁移
+        val password = account.otherPassword ?: return false
+        return password.isNotEmpty() && !SecretBox.isSealed(password)
+    }
 
     private fun sealIfNeeded(value: String): String =
         if (value.isEmpty() || SecretBox.isSealed(value)) value else box.seal(value)
