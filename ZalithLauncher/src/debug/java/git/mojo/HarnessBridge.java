@@ -68,7 +68,7 @@ public final class HarnessBridge {
     /* Sindbad: the raw Android values the in-process game JVM needs, so its own copy of
      * libSDL3 can be given a JavaVM, an activity class and a window (see
      * patches/mojosdl-inject-jni-window.patch). Implemented in jre_launcher.c. */
-    static native long nativeJavaVM();
-    static native long nativeGlobalRef(Object object);
-    static native long nativeWindowFromSurface(android.view.Surface surface);
+    public static native long nativeJavaVM();
+    public static native long nativeGlobalRef(Object object);
+    public static native long nativeWindowFromSurface(android.view.Surface surface);
 }
