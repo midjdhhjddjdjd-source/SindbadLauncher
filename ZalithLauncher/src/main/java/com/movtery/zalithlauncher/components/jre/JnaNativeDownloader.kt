@@ -130,7 +130,7 @@ internal fun installJnaNativeFromAar(aarFile: File, abi: String, targetDir: File
     try {
         try {
             ZipFile(aarFile).use { zip ->
-                zip.extractEntryToFile("jni/$abi/libjnidispatch.so", staging)
+                zip.extractEntryToFile("jni/$abi/libjnidispatch.so", targetDir, staging.name)
             }
         } catch (e: IllegalArgumentException) {
             throw IOException("Unable to extract JNA native for $abi from ${aarFile.name}", e)
