@@ -303,4 +303,33 @@ object SdlBridge {
      */
     @JvmStatic
     external fun isNativeTextInputActive(): Boolean
+
+    /**
+     * SDL 渲染路径的指针输入：把一次鼠标移动塞进 SDL 的事件队列。
+     * 注入的窗口没有 SDLActivity 那一层 Java，触摸事件只能从这里进游戏。
+     * @param buttonState SDL 的按钮掩码（左键 1、中键 2、右键 4）
+     */
+    @JvmStatic
+    external fun nativePushMouseMotion(x: Float, y: Float, buttonState: Int)
+
+    /**
+     * SDL 渲染路径的鼠标按键，坐标是同一个窗口坐标系
+     */
+    @JvmStatic
+    external fun nativePushMouseButton(button: Int, pressed: Boolean, x: Float, y: Float, buttonState: Int)
+
+    /** 指针输入是否可用：SDL 渲染路径已经起来并且原生层就绪 */
+    fun canSendSdlPointerInput(): Boolean = jniReady && sdlEnabled && isSdlRenderActive()
+
+    /** 移动指针；不可用时返回 false，调用方继续走 GLFW 桥 */
+    fun sendPointerMotion(x: Float, y: Float, buttonState: Int): Boolean {
+        if (!canSendSdlPointerInput()) return false
+        return runCatching { nativePushMouseMotion(x, y, buttonState) }.isSuccess
+    }
+
+    /** 按下或抬起指针按键；不可用时返回 false */
+    fun sendPointerButton(button: Int, pressed: Boolean, x: Float, y: Float, buttonState: Int): Boolean {
+        if (!canSendSdlPointerInput()) return false
+        return runCatching { nativePushMouseButton(button, pressed, x, y, buttonState) }.isSuccess
+    }
 }

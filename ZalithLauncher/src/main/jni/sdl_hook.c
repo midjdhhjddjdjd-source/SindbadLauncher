@@ -37,6 +37,8 @@ void SDL_DestroyWindow(SDL_Window *window);
 void *SDL_EGL_GetProcAddress(const char *proc);
 bool SDL_GetWindowSize(SDL_Window *window, int *w, int *h);
 bool SDL_GetWindowSizeInPixels(SDL_Window *window, int *w, int *h);
+bool SDL_PushEvent(const void *event);
+uint32_t SDL_GetWindowID(SDL_Window *window);
 
 // SDL 路径下通过 EGL 交换代理统计帧率
 void calculateFPS(void);
@@ -62,6 +64,8 @@ DECL_DLSYM(SDL_DestroyWindow)
 DECL_DLSYM(SDL_EGL_GetProcAddress)
 DECL_DLSYM(SDL_GetWindowSize)
 DECL_DLSYM(SDL_GetWindowSizeInPixels)
+DECL_DLSYM(SDL_PushEvent)
+DECL_DLSYM(SDL_GetWindowID)
 
 typedef void *EGLDisplay;
 typedef void *EGLConfig;
@@ -515,6 +519,76 @@ static SDL_Window *custom_SDL_CreateWindowWithProperties_Func(uint32_t props) {
     }
     BYTEHOOK_POP_STACK();
     return wnd;
+}
+
+// --- SDL 事件注入 ---
+// 注入的窗口没有 SDLActivity 那一层 Java，触摸和鼠标事件必须自己塞进 SDL 的事件队列。
+// SDL_Event 是一个 128 字节的联合体，这里只用到鼠标部分，字段布局照 SDL3 的头文件。
+#define SDL_EVENT_MOUSE_MOTION 0x400
+#define SDL_EVENT_MOUSE_BUTTON_DOWN 0x401
+#define SDL_EVENT_MOUSE_BUTTON_UP 0x402
+
+#define SDL_EVENT_UNION_SIZE 128
+
+typedef struct {
+    uint32_t type;
+    uint32_t reserved;
+    uint64_t timestamp;
+    uint32_t windowID;
+    uint32_t which;
+    uint32_t state;
+    float x, y;
+    float xrel, yrel;
+} SdlHookMouseMotionEvent;
+
+typedef struct {
+    uint32_t type;
+    uint32_t reserved;
+    uint64_t timestamp;
+    uint32_t windowID;
+    uint32_t which;
+    uint8_t button;
+    uint8_t down;
+    uint8_t clicks;
+    uint8_t padding;
+    float x, y;
+} SdlHookMouseButtonEvent;
+
+static uint32_t primaryWindowId(void) {
+    if (sPrimaryWindow == NULL) return 0;
+    return SDL_GetWindowID(sPrimaryWindow);
+}
+
+static void pushSdlEvent(const void *event) {
+    SDL_PushEvent(event);
+}
+
+void sdlHookPushMouseMotion(float x, float y, uint32_t buttonState) {
+    unsigned char buffer[SDL_EVENT_UNION_SIZE];
+    memset(buffer, 0, sizeof(buffer));
+    SdlHookMouseMotionEvent *motion = (SdlHookMouseMotionEvent *) buffer;
+    motion->type = SDL_EVENT_MOUSE_MOTION;
+    motion->windowID = primaryWindowId();
+    motion->which = 1;
+    motion->state = buttonState;
+    motion->x = x;
+    motion->y = y;
+    pushSdlEvent(buffer);
+}
+
+void sdlHookPushMouseButton(int button, bool pressed, float x, float y, uint32_t buttonState) {
+    unsigned char buffer[SDL_EVENT_UNION_SIZE];
+    memset(buffer, 0, sizeof(buffer));
+    SdlHookMouseButtonEvent *event = (SdlHookMouseButtonEvent *) buffer;
+    event->type = pressed ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+    event->windowID = primaryWindowId();
+    event->which = 1;
+    event->button = (uint8_t) button;
+    event->down = pressed ? 1 : 0;
+    event->clicks = 1;
+    event->x = x;
+    event->y = y;
+    pushSdlEvent(buffer);
 }
 
 // ---------- dlsym 层代理 ----------
