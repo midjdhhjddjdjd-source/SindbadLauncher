@@ -1,5 +1,5 @@
 --- a/src/core/android/SDL_android.c	2026-12-24 04:18:17.163860778 +0200
-+++ b/src/core/android/SDL_android.c	2026-12-24 10:19:37.862084756 +0200
++++ b/src/core/android/SDL_android.c	2026-12-24 10:50:23.356031969 +0200
 @@ -178,6 +178,11 @@
  static SDL_Condition *Android_WindowCondition = NULL;
  static SDL_AtomicInt Android_WindowAvailable;
@@ -12,7 +12,7 @@
  // Java class SDLActivity
  JNIEXPORT jstring JNICALL SDL_JAVA_INTERFACE(nativeGetVersion)(
      JNIEnv *env, jclass cls);
-@@ -792,6 +797,123 @@
+@@ -792,6 +797,141 @@
  #endif
  }
  
@@ -33,6 +33,24 @@
 +
 +    mJavaVM = vm;
 +    Android_JNI_CreateKey_once();
++
++    /* 这一份库里 nativeSetupJNI 从来没跑过，所以它建的那些同步对象这里要自己建：
++     * 视频初始化会在这两个条件变量/互斥量上等，缺一个就是死等。 */
++    if (!Android_WindowCondition) {
++        Android_WindowCondition = SDL_CreateCondition();
++    }
++    if (!Android_ActivityMutex) {
++        Android_ActivityMutex = SDL_CreateMutex();
++    }
++    if (!Android_LifecycleMutex) {
++        Android_LifecycleMutex = SDL_CreateMutex();
++    }
++    if (!Android_LifecycleEventSem) {
++        Android_LifecycleEventSem = SDL_CreateSemaphore(0);
++    }
++    __android_log_print(ANDROID_LOG_INFO, "SDL", "Sindbad: sync objects condition=%p activityMutex=%p lifecycleMutex=%p sem=%p",
++                        (void *)Android_WindowCondition, (void *)Android_ActivityMutex,
++                        (void *)Android_LifecycleMutex, (void *)Android_LifecycleEventSem);
 +
 +    if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK || !env) {
 +        __android_log_print(ANDROID_LOG_ERROR, "SDL", "Sindbad: AttachCurrentThread failed");
@@ -136,7 +154,7 @@
  #ifndef SDL_AUDIO_DISABLED
  // Audio support
  // Audio initialization -- called before SDL_main() to initialize JNI bindings
-@@ -2925,7 +3047,13 @@
+@@ -2925,7 +3065,13 @@
  {
      ANativeWindow *anw = NULL;
      jobject s;
@@ -151,7 +169,7 @@
  
      s = (*env)->CallStaticObjectMethod(env, mActivityClass, midGetNativeSurface);
      if (s) {
-@@ -2940,6 +3068,10 @@
+@@ -2940,6 +3086,10 @@
      ANativeWindow *anw = NULL;
      jobject s;
  

@@ -151,6 +151,7 @@ public final class SdlHarness {
             }
 
             step = 2;
+            log("step=create_window entering");
             long window = SDLVideo.SDL_CreateWindow("sindbad-sdl-harness", 320, 240, SDLVideo.SDL_WINDOW_OPENGL);
             log("step=create_window window=" + window + " error=[" + SDLError.SDL_GetError() + "]");
             if (window == 0L) {
