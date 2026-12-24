@@ -53,5 +53,5 @@ internal object KeystoreSecretKeyProvider {
         return generator.generateKey()
     }
 
-    fun secretBox(): SecretBox = SecretBox { key() }
+    fun secretBox(): SecretBox = SecretBox(keyProvider = { key() })
 }
