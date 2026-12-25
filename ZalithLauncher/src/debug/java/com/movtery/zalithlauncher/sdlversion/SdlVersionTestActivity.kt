@@ -28,6 +28,10 @@ class SdlVersionTestActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // 启动游戏会起前台服务，服务用的通知渠道必须先建好，否则进程会被
+        // RemoteServiceException: Bad notification for startForeground 直接杀掉
+        runCatching { com.movtery.zalithlauncher.notification.NotificationManager.initManager(this) }
+            .onFailure { log("RESULT FAIL notification channels: ${it.message}") }
         val versionId = intent?.getStringExtra(EXTRA_VERSION) ?: DEFAULT_VERSION
         val renderer = intent?.getStringExtra(EXTRA_RENDERER) ?: DEFAULT_RENDERER
         log("stage=start version=$versionId renderer=$renderer")
