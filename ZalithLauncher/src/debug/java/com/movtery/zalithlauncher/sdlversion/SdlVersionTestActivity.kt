@@ -75,9 +75,9 @@ class SdlVersionTestActivity : AppCompatActivity() {
         AccountsManager.saveAccount(account)
         AccountsManager.setCurrentAccount(account)
         version.offlineAccountLogin = true
-        RendererSettings.renderer.value = renderer
-        log("stage=launching version=$name renderer=${RendererSettings.renderer.value}")
-        GameLaunchFlow.launch(
+        RendererSettings.renderer.save(renderer)
+        log("stage=launching version=$name renderer=${RendererSettings.renderer.getValue()}")
+        GameLaunchFlow(lifecycleScope).launch(
             context = this,
             version = version,
             skipAccountRefresh = true,
