@@ -60,7 +60,10 @@ INC="-I$M/c -I$M/c/linux -I$M/c/dependencies/miniz -I$M/c/libffi -I$M/c/libffi/$
 [ "$FFI_ARCH" = x86 ] && INC="$INC -DX86_64"
 
 echo "== libffi $FFI_VERSION for $ABI"
-FFI_PREFIX="$OUT/libffi/$ABI"
+mkdir -p "$OUT"
+OUT_ABS=$(cd "$OUT" && pwd)
+# configure 只接受绝对路径的 --prefix
+FFI_PREFIX="$OUT_ABS/libffi/$ABI"
 if [ ! -f "$FFI_PREFIX/lib/libffi.a" ]; then
   mkdir -p "$FFI_PREFIX"
   work=$(mktemp -d)
