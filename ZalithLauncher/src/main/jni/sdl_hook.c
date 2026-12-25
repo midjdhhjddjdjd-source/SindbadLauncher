@@ -581,32 +581,39 @@ static void resolveSdlEventSymbols(void) {
     }
 }
 
-static SDL_Window *resolveInputWindow(void) {
-    SDL_Window *window = sInputWindow != NULL ? sInputWindow : sPrimaryWindow;
-    if (window == NULL && sdlGetMouseFocusPtr != NULL) window = sdlGetMouseFocusPtr();
-    if (window == NULL && sdlGetKeyboardFocusPtr != NULL) window = sdlGetKeyboardFocusPtr();
-    if (window == NULL && sdlGetWindowsPtr != NULL) {
-        int count = 0;
+static uint32_t hookWindowId(void) {
+    resolveSdlEventSymbols();
+    SDL_Window *recorded = sInputWindow != NULL ? sInputWindow : sPrimaryWindow;
+    SDL_Window *focus = sdlGetMouseFocusPtr != NULL ? sdlGetMouseFocusPtr() : NULL;
+    SDL_Window *kbd = sdlGetKeyboardFocusPtr != NULL ? sdlGetKeyboardFocusPtr() : NULL;
+    int count = -1;
+    SDL_Window *first = NULL;
+    if (sdlGetWindowsPtr != NULL) {
         SDL_Window **all = sdlGetWindowsPtr(&count);
         if (all != NULL) {
-            if (count > 0) window = all[0];
+            if (count > 0) first = all[0];
             if (sdlFreePtr != NULL) sdlFreePtr(all);
         }
     }
-    if (window != NULL && sInputWindow == NULL) sInputWindow = window;
-    return window;
-}
-
-static uint32_t hookWindowId(void) {
-    resolveSdlEventSymbols();
-    SDL_Window *window = resolveInputWindow();
-    if (window == NULL || sdlGetWindowIdPtr == NULL) {
-        __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side window resolve window=%p (none found)", (void *) window);
-        return 0;
+    const char *lib = "unknown";
+    Dl_info info;
+    memset(&info, 0, sizeof(info));
+    if (sdlPushEventPtr != NULL && dladdr((void *) sdlPushEventPtr, &info) && info.dli_fname != NULL) {
+        lib = info.dli_fname;
     }
-    uint32_t id = sdlGetWindowIdPtr(window);
-    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side window resolve window=%p id=%u", (void *) window, id);
-    return id;
+    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS",
+                        "game-side window probe recorded=%p focus=%p kbd=%p count=%d first=%p idFirst=%u idRecorded=%u lib=%s",
+                        (void *) recorded, (void *) focus, (void *) kbd, count, (void *) first,
+                        (first != NULL && sdlGetWindowIdPtr != NULL) ? sdlGetWindowIdPtr(first) : 0u,
+                        (recorded != NULL && sdlGetWindowIdPtr != NULL) ? sdlGetWindowIdPtr(recorded) : 0u,
+                        lib);
+    SDL_Window *window = recorded;
+    if (window == NULL) window = focus;
+    if (window == NULL) window = kbd;
+    if (window == NULL) window = first;
+    if (window != NULL) sInputWindow = window;
+    if (window == NULL || sdlGetWindowIdPtr == NULL) return 0;
+    return sdlGetWindowIdPtr(window);
 }
 
 void sdlHookPushMouseMotion(float x, float y, uint32_t buttonState) {
