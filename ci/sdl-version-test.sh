@@ -50,7 +50,9 @@ while [ "$waited" -lt "$WAIT_SECONDS" ]; do
     echo "a failure was reported after ${waited}s"
     break
   fi
-  if grep -aq 'Unrecognized option\|Error occurred during initialization\|Could not create the Java Virtual Machine' jli-live.txt; then
+  # 认全 JVM 起不来的样子：开关不认、初始化失败、-javaagent 的 premain 抛异常。
+  # 少了后面这几条，一次失败的运行要等到超时才结束。
+  if grep -aqE 'Unrecognized option|Error occurred during initialization|Could not create the Java Virtual Machine|FATAL ERROR in native method|processing of -javaagent failed|NoClassDefFoundError|InvocationTargetException' jli-live.txt; then
     echo "the JVM refused to start after ${waited}s"
     break
   fi
