@@ -34,6 +34,7 @@ import com.movtery.zalithlauncher.game.account.isReloginRequired
 import com.movtery.zalithlauncher.game.account.microsoft.validateAccessToken
 import com.movtery.zalithlauncher.game.account.refreshMicrosoft
 import com.movtery.zalithlauncher.game.download.game.GameLibDownloader
+import com.movtery.zalithlauncher.game.graphics.GraphicsPolicyLauncher
 import com.movtery.zalithlauncher.game.renderer.RendererInterface
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.renderer.detectFpeEmulatorMods
@@ -238,6 +239,13 @@ class GameLaunchFlow(scope: CoroutineScope) {
                 title = androidText(R.string.launch_check_environment),
                 dispatcher = Dispatchers.IO
             ) { task ->
+                //自动图形策略：在渲染器兼容性检查之前定下这次用哪个渲染器、哪个驱动、多高分辨率。
+                //用户自己动过的设置它不碰，它自己的任何失败也不该挡住启动
+                runCatching { GraphicsPolicyLauncher.beforeLaunch(context, version) }
+                    .onFailure {
+                        Logger.warning("GameLaunchFlow", "The graphics policy skipped this launch", it)
+                    }
+
                 val patchedManifest = checkMods(version)
                 val modFindings = ModCompatibilityCheck.check(context, version)
                 if (modFindings.isNotEmpty() && !onModsIncompatible(modFindings, version)) {
