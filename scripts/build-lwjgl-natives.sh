@@ -13,9 +13,14 @@
 #
 #  core: the generated io_uring bindings (org_lwjgl_system_linux_liburing_*) do not compile for
 #        Android at all: there is no io_uring there, and those files assume glibc's errno and
-#        sigset_t. org_lwjgl_system_Upcalls.c needs libffi, and LWJGL ships only libffi's headers,
-#        not its sources, so the link leaves 28 undefined ffi_* symbols. Dropping both means the
-#        LWJGL Upcalls and LibIOURing APIs are absent; Minecraft uses neither.
+#        sigset_t. They stay dropped.
+#
+#        libffi used to be dropped here as well, on the note that "Minecraft uses neither"
+#        Upcalls nor LibFFI. Minecraft 26.4 falsified that: its Vulkan bootstrap calls
+#        org.lwjgl.system.libffi.LibFFI.FFI_TYPE_DOUBLE through APIUtil.apiStdcall, and the
+#        lwjgl-sdl bindings it uses for its window are built on libffi too (71 of their classes
+#        reference it). Without libffi in liblwjgl.so both paths die with
+#        UnsatisfiedLinkError. So libffi is now built for the target ABI and linked in.
 #  opengl: five of the 194 generated files are Windows or X11 only (WGL, Win32 keyed mutex, Win32
 #        semaphore, X11 sync object, and the WGL extension file). They include WindowsLWJGL.h or
 #        X11 headers and cannot build for Android; the other 189 build clean.
@@ -28,11 +33,13 @@ ABI=${2:?}
 OUT=${3:?}
 VERSION=${4:-3.4.3}
 
+FFI_VERSION=${FFI_VERSION:-3.4.6}
+
 case "$ABI" in
-  arm64-v8a)   TARGET=aarch64-linux-android28; DEFINE=LWJGL_ARM64; FFI_ARCH=aarch64 ;;
-  armeabi-v7a) TARGET=armv7a-linux-androideabi28; DEFINE=LWJGL_ARM32; FFI_ARCH=arm ;;
-  x86)         TARGET=i686-linux-android28; DEFINE=LWJGL_X86; FFI_ARCH=x86 ;;
-  x86_64)      TARGET=x86_64-linux-android28; DEFINE=LWJGL_X64; FFI_ARCH=x86 ;;
+  arm64-v8a)   TARGET=aarch64-linux-android28; DEFINE=LWJGL_ARM64; FFI_ARCH=aarch64; HOST_TRIPLE=aarch64-linux-android ;;
+  armeabi-v7a) TARGET=armv7a-linux-androideabi28; DEFINE=LWJGL_ARM32; FFI_ARCH=arm; HOST_TRIPLE=armv7a-linux-androideabi ;;
+  x86)         TARGET=i686-linux-android28; DEFINE=LWJGL_X86; FFI_ARCH=x86; HOST_TRIPLE=i686-linux-android ;;
+  x86_64)      TARGET=x86_64-linux-android28; DEFINE=LWJGL_X64; FFI_ARCH=x86; HOST_TRIPLE=x86_64-linux-android ;;
   *) echo "unknown abi: $ABI" >&2; exit 2 ;;
 esac
 
@@ -52,10 +59,34 @@ COMMON="-O3 -fPIC -shared -pthread -DNDEBUG -DLWJGL_LINUX -D$DEFINE -U_FORTIFY_S
 INC="-I$M/c -I$M/c/linux -I$M/c/dependencies/miniz -I$M/c/libffi -I$M/c/libffi/$FFI_ARCH"
 [ "$FFI_ARCH" = x86 ] && INC="$INC -DX86_64"
 
+echo "== libffi $FFI_VERSION for $ABI"
+FFI_PREFIX="$OUT/libffi/$ABI"
+if [ ! -f "$FFI_PREFIX/lib/libffi.a" ]; then
+  mkdir -p "$FFI_PREFIX"
+  work=$(mktemp -d)
+  curl -sSL "https://github.com/libffi/libffi/releases/download/v$FFI_VERSION/libffi-$FFI_VERSION.tar.gz" -o "$work/ffi.tar.gz"
+  tar -xzf "$work/ffi.tar.gz" -C "$work"
+  (
+    cd "$work/libffi-$FFI_VERSION"
+    ./configure --host="$HOST_TRIPLE" --prefix="$FFI_PREFIX" \
+      --enable-static --disable-shared --disable-docs \
+      CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --target=$TARGET" \
+      AR="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" \
+      RANLIB="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib" \
+      CFLAGS="-O3 -fPIC" > "$work/configure.log" 2>&1 || { tail -40 "$work/configure.log"; exit 1; }
+    make -j"$(nproc)" > "$work/make.log" 2>&1 || { tail -40 "$work/make.log"; exit 1; }
+    make install > "$work/install.log" 2>&1 || { tail -40 "$work/install.log"; exit 1; }
+  )
+  rm -rf "$work"
+fi
+[ -f "$FFI_PREFIX/lib/libffi.a" ] || { echo "libffi did not build for $ABI" >&2; exit 1; }
+ls -l "$FFI_PREFIX/lib/libffi.a"
+
 echo "== core for $ABI"
 CORE_SRC=$(ls $M/c/*.c $G/*.c $G/linux/*.c $M/c/dependencies/miniz/*.c \
-  | grep -v 'liburing' | grep -v 'Upcalls' | grep -v 'libffi_')
-$CC $COMMON $INC -o "$DEST/liblwjgl.so" $CORE_SRC
+  | grep -v 'liburing')
+# libffi 自己的头文件优先，保证结构和链接进去的库是同一版
+$CC $COMMON -I"$FFI_PREFIX/include" $INC -o "$DEST/liblwjgl.so" $CORE_SRC -L"$FFI_PREFIX/lib" -lffi
 "$STRIP" --strip-unneeded "$DEST/liblwjgl.so"
 
 echo "== opengl for $ABI"

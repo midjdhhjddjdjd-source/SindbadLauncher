@@ -10,6 +10,10 @@ on:
         description: 'LWJGL version to build (e.g. 3.4.3)'
         required: true
         default: '3.4.3'
+      abi:
+        description: 'one ABI to build, or all'
+        required: false
+        default: 'all'
   push:
     branches:
       - 'lwjgl-natives'
@@ -24,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        abi: [arm64-v8a, armeabi-v7a, x86, x86_64]
+        abi: ${{ (github.event.inputs.abi == '' || github.event.inputs.abi == 'all') && fromJSON('["arm64-v8a","armeabi-v7a","x86","x86_64"]') || fromJSON(format('["{0}"]', github.event.inputs.abi)) }}
     steps:
       - uses: actions/checkout@v6
 
