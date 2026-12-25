@@ -101,10 +101,11 @@ jobs:
             # git/mojo/sdl/SDLActivity 上，只导出 nativeSetupJNI。这个脚本把模板 Java
             # 搬进那个包，并补上 control（51463340274）验证过的三处契约修正。
             MOJOSDL_DIR=$PWD/MojoSDL bash ci/mojosdl-probe-host.sh
-            # 模板的 org/libsdl/app 被拷进 debug 源集，会和主源集里我们自己的 SDLActivity 重名，
-            # debug 源集胜出，APK 里那份没有 getSDLSurface()，挂 Surface 就 NoSuchMethodError。
-            # 宿主已经改包到 git.mojo.sdl，这里删掉遗留副本。
-            rm -rf ZalithLauncher/src/debug/java/org
+            # dex 里真正带 org/libsdl/app/SDLActivity 的是 debug 源集这份模板，主源集那份
+            # 没有进包；模板缺 getSDLSurface()，一挂 Surface 就 NoSuchMethodError。
+            # 所以保留这个包，但用主源集里我们自己的 SDLActivity 覆盖它。
+            cp ZalithLauncher/src/main/java/org/libsdl/app/SDLActivity.java \
+               ZalithLauncher/src/debug/java/org/libsdl/app/SDLActivity.java
             echo "revision: $(git -C MojoSDL rev-parse HEAD)"
           else
             # MojoLauncher 发布版 justicia-h2 里自带的 x86_64 库，以及它对应的 host 源码
@@ -120,10 +121,11 @@ jobs:
             git -C /tmp/mojosdl-rel checkout -q FETCH_HEAD
             cp -r /tmp/mojosdl-rel/android-project/app/src/main/java/org ZalithLauncher/src/debug/java/
             MOJOSDL_DIR=/tmp/mojosdl-rel bash ci/mojosdl-probe-host.sh
-            # 模板的 org/libsdl/app 被拷进 debug 源集，会和主源集里我们自己的 SDLActivity 重名，
-            # debug 源集胜出，APK 里那份没有 getSDLSurface()，挂 Surface 就 NoSuchMethodError。
-            # 宿主已经改包到 git.mojo.sdl，这里删掉遗留副本。
-            rm -rf ZalithLauncher/src/debug/java/org
+            # dex 里真正带 org/libsdl/app/SDLActivity 的是 debug 源集这份模板，主源集那份
+            # 没有进包；模板缺 getSDLSurface()，一挂 Surface 就 NoSuchMethodError。
+            # 所以保留这个包，但用主源集里我们自己的 SDLActivity 覆盖它。
+            cp ZalithLauncher/src/main/java/org/libsdl/app/SDLActivity.java \
+               ZalithLauncher/src/debug/java/org/libsdl/app/SDLActivity.java
             echo "revision: $(git -C /tmp/mojosdl-rel rev-parse HEAD)"
           fi
           echo "=== native libs going into the debug APK"
