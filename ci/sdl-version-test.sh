@@ -37,9 +37,11 @@ echo "waiting up to ${WAIT_SECONDS}s for install and launch"
 waited=0
 launched=0
 while [ "$waited" -lt "$WAIT_SECONDS" ]; do
-  sleep 60
-  waited=$((waited + 60))
+  sleep 30
+  waited=$((waited + 30))
   adb logcat -d > logcat-partial.txt 2>/dev/null || true
+  # 游戏自己的输出只在启动器的 JVM 日志里，每一轮都拉一次，好早点结束
+  adb shell run-as com.sindbad.launcher.app.debug cat cache/jli.log > jli-live.txt 2>/dev/null || true
   if grep -aq 'stage=launching' logcat-partial.txt && [ "$launched" -eq 0 ]; then
     launched=1
     echo "game launch reached after ${waited}s"
@@ -48,8 +50,12 @@ while [ "$waited" -lt "$WAIT_SECONDS" ]; do
     echo "a failure was reported after ${waited}s"
     break
   fi
-  if [ "$launched" -eq 1 ] && [ "$waited" -gt 0 ] && grep -aq 'Setting user\|LWJGL\|OpenGL' logcat-partial.txt; then
-    echo "game reported GL startup after ${waited}s"
+  if grep -aq 'Unrecognized option\|Error occurred during initialization\|Could not create the Java Virtual Machine' jli-live.txt; then
+    echo "the JVM refused to start after ${waited}s"
+    break
+  fi
+  if grep -aqE 'Setting user|Backend library: LWJGL|LWJGL Version' jli-live.txt; then
+    echo "the game reported startup after ${waited}s"
     break
   fi
 done
@@ -83,7 +89,8 @@ if ! grep -aq 'stage=launching' logcat.txt; then
   exit 1
 fi
 # 真正的证据是游戏自己启动了图形：只看我们打的 stage 标记等于没证明
-if ! grep -aqE 'Setting user|Backend library: LWJGL|LWJGL Version|OpenGL' jli-pulled.txt logcat.txt; then
+# 只认游戏自己写的那几行；logcat 里 Android 的 OpenGLRenderer 之类不算证据
+if ! grep -aqE 'Setting user|Backend library: LWJGL|LWJGL Version' jli-pulled.txt; then
   echo "RESULT FAIL the game never reported graphics startup"
   exit 1
 fi

@@ -578,8 +578,9 @@ abstract class Launcher(
 
 fun getCacioJavaArgs(
     screenSize: IntSize,
-    isJava8: Boolean
+    javaVersion: Int
 ): List<String> {
+    val isJava8 = javaVersion == 8
     val argsList: MutableList<String> = ArrayList()
 
     // Caciocavallo config AWT-enabled version
@@ -616,14 +617,22 @@ fun getCacioJavaArgs(
         argsList.add("--add-opens=java.base/java.net=ALL-UNNAMED")
     }
 
-    val cacioClassPath = StringBuilder()
-    cacioClassPath.append("-Xbootclasspath/").append(if (isJava8) "p" else "a")
-    val cacioFiles = if (isJava8) LibPath.CACIO_8 else LibPath.CACIO_17
-    cacioFiles.listFiles()?.onEach {
-        if (it.name.endsWith(".jar")) cacioClassPath.append(":").append(it.absolutePath)
+    // -Xbootclasspath/p 只有 Java 8 认；-Xbootclasspath/a 在 Java 25 上已经不存在，
+    // 传了 JVM 直接拒绝启动（Unrecognized option）。25 起 cacio 由 -javaagent 带上，
+    // 不再需要这个开关。
+    val bootClasspathFlag = when {
+        isJava8 -> "-Xbootclasspath/p"
+        javaVersion < 25 -> "-Xbootclasspath/a"
+        else -> null
     }
-
-    argsList.add(cacioClassPath.toString())
+    if (bootClasspathFlag != null) {
+        val cacioClassPath = StringBuilder(bootClasspathFlag)
+        val cacioFiles = if (isJava8) LibPath.CACIO_8 else LibPath.CACIO_17
+        cacioFiles.listFiles()?.onEach {
+            if (it.name.endsWith(".jar")) cacioClassPath.append(":").append(it.absolutePath)
+        }
+        argsList.add(cacioClassPath.toString())
+    }
 
     return argsList
 }
