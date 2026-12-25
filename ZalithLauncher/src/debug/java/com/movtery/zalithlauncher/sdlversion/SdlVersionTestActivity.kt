@@ -89,6 +89,9 @@ class SdlVersionTestActivity : AppCompatActivity() {
     }
 
     private fun startLaunch(version: com.movtery.zalithlauncher.game.version.installed.Version, renderer: String) {
+        val dir = java.io.File(version.getVersionPath())
+        val clientJar = java.io.File(dir, version.getVersionName() + ".jar")
+        log("stage=version-files client=${clientJar.length()} files=${dir.listFiles()?.size ?: -1} jre=${RuntimesManager.getExactJreName(25)}")
         version.offlineAccountLogin = true
         RendererSettings.renderer.save(renderer)
         log("stage=launching version=${version.getVersionName()} renderer=${RendererSettings.renderer.getValue()}")

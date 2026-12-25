@@ -49,8 +49,10 @@ if [ -s jli-pulled.txt ]; then
   echo "=== jli.log tail"
   tail -60 jli-pulled.txt
 fi
-echo "=== logcat tail (last 120 lines)"
-tail -120 logcat.txt
+echo "=== AppLog (the launcher's own log)"
+grep -a 'AppLog' logcat.txt | tail -120 || echo "(no AppLog lines)"
+echo "=== logcat tail (last 60 lines)"
+tail -60 logcat.txt
 echo "=== crash signatures"
 grep -aE 'FATAL EXCEPTION|AndroidRuntime.*FATAL' logcat.txt | head -10 || true
 echo "=== process state"
