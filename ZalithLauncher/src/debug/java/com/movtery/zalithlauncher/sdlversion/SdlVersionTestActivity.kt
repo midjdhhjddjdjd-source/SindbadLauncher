@@ -74,18 +74,24 @@ class SdlVersionTestActivity : AppCompatActivity() {
             log("RESULT FAIL no installed version named $name")
             return
         }
-        val account = Account(username = "SindbadTest")
-        AccountsManager.saveAccount(account)
-        AccountsManager.setCurrentAccount(account)
-        val current = AccountsManager.currentAccountFlow.value
-        log("stage=account current=${current?.username}")
-        if (current == null) {
-            log("RESULT FAIL no current account, the launch would return silently")
-            return
+        // saveAccount 只是起一个协程，账号列表要等它写完才存在；用挂起版本才能拿到当前账号
+        lifecycleScope.launch {
+            val account = Account(username = "SindbadTest")
+            AccountsManager.suspendSaveAccount(account)
+            val current = AccountsManager.currentAccountFlow.value
+            log("stage=account current=${current?.username}")
+            if (current == null) {
+                log("RESULT FAIL no current account, the launch would return silently")
+                return@launch
+            }
+            startLaunch(version, renderer)
         }
+    }
+
+    private fun startLaunch(version: com.movtery.zalithlauncher.game.version.installed.Version, renderer: String) {
         version.offlineAccountLogin = true
         RendererSettings.renderer.save(renderer)
-        log("stage=launching version=$name renderer=${RendererSettings.renderer.getValue()}")
+        log("stage=launching version=${version.getVersionName()} renderer=${RendererSettings.renderer.getValue()}")
         // 每个提前返回的分支都要留痕，否则 launch 静默退出就什么也看不到
         GameLaunchFlow(lifecycleScope).launch(
             context = this,
