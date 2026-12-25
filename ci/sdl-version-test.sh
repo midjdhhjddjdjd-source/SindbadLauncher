@@ -29,6 +29,9 @@ done
 
 adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
 adb logcat -c
+# jli.log 是追加写的，AVD 的 userdata 会被缓存带走，上一轮的报错会留在里面：
+# 不清掉就分不清这次是真的被 JVM 拒绝，还是读到了旧的一行。
+adb shell run-as com.sindbad.launcher.app.debug rm -f cache/jli.log 2>/dev/null || true
 adb shell am start -n "com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.sdlversion.SdlVersionTestActivity" \
   --es version "$VERSION" --es renderer "$RENDERER" \
   || { echo "RESULT FAIL activity did not start"; exit 1; }

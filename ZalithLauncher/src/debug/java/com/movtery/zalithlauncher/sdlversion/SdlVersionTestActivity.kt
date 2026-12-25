@@ -11,6 +11,10 @@ import android.util.Log
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.movtery.zalithlauncher.BuildConfig
+import com.movtery.zalithlauncher.components.Components
+import com.movtery.zalithlauncher.components.InstallableItem
+import com.movtery.zalithlauncher.components.UnpackComponentsTask
 import com.movtery.zalithlauncher.components.jre.Jre
 import com.movtery.zalithlauncher.components.jre.UnpackJreTask
 import com.movtery.zalithlauncher.game.account.Account
@@ -46,6 +50,24 @@ class SdlVersionTestActivity : AppCompatActivity() {
                 log("stage=jre25 name=${RuntimesManager.getExactJreName(25)}")
             }.onFailure {
                 log("RESULT FAIL jre25 ${it::class.java.simpleName}: ${it.message}")
+            }
+
+            // 这个 Activity 是直接启动的，开机那一屏（SplashActivity）不会跑，组件从来没解包过。
+            // Java 25 上 cacio 由 -javaagent 带，cacio-agent.jar 不存在时 JVM 直接拒绝启动：
+            // "agent library failed Agent_OnLoad: instrument"。这里按开机那一屏的规则补齐组件。
+            runCatching {
+                Components.entries.forEach { component ->
+                    if (component.onDemandInLight && !BuildConfig.BUNDLED_RUNTIMES) return@forEach
+                    val task = UnpackComponentsTask(this@SdlVersionTestActivity, component)
+                    val state = task.checkState()
+                    log("stage=component name=${component.component} state=$state")
+                    if (state != InstallableItem.State.FINISHED) {
+                        task.run()
+                        log("stage=component name=${component.component} unpacked=${task.checkState()}")
+                    }
+                }
+            }.onFailure {
+                log("RESULT FAIL components ${it::class.java.simpleName}: ${it.message}")
             }
 
             val installer = GameInstaller(
