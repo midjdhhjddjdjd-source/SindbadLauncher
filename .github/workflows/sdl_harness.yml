@@ -174,6 +174,15 @@ jobs:
             cat vulkan-icd.txt
             if [ "${{ github.event.inputs.mode || 'native' }}" = "version" ]; then VERSION="${SDL_TEST_VERSION}" RENDERER="${SDL_TEST_RENDERER}" bash ci/sdl-version-test.sh; else HARNESS_ACTIVITY=com.movtery.zalithlauncher.sdlnative.SdlNativeTestActivity bash ci/sdl-harness.sh; fi
 
+      - name: Upload the debug APK for inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: ZalithLauncher/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 3
+
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4

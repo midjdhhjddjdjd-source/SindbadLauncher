@@ -16,10 +16,15 @@ WAIT_SECONDS="${WAIT_SECONDS:-1500}"
 echo "=== org.libsdl classes inside the APK dex"
 mkdir -p /tmp/apkdex && rm -f /tmp/apkdex/*.dex
 unzip -o -q "$APK" 'classes*.dex' -d /tmp/apkdex 2>/dev/null || true
+DUMP=$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/dexdump 2>/dev/null | tail -1)
 for d in /tmp/apkdex/classes*.dex; do
   [ -f "$d" ] || continue
   n=$(grep -ac "Lorg/libsdl/app/SDLActivity;" "$d" 2>/dev/null || echo 0)
-  echo "  $(basename "$d"): org/libsdl/app/SDLActivity refs=$n"
+  def=0
+  if [ -n "$DUMP" ]; then
+    def=$("$DUMP" -f "$d" 2>/dev/null | grep -c "Class descriptor.*'Lorg/libsdl/app/SDLActivity;'")
+  fi
+  echo "  $(basename "$d"): refs=$n defined=$def"
 done
 
 adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
