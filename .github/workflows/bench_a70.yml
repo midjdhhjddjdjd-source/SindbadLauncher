@@ -1,0 +1,122 @@
+name: Baseline benchmark (no publish)
+
+# 基线：在一个按 itel A70 配的模拟器上跑一次 debug 构建，量冷启动、常驻内存、帧间隔和
+# 日志里的 chunk 行。数字原样上报，不和任何别的设备比较；GPU 是 swiftshader、CPU 是
+# x86_64，所以这是"同一配置下可比"的基线，不是真机数字。
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Minecraft version to measure'
+        required: false
+        default: '1.21.1'
+      renderer:
+        description: 'renderer id'
+        required: false
+        default: 'opengles3'
+      window_seconds:
+        description: 'frame pacing window in seconds'
+        required: false
+        default: '30'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          add-job-summary: "on-failure"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Setup Android NDK
+        run: |
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+          echo "Using NDK at $ndk"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+
+      - name: Fetch vendored binaries
+        run: |
+          chmod +x scripts/fetch-binaries.sh
+          if [ -n "${{ vars.BINARIES_BASE_URL }}" ]; then
+            scripts/fetch-binaries.sh "${{ vars.BINARIES_BASE_URL }}"
+          else
+            scripts/fetch-binaries.sh --check
+          fi
+
+      - name: Build debug APK (x86_64, runtimes bundled)
+        run: |
+          chmod +x gradlew
+          ./gradlew ZalithLauncher:assembleDebug -Darch=x86_64 -Pruntime_mode=bundled --stacktrace
+
+      - name: Upload the debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: ZalithLauncher/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  bench:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      VERSION: ${{ github.event.inputs.version || '1.21.1' }}
+      RENDERER: ${{ github.event.inputs.renderer || 'opengles3' }}
+      WINDOW_SECONDS: ${{ github.event.inputs.window_seconds || '30' }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Take the APK from the build job
+        uses: actions/download-artifact@v4
+        with:
+          name: debug-apk
+          path: ZalithLauncher/build/outputs/apk/debug
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Boot the A70 profile and run the baseline
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          force-avd-creation: true
+          # 3 GB RAM、720x1612、冷启动、adb 等系统真的起来
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -delay-adb -memory 3072 -skin 720x1612
+          script: |
+            bash ci/bench.sh
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-evidence
+          path: |
+            logcat-bench.txt
+            bench-screen.png
+          if-no-files-found: warn

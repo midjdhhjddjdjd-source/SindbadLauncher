@@ -17,6 +17,12 @@
             android:exported="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
             android:label="SDL version test" />
+        <!-- 基线测量：启动一个版本，量冷启动、常驻内存、帧间隔和日志里的 chunk 行 -->
+        <activity
+            android:name=".bench.BenchActivity"
+            android:exported="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+            android:label="Benchmark" />
         <!-- 原生测试：SDLActivity 宿主 + 我们自己的 libsdltest.so，SDL 由原生加载器装进默认命名空间 -->
         <activity
             android:name=".sdlnative.SdlNativeTestActivity"
