@@ -97,7 +97,17 @@ class SdlVersionTestActivity : AppCompatActivity() {
         val clientJar = java.io.File(dir, version.getVersionName() + ".jar")
         log("stage=version-files client=${clientJar.length()} files=${dir.listFiles()?.size ?: -1} jre=${RuntimesManager.getExactJreName(25)}")
         version.offlineAccountLogin = true
-        RendererSettings.renderer.save(renderer)
+        // 设置里存的是渲染器的 uniqueIdentifier，不是 id；按 id 找不到就会被换成列表里第一个
+        com.movtery.zalithlauncher.game.renderer.Renderers.init()
+        val available = com.movtery.zalithlauncher.game.renderer.Renderers.getRenderers()
+        log("stage=renderers available=${available.map { it.getRendererId() }}")
+        val chosen = available.firstOrNull { it.getRendererId() == renderer }
+        if (chosen == null) {
+            log("RESULT FAIL no renderer with id $renderer")
+            return
+        }
+        RendererSettings.renderer.save(chosen.getUniqueIdentifier())
+        log("stage=renderer id=$renderer unique=${chosen.getUniqueIdentifier()}")
         log("stage=launching version=${version.getVersionName()} renderer=${RendererSettings.renderer.getValue()}")
         // 每个提前返回的分支都要留痕，否则 launch 静默退出就什么也看不到
         GameLaunchFlow(lifecycleScope).launch(
