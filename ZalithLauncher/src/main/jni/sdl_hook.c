@@ -557,6 +557,11 @@ typedef struct {
 // 所以按 soname dlopen 拿到游戏已经加载的那个实例，再取函数指针。
 static bool (*sdlPushEventPtr)(const void *event) = NULL;
 static uint32_t (*sdlGetWindowIdPtr)(SDL_Window *window) = NULL;
+// 兜底：窗口创建路径没有被拦到的时候，直接问 SDL 要当前窗口
+static SDL_Window *(*sdlGetMouseFocusPtr)(void) = NULL;
+static SDL_Window *(*sdlGetKeyboardFocusPtr)(void) = NULL;
+static SDL_Window **(*sdlGetWindowsPtr)(int *count) = NULL;
+static void (*sdlFreePtr)(void *mem) = NULL;
 
 static void resolveSdlEventSymbols(void) {
     if (sdlPushEventPtr != NULL && sdlGetWindowIdPtr != NULL) return;
@@ -567,16 +572,41 @@ static void resolveSdlEventSymbols(void) {
     }
     if (sdlPushEventPtr == NULL) sdlPushEventPtr = (bool (*)(const void *)) dlsym(handle, "SDL_PushEvent");
     if (sdlGetWindowIdPtr == NULL) sdlGetWindowIdPtr = (uint32_t (*)(SDL_Window *)) dlsym(handle, "SDL_GetWindowID");
+    if (sdlGetMouseFocusPtr == NULL) sdlGetMouseFocusPtr = (SDL_Window *(*)(void)) dlsym(handle, "SDL_GetMouseFocus");
+    if (sdlGetKeyboardFocusPtr == NULL) sdlGetKeyboardFocusPtr = (SDL_Window *(*)(void)) dlsym(handle, "SDL_GetKeyboardFocus");
+    if (sdlGetWindowsPtr == NULL) sdlGetWindowsPtr = (SDL_Window **(*)(int *)) dlsym(handle, "SDL_GetWindows");
+    if (sdlFreePtr == NULL) sdlFreePtr = (void (*)(void *)) dlsym(handle, "SDL_free");
     if (sdlPushEventPtr == NULL || sdlGetWindowIdPtr == NULL) {
         LOG_TO_E("<%s> %s", "SDL", "pointer input: SDL event symbols missing");
     }
 }
 
+static SDL_Window *resolveInputWindow(void) {
+    SDL_Window *window = sInputWindow != NULL ? sInputWindow : sPrimaryWindow;
+    if (window == NULL && sdlGetMouseFocusPtr != NULL) window = sdlGetMouseFocusPtr();
+    if (window == NULL && sdlGetKeyboardFocusPtr != NULL) window = sdlGetKeyboardFocusPtr();
+    if (window == NULL && sdlGetWindowsPtr != NULL) {
+        int count = 0;
+        SDL_Window **all = sdlGetWindowsPtr(&count);
+        if (all != NULL) {
+            if (count > 0) window = all[0];
+            if (sdlFreePtr != NULL) sdlFreePtr(all);
+        }
+    }
+    if (window != NULL && sInputWindow == NULL) sInputWindow = window;
+    return window;
+}
+
 static uint32_t hookWindowId(void) {
     resolveSdlEventSymbols();
-    SDL_Window *window = sInputWindow != NULL ? sInputWindow : sPrimaryWindow;
-    if (window == NULL || sdlGetWindowIdPtr == NULL) return 0;
-    return sdlGetWindowIdPtr(window);
+    SDL_Window *window = resolveInputWindow();
+    if (window == NULL || sdlGetWindowIdPtr == NULL) {
+        __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side window resolve window=%p (none found)", (void *) window);
+        return 0;
+    }
+    uint32_t id = sdlGetWindowIdPtr(window);
+    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side window resolve window=%p id=%u", (void *) window, id);
+    return id;
 }
 
 void sdlHookPushMouseMotion(float x, float y, uint32_t buttonState) {
