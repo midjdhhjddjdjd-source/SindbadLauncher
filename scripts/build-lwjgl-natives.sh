@@ -99,7 +99,10 @@ $CC $COMMON $INC -I"$OM/c" -I"$OM/c/linux" -o "$DEST/liblwjgl_opengl.so" $GL_SRC
 "$STRIP" --strip-unneeded "$DEST/liblwjgl_opengl.so"
 
 echo "== third-party natives copied from the set we already ship"
-PREV=${PREV_AAR:-ZalithLauncher/libs/lwjgl-3.4.1-natives-release.aar}
+PREV=${PREV_AAR:-ZalithLauncher/libs/lwjgl-$VERSION-natives-release.aar}
+# 没有同版本的 AAR 时退回我们已经在发的那一套：第三方库的字节与 LWJGL 的 Java 版本无关
+[ -f "$PREV" ] || PREV=ZalithLauncher/libs/lwjgl-3.4.3-natives-release.aar
+[ -f "$PREV" ] || { echo "no previous natives AAR to copy third-party libraries from" >&2; exit 1; }
 TMP=$(mktemp -d)
 unzip -q "$PREV" "assets/app_runtime/lwjgl/*/natives/$ABI/*" -d "$TMP"
 for f in "$TMP"/assets/app_runtime/lwjgl/*/natives/"$ABI"/*.so; do
