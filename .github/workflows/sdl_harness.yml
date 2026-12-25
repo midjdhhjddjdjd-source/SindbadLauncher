@@ -31,12 +31,9 @@ permissions:
   contents: read
 
 jobs:
-  harness:
+  build:
     runs-on: ubuntu-latest
-    env:
-      SDL_TEST_VERSION: ${{ github.event.inputs.version || '26.4.1' }}
-      SDL_TEST_RENDERER: ${{ github.event.inputs.renderer || 'opengles3' }}
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
 
@@ -150,6 +147,38 @@ jobs:
           chmod +x gradlew
           ./gradlew ZalithLauncher:assembleDebug -Darch=x86_64 -Pruntime_mode=bundled -Pprobe=true --stacktrace
 
+      - name: Upload the debug APK for the emulator job
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: ZalithLauncher/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+
+  run:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      SDL_TEST_VERSION: ${{ github.event.inputs.version || '26.4.1' }}
+      SDL_TEST_RENDERER: ${{ github.event.inputs.renderer || 'opengles3' }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Take the APK from the build job
+        uses: actions/download-artifact@v4
+        with:
+          name: debug-apk
+          path: ZalithLauncher/build/outputs/apk/debug
+
+      - name: Cache the emulator AVD
+        id: avd-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/avd
+          key: avd-api30-x86_64-google_apis-v1
+
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -165,6 +194,8 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          force-avd-creation: ${{ steps.avd-cache.outputs.cache-hit != 'true' }}
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             echo "=== vulkan ICD probe" | tee vulkan-icd.txt
             adb shell pm list features | grep -i vulkan >> vulkan-icd.txt 2>&1 || echo "(no vulkan feature reported)" >> vulkan-icd.txt
@@ -175,15 +206,6 @@ jobs:
             adb shell 'dumpsys SurfaceFlinger | grep -i vulkan | head -5' >> vulkan-icd.txt 2>&1 || true
             cat vulkan-icd.txt
             if [ "${{ github.event.inputs.mode || 'native' }}" = "version" ]; then VERSION="${SDL_TEST_VERSION}" RENDERER="${SDL_TEST_RENDERER}" bash ci/sdl-version-test.sh; else HARNESS_ACTIVITY=com.movtery.zalithlauncher.sdlnative.SdlNativeTestActivity bash ci/sdl-harness.sh; fi
-
-      - name: Upload the debug APK for inspection
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: debug-apk
-          path: ZalithLauncher/build/outputs/apk/debug/*.apk
-          if-no-files-found: warn
-          retention-days: 3
 
       - name: Upload evidence
         if: always()
