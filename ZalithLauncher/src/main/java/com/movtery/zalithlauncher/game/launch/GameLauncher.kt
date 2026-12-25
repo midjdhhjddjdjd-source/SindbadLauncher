@@ -317,8 +317,8 @@ class GameLauncher(
             lwjglVersion = lwjglVersion,
             runtime = runtime,
             readAssetsFile = { path -> activity.readAssetFile(path) },
-            getCacioJavaArgs = { isJava8 ->
-                getCacioJavaArgs(screenSize, isJava8)
+            getCacioJavaArgs = { javaVersion ->
+                getCacioJavaArgs(screenSize, javaVersion)
             }
         ).getAllArgs()
 
