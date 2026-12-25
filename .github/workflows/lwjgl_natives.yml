@@ -55,7 +55,7 @@ jobs:
       - name: Build the natives for ${{ matrix.abi }}
         run: |
           v="${{ inputs.version || '3.4.3' }}"
-          scripts/build-lwjgl-natives.sh "lwjgl-$v" "${{ matrix.abi }}" out "$v"
+          bash scripts/build-lwjgl-natives.sh "lwjgl-$v" "${{ matrix.abi }}" out "$v"
 
       - name: Pack this ABI's part of the AAR
         run: |

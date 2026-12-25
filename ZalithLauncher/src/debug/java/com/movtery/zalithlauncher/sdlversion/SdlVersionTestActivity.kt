@@ -39,6 +39,11 @@ class SdlVersionTestActivity : AppCompatActivity() {
         val versionId = intent?.getStringExtra(EXTRA_VERSION) ?: DEFAULT_VERSION
         val renderer = intent?.getStringExtra(EXTRA_RENDERER) ?: DEFAULT_RENDERER
         log("stage=start version=$versionId renderer=$renderer")
+        // jli.log 是追加写的，AVD 的 userdata 会被缓存带走，上一轮的报错会留在里面。
+        // 从应用里删最可靠：脚本那边的 run-as 删过一次，但仍然读到了旧内容。
+        val hadJli = jliLog.isFile
+        runCatching { jliLog.delete() }
+        log("stage=jli-cleared existed=$hadJli")
 
         lifecycleScope.launch {
             runCatching {
@@ -91,6 +96,8 @@ class SdlVersionTestActivity : AppCompatActivity() {
         }
     }
 
+    private val jliLog: java.io.File by lazy { java.io.File(cacheDir, "jli.log") }
+
     private fun launchVersion(name: String, renderer: String) {
         VersionsManager.refresh("sdl-version-test")
         // 刚装完的版本未必已经在列表里，直接按名字从游戏目录读出来
@@ -141,7 +148,7 @@ class SdlVersionTestActivity : AppCompatActivity() {
             onReloginRequired = { log("RESULT FAIL launch needs a relogin") },
             onRefreshFailed = { _, th -> log("RESULT FAIL launch refresh failed: ${th.message}") },
             isRunning = { log("RESULT FAIL launch blocked, a task was still running") },
-            onComplete = { log("RESULT OK launch completed") },
+            onComplete = { log("RESULT OK launch completed jli=${jliLog.length()}") },
             onError = { log("RESULT FAIL launch $it") }
         )
     }
