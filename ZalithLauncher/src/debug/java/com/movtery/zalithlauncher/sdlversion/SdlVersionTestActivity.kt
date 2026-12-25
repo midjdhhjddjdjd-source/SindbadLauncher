@@ -77,14 +77,25 @@ class SdlVersionTestActivity : AppCompatActivity() {
         val account = Account(username = "SindbadTest")
         AccountsManager.saveAccount(account)
         AccountsManager.setCurrentAccount(account)
+        val current = AccountsManager.currentAccountFlow.value
+        log("stage=account current=${current?.username}")
+        if (current == null) {
+            log("RESULT FAIL no current account, the launch would return silently")
+            return
+        }
         version.offlineAccountLogin = true
         RendererSettings.renderer.save(renderer)
         log("stage=launching version=$name renderer=${RendererSettings.renderer.getValue()}")
+        // 每个提前返回的分支都要留痕，否则 launch 静默退出就什么也看不到
         GameLaunchFlow(lifecycleScope).launch(
             context = this,
             version = version,
             skipAccountRefresh = true,
             exitActivity = {},
+            onRendererDeclined = { log("RESULT FAIL launch declined at the renderer check") },
+            onReloginRequired = { log("RESULT FAIL launch needs a relogin") },
+            onRefreshFailed = { _, th -> log("RESULT FAIL launch refresh failed: ${th.message}") },
+            isRunning = { log("RESULT FAIL launch blocked, a task was still running") },
             onComplete = { log("RESULT OK launch completed") },
             onError = { log("RESULT FAIL launch $it") }
         )
