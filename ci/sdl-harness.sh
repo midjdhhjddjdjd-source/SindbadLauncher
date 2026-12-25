@@ -100,3 +100,16 @@ done
 
 echo "=== process state"
 adb shell pidof com.sindbad.launcher.app.debug || echo "app process gone"
+
+# 判据：没有真正的证据就判失败，免得一次绿跑掩盖空跑
+if grep -aq 'RESULT FAIL' logcat.txt; then
+  echo "RESULT FAIL the run reported a failure (see the lines above)"
+  exit 1
+fi
+if printf '%s' "${HARNESS_ACTIVITY:-}" | grep -q sdlnative; then
+  if ! grep -aq 'RESULT OK native motion received' logcat.txt; then
+    echo "RESULT FAIL no mouse motion arrived in the native SDL test app"
+    exit 1
+  fi
+  echo "RESULT OK pointer input reached the native SDL test app"
+fi
