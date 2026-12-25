@@ -38,14 +38,6 @@ jobs:
           key: horizon-engine-${{ runner.os }}-${{ hashFiles('engine/horizon/Cargo.lock') }}
           restore-keys: horizon-engine-${{ runner.os }}-
 
-      - name: Install cargo-ndk
-        run: |
-          version="4.1.2"
-          curl -sL "https://github.com/bbqsrc/cargo-ndk/releases/download/v${version}/cargo-ndk-x86_64-unknown-linux-gnu-v${version}.tgz" |
-            tar xz -C "$HOME/.cargo/bin" --strip-components=1
-          chmod +x "$HOME/.cargo/bin"/cargo-ndk*
-          cargo ndk --version
-
       - name: Setup Android NDK
         run: |
           ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
@@ -62,9 +54,17 @@ jobs:
           set -o pipefail
           # rust-toolchain.toml pins the channel, so the target has to be added to that
           # toolchain, not to the default one the setup action installed
+          set -euo pipefail
           rustup target add aarch64-linux-android
-          # libaaudio only exists from API 26, and cargo-ndk defaults lower
-          cargo ndk -t arm64-v8a -p 26 build --release -p horizon-android 2>&1 | tail -60
+          # libaaudio only exists from API 26, so link with the API 26 clang wrapper
+          ndk="$ANDROID_NDK_HOME"
+          tc="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$tc/aarch64-linux-android26-clang"
+          export CC_aarch64_linux_android="$tc/aarch64-linux-android26-clang"
+          export AR_aarch64_linux_android="$tc/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$tc/aarch64-linux-android26-clang"
+          export RUST_BACKTRACE=1
+          cargo build --release --target aarch64-linux-android -p horizon-android 2>&1 | tail -120
 
       - name: Record the baseline
         run: |
