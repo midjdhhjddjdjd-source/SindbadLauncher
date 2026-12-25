@@ -11,6 +11,14 @@ on:
         description: 'native = SDL pointer proof, version = launch a real Minecraft version end to end'
         required: false
         default: 'native'
+      version:
+        description: 'Minecraft version for the version test'
+        required: false
+        default: '26.4.1'
+      renderer:
+        description: 'renderer id for the version test'
+        required: false
+        default: 'opengles3'
       mojosdl_source:
         description: 'release = MojoLauncher justicia-h2 shipped libs, source = build MojoSDL ourselves'
         required: false
@@ -25,6 +33,9 @@ permissions:
 jobs:
   harness:
     runs-on: ubuntu-latest
+    env:
+      SDL_TEST_VERSION: ${{ github.event.inputs.version || '26.4.1' }}
+      SDL_TEST_RENDERER: ${{ github.event.inputs.renderer || 'opengles3' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
@@ -153,7 +164,7 @@ jobs:
             adb shell 'ls -l /vendor/lib64/hw/vulkan.* /vendor/lib64/libvulkan.so 2>/dev/null' >> vulkan-icd.txt 2>&1 || echo "(no vulkan libs)" >> vulkan-icd.txt
             adb shell 'dumpsys SurfaceFlinger | grep -i vulkan | head -5' >> vulkan-icd.txt 2>&1 || true
             cat vulkan-icd.txt
-            if [ "${{ github.event.inputs.mode || 'native' }}" = "version" ]; then bash ci/sdl-version-test.sh; else HARNESS_ACTIVITY=com.movtery.zalithlauncher.sdlnative.SdlNativeTestActivity bash ci/sdl-harness.sh; fi
+            if [ "${{ github.event.inputs.mode || 'native' }}" = "version" ]; then VERSION="${SDL_TEST_VERSION}" RENDERER="${SDL_TEST_RENDERER}" bash ci/sdl-version-test.sh; else HARNESS_ACTIVITY=com.movtery.zalithlauncher.sdlnative.SdlNativeTestActivity bash ci/sdl-harness.sh; fi
 
       - name: Upload evidence
         if: always()
