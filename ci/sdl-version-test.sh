@@ -42,6 +42,15 @@ adb exec-out screencap -p > sdl-version-screen.png 2>/dev/null || true
 adb logcat -d > logcat.txt
 echo "=== [SDLVERSION] lines"
 grep -a 'SDLVERSION' logcat.txt | tail -40 || echo "(none)"
+
+# 游戏自己的输出在启动器的 JVM 日志里，logcat 只能看到我们打的标记
+adb shell run-as com.sindbad.launcher.app.debug cat cache/jli.log > jli-pulled.txt 2>/dev/null || true
+if [ -s jli-pulled.txt ]; then
+  echo "=== jli.log tail"
+  tail -60 jli-pulled.txt
+fi
+echo "=== logcat tail (last 120 lines)"
+tail -120 logcat.txt
 echo "=== crash signatures"
 grep -aE 'FATAL EXCEPTION|AndroidRuntime.*FATAL' logcat.txt | head -10 || true
 echo "=== process state"
@@ -53,6 +62,11 @@ if grep -aq 'RESULT FAIL' logcat.txt; then
 fi
 if ! grep -aq 'stage=launching' logcat.txt; then
   echo "RESULT FAIL never reached the launch stage"
+  exit 1
+fi
+# 真正的证据是游戏自己启动了图形：只看我们打的 stage 标记等于没证明
+if ! grep -aqE 'Setting user|Backend library: LWJGL|LWJGL Version|OpenGL' jli-pulled.txt logcat.txt; then
+  echo "RESULT FAIL the game never reported graphics startup"
   exit 1
 fi
 if grep -aqE 'FATAL EXCEPTION' logcat.txt; then
