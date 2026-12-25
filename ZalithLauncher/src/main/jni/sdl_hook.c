@@ -555,91 +555,161 @@ typedef struct {
 
 // 这个库不链接 libSDL3：直接调用会在链接期留下 undefined symbol，
 // 所以按 soname dlopen 拿到游戏已经加载的那个实例，再取函数指针。
-static bool (*sdlPushEventPtr)(const void *event) = NULL;
-static uint32_t (*sdlGetWindowIdPtr)(SDL_Window *window) = NULL;
-// 兜底：窗口创建路径没有被拦到的时候，直接问 SDL 要当前窗口
-static SDL_Window *(*sdlGetMouseFocusPtr)(void) = NULL;
-static SDL_Window *(*sdlGetKeyboardFocusPtr)(void) = NULL;
-static SDL_Window **(*sdlGetWindowsPtr)(int *count) = NULL;
-static void (*sdlFreePtr)(void *mem) = NULL;
+// 一个进程里可能有两份 libSDL3：JVM/LWJGL 用绝对路径 dlopen 的那份，和我们按名字
+// dlopen 的那份。两份各有自己的窗口表和事件队列，所以每个候选句柄都要留着，
+// 用"认识我们记下的那个窗口"来挑出真正在用的那份。
+typedef struct {
+    void *handle;
+    const char *path;
+    bool (*push)(const void *);
+    uint32_t (*windowId)(SDL_Window *);
+    SDL_Window *(*mouseFocus)(void);
+    SDL_Window *(*keyboardFocus)(void);
+    SDL_Window **(*windows)(int *);
+    void (*freeFn)(void *);
+} SdlApi;
 
-static void resolveSdlEventSymbols(void) {
-    if (sdlPushEventPtr != NULL && sdlGetWindowIdPtr != NULL) return;
-    void *handle = dlopen("libSDL3.so", RTLD_NOW);
-    if (handle == NULL) {
-        LOG_TO_E("<%s> %s", "SDL", "pointer input: libSDL3.so dlopen failed");
-        return;
+#define SDL_API_SLOTS 4
+static SdlApi sApis[SDL_API_SLOTS];
+static int sApiCount = 0;
+static int sApiChosen = -1;
+static bool sApisLoaded = false;
+
+static void loadSdlApi(const char *path, int extraFlags) {
+    if (path == NULL || sApiCount >= SDL_API_SLOTS) return;
+    void *handle = dlopen(path, RTLD_NOW | extraFlags);
+    if (handle == NULL) return;
+    for (int i = 0; i < sApiCount; i++) {
+        if (sApis[i].handle == handle) return;
     }
-    if (sdlPushEventPtr == NULL) sdlPushEventPtr = (bool (*)(const void *)) dlsym(handle, "SDL_PushEvent");
-    if (sdlGetWindowIdPtr == NULL) sdlGetWindowIdPtr = (uint32_t (*)(SDL_Window *)) dlsym(handle, "SDL_GetWindowID");
-    if (sdlGetMouseFocusPtr == NULL) sdlGetMouseFocusPtr = (SDL_Window *(*)(void)) dlsym(handle, "SDL_GetMouseFocus");
-    if (sdlGetKeyboardFocusPtr == NULL) sdlGetKeyboardFocusPtr = (SDL_Window *(*)(void)) dlsym(handle, "SDL_GetKeyboardFocus");
-    if (sdlGetWindowsPtr == NULL) sdlGetWindowsPtr = (SDL_Window **(*)(int *)) dlsym(handle, "SDL_GetWindows");
-    if (sdlFreePtr == NULL) sdlFreePtr = (void (*)(void *)) dlsym(handle, "SDL_free");
-    if (sdlPushEventPtr == NULL || sdlGetWindowIdPtr == NULL) {
-        LOG_TO_E("<%s> %s", "SDL", "pointer input: SDL event symbols missing");
+    SdlApi *api = &sApis[sApiCount];
+    memset(api, 0, sizeof(*api));
+    api->handle = handle;
+    api->path = path;
+    api->push = (bool (*)(const void *)) dlsym(handle, "SDL_PushEvent");
+    api->windowId = (uint32_t (*)(SDL_Window *)) dlsym(handle, "SDL_GetWindowID");
+    api->mouseFocus = (SDL_Window *(*)(void)) dlsym(handle, "SDL_GetMouseFocus");
+    api->keyboardFocus = (SDL_Window *(*)(void)) dlsym(handle, "SDL_GetKeyboardFocus");
+    api->windows = (SDL_Window **(*)(int *)) dlsym(handle, "SDL_GetWindows");
+    api->freeFn = (void (*)(void *)) dlsym(handle, "SDL_free");
+    if (api->push == NULL || api->windowId == NULL) return;
+    sApiCount++;
+}
+
+static void loadSdlApis(void) {
+    if (sApisLoaded) return;
+    sApisLoaded = true;
+    // 我们自己也躺在 APK 的 lib 目录里，同目录下的 libSDL3.so 就是 JVM 用的那份
+    Dl_info info;
+    memset(&info, 0, sizeof(info));
+    if (dladdr((void *) loadSdlApis, &info) && info.dli_fname != NULL) {
+        const char *slash = strrchr(info.dli_fname, '/');
+        if (slash != NULL) {
+            char sibling[512];
+            size_t n = (size_t) (slash - info.dli_fname);
+            if (n + 13 < sizeof(sibling)) {
+                memcpy(sibling, info.dli_fname, n);
+                memcpy(sibling + n, "/libSDL3.so", 12);
+                loadSdlApi(sibling, RTLD_NOLOAD);
+                loadSdlApi(sibling, 0);
+            }
+        }
+    }
+    loadSdlApi("libSDL3.so", 0);
+    if (sApiCount == 0) {
+        __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side sdl api: none loaded");
     }
 }
 
-static uint32_t hookWindowId(void) {
-    resolveSdlEventSymbols();
-    SDL_Window *recorded = sInputWindow != NULL ? sInputWindow : sPrimaryWindow;
-    SDL_Window *focus = sdlGetMouseFocusPtr != NULL ? sdlGetMouseFocusPtr() : NULL;
-    SDL_Window *kbd = sdlGetKeyboardFocusPtr != NULL ? sdlGetKeyboardFocusPtr() : NULL;
-    int count = -1;
-    SDL_Window *first = NULL;
-    if (sdlGetWindowsPtr != NULL) {
-        SDL_Window **all = sdlGetWindowsPtr(&count);
-        if (all != NULL) {
-            if (count > 0) first = all[0];
-            if (sdlFreePtr != NULL) sdlFreePtr(all);
+static int apiWindowCount(const SdlApi *api) {
+    if (api->windows == NULL) return -1;
+    int count = 0;
+    SDL_Window **all = api->windows(&count);
+    if (all != NULL && api->freeFn != NULL) api->freeFn(all);
+    return count;
+}
+
+static SdlApi *pickSdlApi(SDL_Window *recorded) {
+    if (sApiChosen >= 0 && sApiChosen < sApiCount) {
+        SdlApi *api = &sApis[sApiChosen];
+        if (recorded == NULL || api->windowId(recorded) != 0) return api;
+    }
+    for (int i = 0; i < sApiCount; i++) {
+        SdlApi *api = &sApis[i];
+        if (recorded != NULL) {
+            if (api->windowId(recorded) != 0) {
+                sApiChosen = i;
+                return api;
+            }
+        } else if (apiWindowCount(api) > 0) {
+            sApiChosen = i;
+            return api;
         }
     }
-    const char *lib = "unknown";
-    Dl_info info;
-    memset(&info, 0, sizeof(info));
-    if (sdlPushEventPtr != NULL && dladdr((void *) sdlPushEventPtr, &info) && info.dli_fname != NULL) {
-        lib = info.dli_fname;
+    if (sApiChosen < 0 || sApiChosen >= sApiCount) sApiChosen = 0;
+    return sApiCount > 0 ? &sApis[sApiChosen] : NULL;
+}
+
+static uint32_t hookWindowId(SdlApi **outApi) {
+    loadSdlApis();
+    if (outApi != NULL) *outApi = NULL;
+    if (sApiCount == 0) return 0;
+    SDL_Window *recorded = sInputWindow != NULL ? sInputWindow : sPrimaryWindow;
+    SdlApi *api = pickSdlApi(recorded);
+    if (api == NULL) return 0;
+    if (outApi != NULL) *outApi = api;
+
+    SDL_Window *focus = api->mouseFocus != NULL ? api->mouseFocus() : NULL;
+    SDL_Window *kbd = api->keyboardFocus != NULL ? api->keyboardFocus() : NULL;
+    int count = -1;
+    SDL_Window *first = NULL;
+    if (api->windows != NULL) {
+        SDL_Window **all = api->windows(&count);
+        if (all != NULL) {
+            if (count > 0) first = all[0];
+            if (api->freeFn != NULL) api->freeFn(all);
+        }
     }
-    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS",
-                        "game-side window probe recorded=%p focus=%p kbd=%p count=%d first=%p idFirst=%u idRecorded=%u lib=%s",
-                        (void *) recorded, (void *) focus, (void *) kbd, count, (void *) first,
-                        (first != NULL && sdlGetWindowIdPtr != NULL) ? sdlGetWindowIdPtr(first) : 0u,
-                        (recorded != NULL && sdlGetWindowIdPtr != NULL) ? sdlGetWindowIdPtr(recorded) : 0u,
-                        lib);
     SDL_Window *window = recorded;
     if (window == NULL) window = focus;
     if (window == NULL) window = kbd;
     if (window == NULL) window = first;
-    if (window != NULL) sInputWindow = window;
-    if (window == NULL || sdlGetWindowIdPtr == NULL) return 0;
-    return sdlGetWindowIdPtr(window);
+    uint32_t id = window != NULL ? api->windowId(window) : 0;
+    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS",
+                        "game-side window probe api=%d/%d recorded=%p focus=%p kbd=%p count=%d first=%p idRecorded=%u idPicked=%u lib=%s",
+                        sApiChosen, sApiCount, (void *) recorded, (void *) focus, (void *) kbd, count,
+                        (void *) first, recorded != NULL ? api->windowId(recorded) : 0u, id,
+                        api->path != NULL ? api->path : "?");
+    if (window != NULL && id != 0) sInputWindow = window;
+    return id;
 }
 
 void sdlHookPushMouseMotion(float x, float y, uint32_t buttonState) {
-    resolveSdlEventSymbols();
-    if (sdlPushEventPtr == NULL) return;
+    SdlApi *api = NULL;
+    uint32_t windowId = hookWindowId(&api);
+    if (api == NULL || api->push == NULL) return;
     unsigned char buffer[SDL_EVENT_UNION_SIZE];
     memset(buffer, 0, sizeof(buffer));
     SdlHookMouseMotionEvent *motion = (SdlHookMouseMotionEvent *) buffer;
     motion->type = SDL_EVENT_MOUSE_MOTION;
-    motion->windowID = hookWindowId();
+    motion->windowID = windowId;
     motion->which = 1;
     motion->state = buttonState;
     motion->x = x;
     motion->y = y;
-    bool pushed = sdlPushEventPtr(buffer);
+    bool pushed = api->push(buffer);
     __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side push motion window=%u pushed=%d", motion->windowID, pushed ? 1 : 0);
 }
 
 void sdlHookPushMouseButton(int button, bool pressed, float x, float y, uint32_t buttonState) {
-    resolveSdlEventSymbols();
-    if (sdlPushEventPtr == NULL) return;
+    SdlApi *api = NULL;
+    uint32_t windowId = hookWindowId(&api);
+    if (api == NULL || api->push == NULL) return;
     unsigned char buffer[SDL_EVENT_UNION_SIZE];
     memset(buffer, 0, sizeof(buffer));
     SdlHookMouseButtonEvent *event = (SdlHookMouseButtonEvent *) buffer;
     event->type = pressed ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-    event->windowID = hookWindowId();
+    event->windowID = windowId;
     event->which = 1;
     event->button = (uint8_t) button;
     event->down = pressed ? 1 : 0;
@@ -647,7 +717,7 @@ void sdlHookPushMouseButton(int button, bool pressed, float x, float y, uint32_t
     event->x = x;
     event->y = y;
     (void) buttonState;
-    bool pushed = sdlPushEventPtr(buffer);
+    bool pushed = api->push(buffer);
     __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side push button=%d down=%d window=%u pushed=%d", button, pressed ? 1 : 0, event->windowID, pushed ? 1 : 0);
 }
 
