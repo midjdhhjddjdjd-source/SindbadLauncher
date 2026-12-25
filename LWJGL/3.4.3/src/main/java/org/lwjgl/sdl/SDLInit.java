@@ -20,6 +20,17 @@ import static org.lwjgl.system.MemoryUtil.*;
 
 public class SDLInit {
 
+    static {
+        // CallbackBridge 的 native 在 libpojavexec.so 里。平时是 GLFW 的静态块把它装进 JVM 的，
+        // 但走 SDL3 路径时 GLFW 可能一次都没初始化过，SDL_Init 里那句
+        // CallbackBridge.nativeNotifyLauncher 就会抛 UnsatisfiedLinkError（26.4 上正是这样）。
+        // 这里自己保证它先被加载一次；失败不抛，交给后面那行照常报错。
+        try {
+            System.loadLibrary("pojavexec");
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** Contains the function pointers loaded from {@code SDL.getLibrary()}. */
     public static final class Functions {
 
