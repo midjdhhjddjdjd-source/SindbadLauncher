@@ -22,6 +22,7 @@ import com.movtery.zalithlauncher.components.InstallableItem
 import com.movtery.zalithlauncher.components.UnpackComponentsTask
 import com.movtery.zalithlauncher.components.jre.Jre
 import com.movtery.zalithlauncher.components.jre.UnpackJreTask
+import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.download.game.GameDownloadInfo
 import com.movtery.zalithlauncher.game.download.game.GameInstaller
@@ -121,7 +122,9 @@ class BenchActivity : AppCompatActivity() {
             return
         }
         lifecycleScope.launch {
-            val current = AccountsManager.accounts.value.firstOrNull()
+            // 和 version test 一样：先确保有一个账号，再用挂起版本拿到当前账号
+            AccountsManager.suspendSaveAccount(Account(username = "SindbadTest"))
+            val current = AccountsManager.currentAccountFlow.value
             if (current == null) {
                 log("RESULT FAIL no account, the launch would return silently")
                 return@launch
