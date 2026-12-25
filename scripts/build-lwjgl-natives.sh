@@ -33,7 +33,7 @@ ABI=${2:?}
 OUT=${3:?}
 VERSION=${4:-3.4.3}
 
-FFI_VERSION=${FFI_VERSION:-3.4.6}
+FFI_VERSION=${FFI_VERSION:-3.8.0}
 
 case "$ABI" in
   arm64-v8a)   TARGET=aarch64-linux-android28; DEFINE=LWJGL_ARM64; FFI_ARCH=aarch64; HOST_TRIPLE=aarch64-linux-android ;;
@@ -89,7 +89,8 @@ echo "== core for $ABI"
 CORE_SRC=$(ls $M/c/*.c $G/*.c $G/linux/*.c $M/c/dependencies/miniz/*.c \
   | grep -v 'liburing')
 # libffi 自己的头文件优先，保证结构和链接进去的库是同一版
-$CC $COMMON -I"$FFI_PREFIX/include" $INC -o "$DEST/liblwjgl.so" $CORE_SRC -L"$FFI_PREFIX/lib" -lffi
+# LWJGL 自带的头文件优先：它对应 3.8.0，和这里链接的库必须同版本
+$CC $COMMON $INC -I"$FFI_PREFIX/include" -o "$DEST/liblwjgl.so" $CORE_SRC -L"$FFI_PREFIX/lib" -lffi
 "$STRIP" --strip-unneeded "$DEST/liblwjgl.so"
 
 echo "== opengl for $ABI"
