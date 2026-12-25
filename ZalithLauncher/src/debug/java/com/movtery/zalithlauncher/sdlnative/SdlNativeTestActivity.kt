@@ -20,16 +20,20 @@ class SdlNativeTestActivity : git.mojo.sdl.SDLActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 注入用的 native 在 libpojavexec 里，启动器是懒加载的；不先加载就是 UnsatisfiedLinkError
+        runCatching { System.loadLibrary("pojavexec") }
+            .onFailure { Log.w(TAG, "[SDLHARNESS] loadLibrary(pojavexec) failed: ${it.message}") }
         val handler = Handler(Looper.getMainLooper())
         var pushes = 0
         val push = object : Runnable {
             override fun run() {
                 if (pushes >= 120) return
                 pushes++
-                val ok = runCatching {
+                val failure = runCatching {
                     SdlBridge.nativePushMouseMotion(111f, 77f, 0)
-                }.isSuccess
-                Log.i(TAG, "[SDLHARNESS] native pointer push #$pushes ok=$ok")
+                }.exceptionOrNull()
+                Log.i(TAG, "[SDLHARNESS] native pointer push #$pushes ok=${failure == null}" +
+                    (failure?.let { " error=${it::class.java.simpleName}: ${it.message}" } ?: ""))
                 handler.postDelayed(this, 1000L)
             }
         }
