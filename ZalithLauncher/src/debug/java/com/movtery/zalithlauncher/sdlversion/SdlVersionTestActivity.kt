@@ -19,6 +19,7 @@ import com.movtery.zalithlauncher.game.download.game.GameDownloadInfo
 import com.movtery.zalithlauncher.game.download.game.GameInstaller
 import com.movtery.zalithlauncher.game.launch.GameLaunchFlow
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
+import com.movtery.zalithlauncher.game.path.getGameHome
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.setting.RendererSettings
 import kotlinx.coroutines.launch
@@ -66,7 +67,9 @@ class SdlVersionTestActivity : AppCompatActivity() {
 
     private fun launchVersion(name: String, renderer: String) {
         VersionsManager.refresh("sdl-version-test")
-        val version = VersionsManager.versions.value.firstOrNull { it.getVersionName() == name }
+        // 刚装完的版本未必已经在列表里，直接按名字从游戏目录读出来
+        val version = VersionsManager.loadVersion(getGameHome(), name)
+            ?: VersionsManager.versions.value.firstOrNull { it.getVersionName() == name }
         if (version == null) {
             log("RESULT FAIL no installed version named $name")
             return
