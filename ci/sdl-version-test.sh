@@ -50,14 +50,17 @@ while [ "$waited" -lt "$WAIT_SECONDS" ]; do
     echo "a failure was reported after ${waited}s"
     break
   fi
-  # 认全 JVM 起不来的几种样子：开关不认、初始化失败、-javaagent 的 premain 抛异常。
-  # 少了后面这几条，一次失败的运行要等到 25 分钟超时才结束。
-  if grep -aqE 'Unrecognized option|Error occurred during initialization|Could not create the Java Virtual Machine|FATAL ERROR in native method|processing of -javaagent failed|NoClassDefFoundError|InvocationTargetException' jli-live.txt; then
+  if grep -aq 'Unrecognized option\|Error occurred during initialization\|Could not create the Java Virtual Machine' jli-live.txt; then
     echo "the JVM refused to start after ${waited}s"
     break
   fi
-  if grep -aqE 'Setting user|Backend library: LWJGL|LWJGL Version' jli-live.txt; then
-    echo "the game reported startup after ${waited}s"
+  # "Backend library: LWJGL" 也会出现在崩溃报告里，用它当成功标志会误判，只看游戏自己打的这一行
+  if grep -aq 'Setting user' jli-live.txt; then
+    echo "the game reached startup after ${waited}s"
+    break
+  fi
+  if grep -aq '#@!@# Game crashed!' jli-live.txt; then
+    echo "the game crashed after ${waited}s"
     break
   fi
 done
@@ -71,7 +74,20 @@ grep -a 'SDLVERSION' logcat.txt | tail -40 || echo "(none)"
 adb shell run-as com.sindbad.launcher.app.debug cat cache/jli.log > jli-pulled.txt 2>/dev/null || true
 if [ -s jli-pulled.txt ]; then
   echo "=== jli.log tail"
-  tail -60 jli-pulled.txt
+  tail -400 jli-pulled.txt
+fi
+
+# 游戏自己写的崩溃报告和 latest.log 在外部文件目录里，比 jli.log 的尾巴有用得多
+EXT="/storage/emulated/0/Android/data/com.sindbad.launcher.app.debug/files/.minecraft/versions/$VERSION"
+NEWEST=$(adb shell "ls -t $EXT/crash-reports 2>/dev/null | head -1" | tr -d '\r')
+if [ -n "$NEWEST" ]; then
+  echo "=== crash report $NEWEST"
+  adb shell "cat $EXT/crash-reports/$NEWEST" 2>/dev/null | head -150
+fi
+adb shell "cat $EXT/logs/latest.log" 2>/dev/null > game-latest.log
+if [ -s game-latest.log ]; then
+  echo "=== game latest.log tail"
+  tail -80 game-latest.log
 fi
 echo "=== AppLog (the launcher's own log)"
 grep -a 'AppLog' logcat.txt | tail -120 || echo "(no AppLog lines)"
@@ -92,8 +108,12 @@ if ! grep -aq 'stage=launching' logcat.txt; then
 fi
 # 真正的证据是游戏自己启动了图形：只看我们打的 stage 标记等于没证明
 # 只认游戏自己写的那几行；logcat 里 Android 的 OpenGLRenderer 之类不算证据
-if ! grep -aqE 'Setting user|Backend library: LWJGL|LWJGL Version' jli-pulled.txt; then
-  echo "RESULT FAIL the game never reported graphics startup"
+if grep -aq '#@!@# Game crashed!' jli-pulled.txt; then
+  echo "RESULT FAIL the game crashed during startup"
+  exit 1
+fi
+if ! grep -aq 'Setting user' jli-pulled.txt; then
+  echo "RESULT FAIL the game never reached startup"
   exit 1
 fi
 if grep -aqE 'FATAL EXCEPTION' logcat.txt; then

@@ -195,10 +195,7 @@ jobs:
           target: google_apis
           disable-animations: true
           force-avd-creation: ${{ steps.avd-cache.outputs.cache-hit != 'true' }}
-          # 缓存里的 AVD 快照恢复得太快：sys.boot_completed 已经是 1，system 服务还没起来，
-          # 动作紧接着的 input keyevent 会报 "No service published for: input"，整个 job 直接失败。
-          # 不用快照，冷启动现有 userdata（缓存仍然省掉重装 app 和重新下载版本）。
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             echo "=== vulkan ICD probe" | tee vulkan-icd.txt
             adb shell pm list features | grep -i vulkan >> vulkan-icd.txt 2>&1 || echo "(no vulkan feature reported)" >> vulkan-icd.txt
@@ -219,6 +216,8 @@ jobs:
             logcat.txt
             jvmlogs.txt
             jli-pulled.txt
+            game-latest.log
+            sdl-version-screen.png
             jvm-*
             hs_err-*
             sdl-harness-screen.png
