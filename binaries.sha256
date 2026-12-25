@@ -118,7 +118,7 @@ eba6fa929bfde45afa60ea92788493ffa5f0ebe635b482452447d0631bd5811f  ZalithLauncher
 5827932e2f8034c5ef342e3b4a254b91546e7fa76439b39f9171e769a2314bda  ZalithLauncher/src/main/jniLibs/x86_64/libunpack200.so
 0a79307dd200ed6c440544a55987f7e9ad701b90918d6435aa777ac6ccf8c7b3  ZalithLauncher/src/main/jniLibs/x86_64/libvirgl_test_server.so
 c0baa6afef4106998494b9ec77776162777532e93c5fbe7f66f81858cfdc90ff  ZalithLauncher/src/main/jniLibs/x86_64/libvirglrenderer_1.so
-360faa1466ee77794713ab97ffa6307357bd68527ef5a8e231428400e4ae7d71  ZalithLauncher/libs/lwjgl-3.4.3-natives-release.aar
+6679b6e4d130086de69de0cdf376ffc7087bfe494d7dfb2125e226279775038b  ZalithLauncher/libs/lwjgl-3.4.3-natives-release.aar
 b331b9d2a29c1b330c3887d33c14dab9d7eed3f763bb8f5ca559eec02d73f075  LWJGL/3.4.3/libs/3.4.3/lwjgl-freetype.jar
 2a60dbe93711632129a2ce6aa7e073aa58fa5450a88cde48a6af0a4dfeed606d  LWJGL/3.4.3/libs/3.4.3/lwjgl-glfw.jar
 ee560986daef10003c6e2b01738f1489c033897d47949aabf39802a0ecf87c9a  LWJGL/3.4.3/libs/3.4.3/lwjgl-nanovg.jar
