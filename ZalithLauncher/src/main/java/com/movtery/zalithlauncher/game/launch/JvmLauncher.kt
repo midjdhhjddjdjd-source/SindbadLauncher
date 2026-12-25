@@ -118,7 +118,7 @@ open class JvmLauncher(
         }
 
         val argList: MutableList<String> = ArrayList(
-            getCacioJavaArgs(screenSize, runtime.javaVersion == 8)
+            getCacioJavaArgs(screenSize, runtime.javaVersion)
         ).apply {
             addAll(args)
         }
