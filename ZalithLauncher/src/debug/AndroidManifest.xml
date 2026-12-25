@@ -11,6 +11,12 @@
             android:exported="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
             android:label="SDL probe" />
+        <!-- 原生测试：SDLActivity 宿主 + 我们自己的 libsdltest.so，SDL 由原生加载器装进默认命名空间 -->
+        <activity
+            android:name=".sdlnative.SdlNativeTestActivity"
+            android:exported="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+            android:label="SDL native test" />
         <!-- 注入版：我们自己的 Activity + SurfaceView，SDL 的 JavaVM/类/窗口由 ART 侧注入 -->
         <activity
             android:name=".sdlharness.InjectProbeActivity"

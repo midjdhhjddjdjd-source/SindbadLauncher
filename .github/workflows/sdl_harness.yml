@@ -115,6 +115,11 @@ jobs:
             && { echo "RESULT FAIL host still references org.libsdl"; exit 1; } \
             || echo "host package: git.mojo.sdl only"
 
+      - name: Build the native SDL3 test library
+        run: |
+          chmod +x ci/sdl-native-test.sh
+          bash ci/sdl-native-test.sh
+
       - name: Build debug APK (x86_64, runtimes bundled)
         run: |
           chmod +x gradlew
@@ -144,7 +149,7 @@ jobs:
             adb shell 'ls -l /vendor/lib64/hw/vulkan.* /vendor/lib64/libvulkan.so 2>/dev/null' >> vulkan-icd.txt 2>&1 || echo "(no vulkan libs)" >> vulkan-icd.txt
             adb shell 'dumpsys SurfaceFlinger | grep -i vulkan | head -5' >> vulkan-icd.txt 2>&1 || true
             cat vulkan-icd.txt
-            HARNESS_ACTIVITY=com.movtery.zalithlauncher.sdlharness.InjectProbeActivity bash ci/sdl-harness.sh
+            HARNESS_ACTIVITY=com.movtery.zalithlauncher.sdlnative.SdlNativeTestActivity bash ci/sdl-harness.sh
 
       - name: Upload evidence
         if: always()
