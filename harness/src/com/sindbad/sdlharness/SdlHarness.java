@@ -267,7 +267,8 @@ public final class SdlHarness {
                 return;
             }
             // SDL 自己给的窗口 id：和启动器那边记下的指针比对，就能判断是不是同一个 SDL 实例
-            log("step=window_id id=" + SDLVideo.SDL_GetWindowID(window) + " ptr=" + window);
+            long winId = SDLVideo.SDL_GetWindowID(window);
+            log("step=window_id id=" + winId + " ptr=" + window);
 
             step = 3;
             try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -275,6 +276,13 @@ public final class SdlHarness {
                 out.type(SDLEvents.SDL_EVENT_USER);
                 boolean pushed = SDLEvents.SDL_PushEvent(out);
                 log("step=push_event ok=" + pushed);
+                // 事件内容自检：用 SDL 自己给的窗口 id 压一个鼠标移动，
+                // 如果这个能 poll 到，说明事件结构没问题，问题只在启动器拿不到窗口
+                SDL_Event selfMouse = SDL_Event.calloc(stack);
+                selfMouse.type(SDLEvents.SDL_EVENT_MOUSE_MOTION);
+                selfMouse.motion().windowID((int) winId).which(1).state(0);
+                boolean selfMousePushed = SDLEvents.SDL_PushEvent(selfMouse);
+                log("step=self_push_mouse ok=" + selfMousePushed + " windowID=" + winId);
                 // 建窗口本身会先产生窗口事件，所以排空队列直到看到我们自己压的那个
                 int type = -1;
                 boolean sawUser = false;

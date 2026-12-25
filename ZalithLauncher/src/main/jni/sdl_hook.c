@@ -11,6 +11,7 @@
 #include <bytehook.h>
 #include <dlfcn.h>
 #include <link.h>
+#include <unistd.h>
 #include <jni.h>
 #include <stdlib.h>
 #include <string.h>
@@ -643,8 +644,8 @@ static void recordInputWindow(SDL_Window *window, const char *where) {
         id = sApis[0].windowId(window);
     }
     __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS",
-                        "game-side create window=%p id=%u where=%s apis=%d",
-                        (void *) window, id, where != NULL ? where : "?", sApiCount);
+                        "game-side create pid=%d window=%p id=%u where=%s apis=%d",
+                        (int) getpid(), (void *) window, id, where != NULL ? where : "?", sApiCount);
 }
 
 static int apiWindowCount(const SdlApi *api) {
@@ -702,8 +703,8 @@ static uint32_t hookWindowId(SdlApi **outApi) {
     if (window == NULL) window = first;
     uint32_t id = window != NULL ? api->windowId(window) : 0;
     __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS",
-                        "game-side window probe api=%d/%d recorded=%p focus=%p kbd=%p count=%d first=%p idRecorded=%u idPicked=%u lib=%s",
-                        sApiChosen, sApiCount, (void *) recorded, (void *) focus, (void *) kbd, count,
+                        "game-side window probe pid=%d api=%d/%d recorded=%p focus=%p kbd=%p count=%d first=%p idRecorded=%u idPicked=%u lib=%s",
+                        (int) getpid(), sApiChosen, sApiCount, (void *) recorded, (void *) focus, (void *) kbd, count,
                         (void *) first, recorded != NULL ? api->windowId(recorded) : 0u, id,
                         api->path[0] != '\0' ? api->path : "?");
     if (window != NULL && id != 0) sInputWindow = window;
