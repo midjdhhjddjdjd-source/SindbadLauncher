@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# 端到端证明一个渲染器能在某个真实 Minecraft 版本上跑起来：
+# 装 JRE、装版本、用指定渲染器启动，然后看进程和日志到底怎么了。
+set -uo pipefail
+
+APK=$(find ZalithLauncher/build/outputs -name '*.apk' | head -1)
+echo "apk=$APK"
+[ -n "$APK" ] || { echo "RESULT FAIL no debug apk"; exit 1; }
+
+VERSION="${VERSION:-26.4.1}"
+RENDERER="${RENDERER:-opengles3}"
+WAIT_SECONDS="${WAIT_SECONDS:-1500}"
+
+adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
+adb logcat -c
+adb shell am start -n "com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.sdlversion.SdlVersionTestActivity" \
+  --es version "$VERSION" --es renderer "$RENDERER" \
+  || { echo "RESULT FAIL activity did not start"; exit 1; }
+
+echo "waiting up to ${WAIT_SECONDS}s for install and launch"
+waited=0
+launched=0
+while [ "$waited" -lt "$WAIT_SECONDS" ]; do
+  sleep 60
+  waited=$((waited + 60))
+  adb logcat -d > logcat-partial.txt 2>/dev/null || true
+  if grep -aq 'stage=launching' logcat-partial.txt && [ "$launched" -eq 0 ]; then
+    launched=1
+    echo "game launch reached after ${waited}s"
+  fi
+  if grep -aq 'RESULT FAIL' logcat-partial.txt; then
+    echo "a failure was reported after ${waited}s"
+    break
+  fi
+  if [ "$launched" -eq 1 ] && [ "$waited" -gt 0 ] && grep -aq 'Setting user\|LWJGL\|OpenGL' logcat-partial.txt; then
+    echo "game reported GL startup after ${waited}s"
+    break
+  fi
+done
+
+adb exec-out screencap -p > sdl-version-screen.png 2>/dev/null || true
+adb logcat -d > logcat.txt
+echo "=== [SDLVERSION] lines"
+grep -a 'SDLVERSION' logcat.txt | tail -40 || echo "(none)"
+echo "=== crash signatures"
+grep -aE 'FATAL EXCEPTION|AndroidRuntime.*FATAL' logcat.txt | head -10 || true
+echo "=== process state"
+adb shell pidof com.sindbad.launcher.app.debug || echo "app process gone"
+
+if grep -aq 'RESULT FAIL' logcat.txt; then
+  echo "RESULT FAIL the version test reported a failure"
+  exit 1
+fi
+if ! grep -aq 'stage=launching' logcat.txt; then
+  echo "RESULT FAIL never reached the launch stage"
+  exit 1
+fi
+if grep -aqE 'FATAL EXCEPTION' logcat.txt; then
+  echo "RESULT FAIL the app crashed during the run"
+  exit 1
+fi
+echo "RESULT OK version $VERSION launched with renderer $RENDERER"

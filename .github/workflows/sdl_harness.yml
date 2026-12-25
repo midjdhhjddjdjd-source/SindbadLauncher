@@ -7,6 +7,10 @@ name: SDL harness (debug, no publish)
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: 'native = SDL pointer proof, version = launch a real Minecraft version end to end'
+        required: false
+        default: 'native'
       mojosdl_source:
         description: 'release = MojoLauncher justicia-h2 shipped libs, source = build MojoSDL ourselves'
         required: false
@@ -21,7 +25,7 @@ permissions:
 jobs:
   harness:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
 
@@ -149,7 +153,11 @@ jobs:
             adb shell 'ls -l /vendor/lib64/hw/vulkan.* /vendor/lib64/libvulkan.so 2>/dev/null' >> vulkan-icd.txt 2>&1 || echo "(no vulkan libs)" >> vulkan-icd.txt
             adb shell 'dumpsys SurfaceFlinger | grep -i vulkan | head -5' >> vulkan-icd.txt 2>&1 || true
             cat vulkan-icd.txt
-            HARNESS_ACTIVITY=com.movtery.zalithlauncher.sdlnative.SdlNativeTestActivity bash ci/sdl-harness.sh
+            if [ "${{ github.event.inputs.mode || 'native' }}" = "version" ]; then
+              bash ci/sdl-version-test.sh
+            else
+              HARNESS_ACTIVITY=com.movtery.zalithlauncher.sdlnative.SdlNativeTestActivity bash ci/sdl-harness.sh
+            fi
 
       - name: Upload evidence
         if: always()

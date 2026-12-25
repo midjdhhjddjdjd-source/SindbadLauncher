@@ -1,0 +1,101 @@
+/*
+ * Sindbad Launcher - debug only. Proves one renderer end to end on a real Minecraft
+ * version: installs the JRE that version needs, installs the version itself, then
+ * launches it through the launcher's own flow with the renderer we want to prove.
+ */
+
+package com.movtery.zalithlauncher.sdlversion
+
+import android.os.Bundle
+import android.util.Log
+import android.view.WindowManager
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.movtery.zalithlauncher.components.jre.Jre
+import com.movtery.zalithlauncher.components.jre.UnpackJreTask
+import com.movtery.zalithlauncher.game.account.Account
+import com.movtery.zalithlauncher.game.account.AccountsManager
+import com.movtery.zalithlauncher.game.download.game.GameDownloadInfo
+import com.movtery.zalithlauncher.game.download.game.GameInstaller
+import com.movtery.zalithlauncher.game.launch.GameLaunchFlow
+import com.movtery.zalithlauncher.game.multirt.RuntimesManager
+import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import com.movtery.zalithlauncher.setting.RendererSettings
+import kotlinx.coroutines.launch
+
+class SdlVersionTestActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val versionId = intent?.getStringExtra(EXTRA_VERSION) ?: DEFAULT_VERSION
+        val renderer = intent?.getStringExtra(EXTRA_RENDERER) ?: DEFAULT_RENDERER
+        log("stage=start version=$versionId renderer=$renderer")
+
+        lifecycleScope.launch {
+            runCatching {
+                if (RuntimesManager.getExactJreName(25) == null) {
+                    log("stage=jre25 downloading")
+                    UnpackJreTask(this@SdlVersionTestActivity, Jre.JRE_25).run()
+                    RuntimesManager.forceReload(Jre.JRE_25.jreName)
+                }
+                log("stage=jre25 name=${RuntimesManager.getExactJreName(25)}")
+            }.onFailure {
+                log("RESULT FAIL jre25 ${it::class.java.simpleName}: ${it.message}")
+            }
+
+            val installer = GameInstaller(
+                this@SdlVersionTestActivity,
+                GameDownloadInfo(gameVersion = versionId, customVersionName = versionId),
+                lifecycleScope
+            )
+            installer.installGame(
+                onInstalled = { name ->
+                    log("stage=installed name=$name")
+                    launchVersion(name, renderer)
+                },
+                onError = { th ->
+                    log("RESULT FAIL install ${th::class.java.simpleName}: ${th.message}")
+                },
+                onGameAlreadyInstalled = {
+                    log("stage=installed existing")
+                    launchVersion(versionId, renderer)
+                }
+            )
+        }
+    }
+
+    private fun launchVersion(name: String, renderer: String) {
+        VersionsManager.refresh("sdl-version-test")
+        val version = VersionsManager.versions.value.firstOrNull { it.getVersionName() == name }
+        if (version == null) {
+            log("RESULT FAIL no installed version named $name")
+            return
+        }
+        val account = Account(username = "SindbadTest")
+        AccountsManager.saveAccount(account)
+        AccountsManager.setCurrentAccount(account)
+        version.offlineAccountLogin = true
+        RendererSettings.renderer.value = renderer
+        log("stage=launching version=$name renderer=${RendererSettings.renderer.value}")
+        GameLaunchFlow.launch(
+            context = this,
+            version = version,
+            skipAccountRefresh = true,
+            exitActivity = {},
+            onComplete = { log("RESULT OK launch completed") },
+            onError = { log("RESULT FAIL launch $it") }
+        )
+    }
+
+    private fun log(message: String) {
+        Log.i(TAG, "[SDLVERSION] $message")
+    }
+
+    companion object {
+        const val TAG = "SDLHARNESS"
+        const val EXTRA_VERSION = "version"
+        const val EXTRA_RENDERER = "renderer"
+        private const val DEFAULT_VERSION = "26.4.1"
+        private const val DEFAULT_RENDERER = "opengles3"
+    }
+}

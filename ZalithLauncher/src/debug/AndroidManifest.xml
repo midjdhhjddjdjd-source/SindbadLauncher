@@ -11,6 +11,12 @@
             android:exported="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
             android:label="SDL probe" />
+        <!-- 端到端测试：装 JRE、装真实版本、用指定渲染器启动，用来证明某个渲染器能在该版本上跑 -->
+        <activity
+            android:name=".sdlversion.SdlVersionTestActivity"
+            android:exported="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
+            android:label="SDL version test" />
         <!-- 原生测试：SDLActivity 宿主 + 我们自己的 libsdltest.so，SDL 由原生加载器装进默认命名空间 -->
         <activity
             android:name=".sdlnative.SdlNativeTestActivity"
