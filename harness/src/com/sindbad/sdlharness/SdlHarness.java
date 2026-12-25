@@ -295,6 +295,10 @@ public final class SdlHarness {
                     }
                     type = in.type();
                     log("step=poll_event #" + i + " type=" + type);
+                    if (type == SDLEvents.SDL_EVENT_USER) {
+                        // 我们自己压进去的那个事件；之前这个标记从来没被置位，所以明明收到了也判失败
+                        sawUser = true;
+                    }
                     if (type == 0x400) {
                         //SDL_EVENT_MOUSE_MOTION
                         sawMouse = true;

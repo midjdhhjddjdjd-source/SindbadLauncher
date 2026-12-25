@@ -10,6 +10,7 @@
 
 #include <bytehook.h>
 #include <dlfcn.h>
+#include <link.h>
 #include <jni.h>
 #include <stdlib.h>
 #include <string.h>
@@ -560,7 +561,7 @@ typedef struct {
 // 用"认识我们记下的那个窗口"来挑出真正在用的那份。
 typedef struct {
     void *handle;
-    const char *path;
+    char path[256];
     bool (*push)(const void *);
     uint32_t (*windowId)(SDL_Window *);
     SDL_Window *(*mouseFocus)(void);
@@ -585,7 +586,7 @@ static void loadSdlApi(const char *path, int extraFlags) {
     SdlApi *api = &sApis[sApiCount];
     memset(api, 0, sizeof(*api));
     api->handle = handle;
-    api->path = path;
+    snprintf(api->path, sizeof(api->path), "%s", path);
     api->push = (bool (*)(const void *)) dlsym(handle, "SDL_PushEvent");
     api->windowId = (uint32_t (*)(SDL_Window *)) dlsym(handle, "SDL_GetWindowID");
     api->mouseFocus = (SDL_Window *(*)(void)) dlsym(handle, "SDL_GetMouseFocus");
@@ -596,9 +597,20 @@ static void loadSdlApi(const char *path, int extraFlags) {
     sApiCount++;
 }
 
+static int registerLoadedSdl(struct dl_phdr_info *info, size_t size, void *data) {
+    (void) size;
+    (void) data;
+    if (info->dlpi_name != NULL && info->dlpi_name[0] != '\0' && strstr(info->dlpi_name, "libSDL3") != NULL) {
+        loadSdlApi(info->dlpi_name, RTLD_NOLOAD);
+    }
+    return 0;
+}
+
 static void loadSdlApis(void) {
     if (sApisLoaded) return;
     sApisLoaded = true;
+    // 进程里每份 libSDL3 都登记一次：按真实路径用 RTLD_NOLOAD 拿到同一个句柄
+    dl_iterate_phdr(registerLoadedSdl, NULL);
     // 我们自己也躺在 APK 的 lib 目录里，同目录下的 libSDL3.so 就是 JVM 用的那份
     Dl_info info;
     memset(&info, 0, sizeof(info));
@@ -679,7 +691,7 @@ static uint32_t hookWindowId(SdlApi **outApi) {
                         "game-side window probe api=%d/%d recorded=%p focus=%p kbd=%p count=%d first=%p idRecorded=%u idPicked=%u lib=%s",
                         sApiChosen, sApiCount, (void *) recorded, (void *) focus, (void *) kbd, count,
                         (void *) first, recorded != NULL ? api->windowId(recorded) : 0u, id,
-                        api->path != NULL ? api->path : "?");
+                        api->path[0] != '\0' ? api->path : "?");
     if (window != NULL && id != 0) sInputWindow = window;
     return id;
 }
