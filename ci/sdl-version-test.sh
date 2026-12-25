@@ -11,6 +11,17 @@ VERSION="${VERSION:-26.4.1}"
 RENDERER="${RENDERER:-opengles3}"
 WAIT_SECONDS="${WAIT_SECONDS:-1500}"
 
+# 先确认 APK 里到底有没有 org/libsdl/app/SDLActivity：上一次的 NoClassDefFoundError
+# 说不清是"类没打进包"还是"类初始化失败"，这一行能直接分开这两种情况
+echo "=== org.libsdl classes inside the APK dex"
+mkdir -p /tmp/apkdex && rm -f /tmp/apkdex/*.dex
+unzip -o -q "$APK" 'classes*.dex' -d /tmp/apkdex 2>/dev/null || true
+for d in /tmp/apkdex/classes*.dex; do
+  [ -f "$d" ] || continue
+  n=$(grep -ac "Lorg/libsdl/app/SDLActivity;" "$d" 2>/dev/null || echo 0)
+  echo "  $(basename "$d"): org/libsdl/app/SDLActivity refs=$n"
+done
+
 adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
 adb logcat -c
 adb shell am start -n "com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.sdlversion.SdlVersionTestActivity" \
