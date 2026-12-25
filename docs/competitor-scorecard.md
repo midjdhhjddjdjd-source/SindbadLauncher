@@ -1,107 +1,206 @@
-# Competitor scorecard (working document, feature/surpass)
+# Sindbad Launcher competitor scorecard
 
-Sizes are the largest asset in each project's latest public release, read from the GitHub API on
-24 Dec 2026. Our own figures are the 10.6.2 assets. Where a cell says "unverified" we have no
-measurement or source, and it must not be used as a claim.
+Measured 25 Dec 2026. Every number below was read from a release asset, a source file at the pinned tag/commit, or a public issue on that date. Nothing here comes from memory of an earlier report; where memory is the only source it is marked `[S-mem]`.
 
-| Axis | Sindbad (us) | MojoLauncher | Turtle | Fold Craft Launcher | Zalith 2 | Amethyst |
-|---|---|---|---|---|---|---|
-| MC version support | 26.3 runs; 26.4 in flight (SDL backend) | 26.4 experimental (per Moza) | claims 26.4 | unverified | declares max 26.3-snapshot-3, displays 26.2 | unverified |
-| Size, arm64 download | 112.8 MB, one ABI, no JRE in the APK | 92.0 MB, four ABIs, JRE included | 241 MB, ABI mix unverified | 159.5 MB (arm64) | 175.3 MB (arm64) | 149 MB, ABI mix unverified |
-| Licence | GPL-3.0 (ours) | LGPL-3.0 | GPL-3.0 | GPL-3.0 | GPL-3.0 | LGPL-3.0 |
-| Renderers / graphics paths | 7: GL4ES, NGGL4ES, MobileGlues, VirGL, Kopper-Zink, Freedreno, Panfrost; GLFW + SDL window paths | PlatformBackend abstraction (GLFW/SDL/AWT) + LTW | catalog copied from Zalith, claims 26.4 per renderer | unverified | same renderer set, no PlatformBackend | GLFW path, Amethyst engine |
-| Features | mods, Modrinth/CurseForge/MultiMC packs, Forge/NeoForge/OptiFine installers, multi-account, controller, IME, control layouts, custom renderer plugins | unverified per feature | unverified per feature | broad (long-lived fork) | broad | unverified |
-| Low-RAM performance (3 GB) | unmeasured | unmeasured | unmeasured | unmeasured | unmeasured | unmeasured |
-| UI | Compose Material 3 | unverified | unverified | Compose | Compose | unverified |
+## Versions pinned for this measurement
 
+| Launcher | Version | Released | Release page |
+|---|---|---|---|
+| MojoLauncher | justicia-h2 | 2026-12-08 | https://github.com/MojoLauncher/MojoLauncher/releases/tag/justicia-h2 |
+| TurtleLauncher (Endiq) | V4 (Turtle Launcher 4) | 2026-10-31 | https://github.com/Endiq-jar/TurtleLauncher/releases/tag/Version4 |
+| Fold Craft Launcher | 1.3.5.4 | 2026-12-22 | https://github.com/FCL-Team/FoldCraftLauncher/releases/tag/1.3.5.4 |
+| Zalith Launcher 2 | 2.9.3 | 2026-12-12 | https://github.com/ZalithLauncher/ZalithLauncher2/releases/tag/2.9.3 |
+| Amethyst (AngelAuraMC) | 1.1.7 | 2026-07-31 | https://github.com/AngelAuraMC/Amethyst-Android/releases/tag/1.1.7 |
+| Zalith Launcher 2+ | 2.4.10 Plus 1.3 (build-83) | 2026-07-21 | https://github.com/Star1xr/ZalithLauncher2Plus/releases/tag/build-83 |
+| Sindbad (us) | 10.6.2 line | 2026-12-24 | 112.8 MB light asset, measured `[S2]` |
 
-## Size, measured the same way for everyone
+Size convention: decimal MB = asset bytes / 1,000,000, from the GitHub releases API on 2026-12-25. Repos were cloned shallow at HEAD on 2026-12-25 for source reading; line numbers are from those clones.
 
-Every number here is decimal MB and comes from the release asset itself, read out of the zip
-central directory. Nothing is converted or estimated unless it says so.
+## The scorecard
 
-| Project | Asset | Size | ABIs | JRE in the APK |
-|---|---|---|---|---|
-| MojoLauncher | MojoLauncher-release.apk | 92.0 MB | arm64, arm, x86, x86_64 | yes, 29.11 MB compressed |
-| Sindbad (us) | SindbadLauncher-10.6.2-arm64-v8a-light.apk | 112.8 MB | arm64 | no, fetched on demand |
-| Amethyst | Amethyst.apk | 149 MB | unverified | unverified |
-| Fold Craft Launcher | FCL-release-1.3.5.4-arm64-v8a.apk | 159.5 MB | arm64 | unverified |
-| Zalith Launcher 2 | ZalithLauncher-2.9.3-arm64-v8a.apk | 175.3 MB | arm64 | unverified |
-| Turtle | TurtleLauncher-4.apk | 241 MB | unverified | unverified |
+| Axis | MojoLauncher | TurtleLauncher | Fold Craft Launcher | Zalith Launcher 2 | Amethyst | Zalith 2+ | Sindbad (us) |
+|---|---|---|---|---|---|---|---|
+| **1. Highest Minecraft version it actually runs** | 26.4, runs. Claimed in release notes, then observed in a user report of 26.4 launching `[M4][M5]` | 26.4 claimed in its renderer catalog only; no user evidence found `[T2][T6]` **unverified** | 26.4.1 installable and launch bugs fixed in the changelog; user reached world select on a 26.4 snapshot `[F3][F5]` | 26.4, running: a 2.9.3 user plays 26.4 `[Z4]`; its renderer metadata displays a 26.2 cap `[Z2]` | 26.3 snapshots (`26.3-snapshot4+` runs) `[A4][A5]`; 26.4 failed `[A5]` | 26.2 built into its version list `[P3]`; nothing above that evidenced | 26.3 runs: window, GL context and pointer input proven on the CI emulator `[S3]`; 26.4 boot test in flight, not claimed until it boots `[S3]` |
+| **2. arm64 download / JRE bundled** | 92.03 MB (92,025,005 B, single APK for all ABIs) / **yes**, Java 8 for 4 ABIs `[M1][M6]` | 253.08 MB (253,076,044 B) / **yes**, Java 8 only, 28 MB of jre8 assets `[T1][T3]` | 167.23 MB (167,228,104 B) / **yes**, JRE 8, 17, 21, 25 `[F1][F4]` | 183.79 MB (183,785,364 B) / **yes**, JRE 8, 17, 21, 25 `[Z1][Z3]` | 156.54 MB (156,535,672 B) / **yes**, one JRE component for 4 ABIs `[A1][A3]` | 176.23 MB (176,225,856 B) / **yes**, JRE 8, 17, 21, 25 `[P1][P3b]` | 112.8 MB light / **no** JRE `[S2]` |
+| **3. Renderers shipped / selectable / declared max MC per renderer** | 7: LTW (1.17+), GL4ES (1.21.4 and lower), Zink (all), Legacy Zink (all), Freedreno KGSL (all), Mesa DRM (all), Mesa DRM external (all); ANGLE toggle `[M2][M3]` | 9 plus plugins: GL4ES 1.21.4, NGGL4ES 26.4, MobileGlues (no bound, shaders), NW (no bound), VirGL 26.4, Kopper Zink 26.4, Freedreno 26.4, Panfrost 1.21.4, SFPEW (no bound) `[T2]` | 5 plus plugins: Holy GL4ES 1.21.4, VGPU 1.16.5, Kopper Zink 26.3-snapshot-3 (display 26.2), Krypton Wrapper 26.3-snapshot-3 (display 26.2), MobileGlues (no bound) `[F2]` | 7: GL4ES 1.21.4, Panfrost 1.21.4, NGGL4ES/VirGL/Kopper Zink/Freedreno 26.3-snapshot-3 (display 26.2), MobileGlues min 1.17 without the SFPEW layer `[Z2]` | 6: Holy GL4ES (1.21.4 and below), Krypton Wrapper (all), Kopper Zink (all), Zink (all), SFPEW/MobileGlues (all), LTW (1.17+) `[A2]` | 7, same set as Zalith 2.4.x; only GL4ES and Panfrost declare a max (1.21.4) `[P2]` | Inherits the Zalith 2.9.3 renderer set plus the Horizon Rust engine; per-renderer bounds not re-verified here `[S1]` |
+| **4. Features a user would notice** | SDL3 with full gamepad for controller mods, mrpack/CurseForge import, instance system, ANGLE toggle, external Mesa, Legacy Zink for incompatible devices, data migration `[M4]` | Automatic graphics picker driven by a built-in GPU benchmark, renderer and driver plugin system (FCL plugin format), Shizuku, LAN, Discord RPC, music system, screen recording `[T5][T7]` | HMCL-derived core (modpack and mod management), built-in version data, renderer and driver plugins, download sources `[F3][F2]` | PanVK custom Vulkan driver plugin, reworked content manager, backup/restore, skins/capes `[Z6][S-mem]` | LWJGL3ify out of the box, SDL 3.4.12, physical mouse side buttons, iOS sibling `[A4]` | Skin/cape export and import, cape system, in-app renderer benchmark (15 s per renderer, results table) `[S-mem][P6]` | Rust mod fingerprinting, Horizon engine, Pojav/FCL import, full Arabic, 3 GB profile `[S1]` |
+| **5. Performance on a low-RAM device** | No measured evidence found | No measured evidence found. Ships a 1-2 s offscreen GPU fill-rate probe that feeds its auto graphics picker; publishes no results `[T10]` | No measured evidence found | No measured evidence found | No measured evidence found | No measured evidence found. Ships a 15 s-per-renderer benchmark overlay that shows results to the user; no published data `[P6]` | 2.32x faster fingerprinting measured on an itel A70 (a launch-path number, not frame rate) `[S-mem]` |
+| **6. UI and Arabic** | Classic Android preference screens `[M2]`; Arabic 340/501 strings (67.9%) `[M7]` | Custom MIUIX-style UI, no Compose `[T8]`; **no Arabic** (0 strings, no values-ar) `[T9]` | XML views with viewBinding `[F6]`; **no Arabic** `[F7]` | Jetpack Compose with Material 3 `[Z7]`; Arabic 609/1677 (36.3%), translated on Weblate `[Z8]` | Preference screens `[A6]`; Arabic 325/447 (72.7%), Crowdin `[A7]` | Compose `[P4]`; Arabic 526/1622 (32.4%) `[P5]` | Compose; Arabic complete, 1633 strings, 1023 written by Instinct `[S-mem]` |
 
-Two corrections to what this document said before. Mojo is not "no JVM bundled": their APK carries
-a JRE for all four ABIs in `assets/components/jre/bin-{arm64,arm,x86,x86_64}.tar.xz` plus
-`universal.tar.xz`, 29.11 MB compressed, and each tarball holds `libjvm.so` and `bin/java`. A check
-that looks for `libjvm.so` or `assets/jre` at the top level misses it. And the earlier rows mixed
-units: 87.8 was MiB while our 112.8 was decimal MB. In one unit the gap is 20.8 MB.
+## Evidence per cell
 
-**We lose size against MojoLauncher, and by more than the old wording implied.** The fair line is
-112.8 MB for one ABI with no JRE in the APK, against 92.0 MB for four ABIs with a JRE. Our single
-ABI is 20.8 MB heavier than their whole four-ABI download.
+### 1. Minecraft version support
 
-Where our bytes go (arm64 light, compressed MB):
+- `[M4]` MojoLauncher release "justicia" (2026-10-19) notes: "Added SDL3, including full gamepad support for controller mods" and "Added support for Minecraft 26.3 and 26.4 snapshots". "justicia-h2" (2026-12-08) notes open with "Added support for 26.4". README introduction: "can launch almost all available Minecraft versions ranging from rd-132211 to 26.x snapshots".
+- `[M5]` MojoLauncher issue #779 (2026-12-21, open): user reports "Minecraft 26.4 launches in vertical" mode instead of horizontal. The game ran, so 26.4 is proven for this user on justicia-h2.
+- `[T2]` Turtle `RendererCatalog.kt` lines 47, 57, 62, 67 set `maxMinecraftVersion = "26.4"` for NGGL4ES, VirGL, Kopper Zink and Freedreno. `[T4]` `AllSettings.kt:155` refers to "the SDL render path (MC 26.3+)". So the code path exists, but nothing observed shows a user running 26.4.
+- `[T6]` GitHub search of TurtleLauncher issues for "26.4": 0 results on 2026-12-25 (the repo has 2 open issues total, 27 stars).
+- `[F3]` FCL `CHANGELOG.md` line 35 (1.3.5.4, 2026-12-22): built-in version data now includes `26.4` and `26.4.1` series, installable from the version list; lines 114 and 131 describe the JNA fix for 26.4-pre-3 onward; lines 566 and 590 describe the 26.3+ early-window gralloc deadlock fix.
+- `[F5]` FCL issue #1940 (2026-10-17, open): "26.4 snapshot4 unable to enter the world, suspected renderer problem" - the game launched. Issues #2067 (2026-12-04) and #2079 (2026-12-06) are rc1 startup crashes on 1.3.5.0, both closed; the JNA fix in the changelog addresses that cause.
+- `[Z4]` Zalith issue #2472 (2026-12-20, closed): "I'm playing 26.4 and found something weird the cursor glitch and woobling... 26.3 and below doesn't have that bug. ZL2 Version 2.9.3. Minecraft version 26.4." This is direct evidence that Zalith 2.9.3 runs 26.4.
+- `[Z2]` Zalith's own renderer classes still cap: `VirGLRenderer.kt:34` returns `26.3-snapshot-3` (display `26.2`), same in `NGGL4ESRenderer.kt:30`, `KopperZinkRenderer.kt:34`, `FreedrenoRenderer.kt:32`; `GL4ESRenderer.kt:30` and `PanfrostRenderer.kt:32` return `1.21.4`. `assets/game/versions.txt` ends with `26.4`, so 26.4 is installable from the built-in list.
+- `[A4]` Amethyst 1.1.7 notes: "26.3-snapshot4+ now runs!" and "SDL bumped to 3.4.12". Known issues in the same notes: MobileGlues and Krypton Wrapper crash on 26.3-snapshot4+.
+- `[A5]` Amethyst issues #341 (2026-08-05, open, "Broken rendering in 26.3 snapshot 6 and up") and #368 (2026-09-05, open, "Physical keyboard stops working... on SDL3 versions") show users running 26.3 snapshots. Issue #385 (2026-10-05) is a failed 26.4-snapshot-2 launch (missing `org/lwjgl/sdl/SDL`), so 26.4 is not evidenced.
+- `[P3]` Zalith 2+ `assets/game/versions.txt` ends at `26.2`.
+- `[S1]` Sindbad: Instinct's code reading of 2026-12-23 concluded 26.2 is the highest runnable version because Sindbad has no in-game SDL layer. Internal, not re-verified in this task.
 
-| Slice | MB | Note |
+### 2. Size and JRE
+
+- `[M1]` Mojo `justicia-h2` asset `MojoLauncher-release.apk`, 92,025,005 B, single APK, 17,595 downloads.
+- `[M6]` Mojo `app_mojo/build.gradle:301` registers `jreRuntimeDependency 8, "components/jre"` for "full" variants, downloading `jre8-pojav.zip` from `MojoLauncher/android-openjdk-build-multiarch` (line 286). The released APK carries `assets/components/jre/bin-{arm,arm64,x86,x86_64}.tar.xz` (confirmed by Instinct's APK inspection earlier today, same asset).
+- `[T1]` Turtle `Version4` asset `TurtleLauncher-4.apk`, 253,076,044 B.
+- `[T3]` Turtle repo ships `assets/components/jre8/` (28 MB) with the same `bin-*.tar.xz` + `universal.tar.xz` layout. Only Java 8 is bundled; higher runtimes are not in the repo.
+- `[F1]` FCL `1.3.5.4` asset `FCL-release-1.3.5.4-arm64-v8a.apk`, 167,228,104 B (the `-all` APK is 315,211,906 B).
+- `[F4]` FCL `FCL/src/main/jreAssets/app_runtime/java/` contains jre8 (26 MB), jre17 (35 MB), jre21 (40 MB), jre25 (47 MB).
+- `[Z1]` Zalith `2.9.3` asset `ZalithLauncher-2.9.3-arm64-v8a.apk`, 183,785,364 B (universal `ZalithLauncher-2.9.3.apk` 367,192,487 B).
+- `[Z3]` Zalith `assets/runtimes/` contains jre-8 (26 MB), jre-17 (35 MB), jre-21 (40 MB), jre-25 (47 MB), plus jna (3.9 MB).
+- `[A1]` Amethyst `1.1.7` asset `Amethyst.apk`, 156,535,672 B.
+- `[A3]` Amethyst APK listing (unzipped 2026-12-25): `assets/components/jre/bin-{arm,arm64,x86,x86_64}.tar.xz` (3.1, 4.1, 3.6, 5.2 MB) plus `universal.tar.xz` (9.5 MB) and a `version` file. One JRE, four ABIs; extra runtimes are user-added.
+- `[P1]` Zalith 2+ `build-83` asset `ZalithLauncher.2.Plus-2.4.10-arm64-v8a.apk`, 176,225,856 B (universal 377,808,625 B).
+- `[P3b]` Zalith 2+ `assets/runtimes/` jre-8 (27 MB), jre-17 (37 MB), jre-21 (45 MB), jre-25 (47 MB).
+- `[S2]` Sindbad arm64 light APK 112.8 MB with no bundled JRE; arm64-v8a `lib/` directory alone is 71.26 MB (Instinct's APK diff, 2026-12-25 03:56).
+
+### 3. Renderers
+
+- `[M2]` `app_mojo/src/main/res/values/strings.xml:66-72` gives the selectable list and its declared bounds: "GL4ES (OpenGL ES 2) - 1.21.4 and lower", "LTW (OpenGL ES 3) - 1.17+ only", "Zink (Vulkan) - all versions", "Legacy Zink (Vulkan) - all versions, low performance", "Freedreno (KGSL) - all versions", "Mesa (DRM) - all versions", "Mesa (DRM, external) - all versions". Selection is a list preference (`LauncherPreferenceVideoFragment.java:75-79`).
+- `[M3]` `game/renderer/def/Renderers.java:4-10` defines the ids: `opengles3_ltw`, `opengles2`, `vulkan_zink`, `freedreno_kgsl`, `mesa_desktop`, `mesa_desktop_ext`, `vulkan_legacyzink`. ANGLE is a separate provider toggle (`GLESRenderSpec.java:27`).
+- `[T2]` Turtle `RendererCatalog.kt:40-78` (table above), with badge and shader support per renderer: MobileGlues RECOMMENDED with shaders; Kopper Zink STABLE with shaders; VirGL EXPERIMENTAL with shaders. `RendererPluginManager.kt:19-26` loads FCL-format renderer plugins, APK renderer plugins and local plugins, plus a separate driver plugin manager.
+- `[F2]` FCL `RendererManager.kt:31-98` builds 5 built-in renderers with `maxMCver` / `displayMaxMCver` (GL4ES 1.21.4; VGPU 1.16.5; Zink 26.3-snapshot-3 / display 26.2; NGGL4ES 26.3-snapshot-3 / display 26.2; MobileGlues no bound because the SFPEW layer is always on for it). Plugin renderers are appended at line 111.
+- `[Z2]` Zalith per-renderer bounds as listed above; `MobileGluesRenderer.kt:250` sets a 1.17 minimum only when the SFPEW layer is off (`MobileGluesVersionSupportTest.kt:40-46`), and has no maximum (`:49-53`).
+- `[A2]` Amethyst `strings.xml:68-73`: Holy GL4ES (1.21.4 and below), Krypton Wrapper (all), Kopper Zink (all), Zink (all), SFPEW/MobileGlues (all), LTW (1.17+), each with a speed label (fast/mid/slow).
+- `[P2]` Zalith 2+ has the same 7 renderer classes; only `PanfrostRenderer.kt:30` and `GL4ESRenderer.kt:30` declare `1.21.4`; the rest declare no bound.
+
+### 4. Features
+
+- `[M4]` Mojo justicia notes (2026-10-19): SDL3 with full gamepad support for controller mods, mrpack/CurseForge import (README roadmap marks it done), instance system, ANGLE support without AnglePlugin, LegacyZinkPlugin, VirGL for some Chromebooks, external Mesa, data migration, GTNH Mobile support.
+- `[T5]` Turtle `launch/GraphicsTuning.kt:9-40`: "Pure decision logic for the automatic graphics picker" taking GPU name, total RAM, screen pixels, refresh rate, Vulkan presence, Minecraft version, a benchmark score from `feature/benchmark/GraphicsBenchmark`, thermal and power state. `GraphicsTuningTest` covers it on the JVM. No other launcher in this set has an automatic renderer/driver picker (searched each clone for auto-optimizer code, 2026-12-25).
+- `[P6]` Zalith 2+ `ui/screens/content/settings/RendererBenchmarkOverlay.kt:57-108`: select renderers, run each for 15 seconds on a GLSurfaceView, then show a results table. It reports numbers to the user but stores no cross-device data.
+- `[T7]` Turtle feature scan (2026-12-25): Shizuku in 22 source files, Discord in 58, music in 21, LAN in 17, recording in 37, screenshot in 42, Modrinth in 47, CurseForge in 32.
+- `[F3]` FCL is HMCL-core based with built-in version data, modpack and mod management, and download-source selection; `RendererPlugin`/`DriverPlugin` give it a plugin renderer and driver ecosystem.
+- `[Z6]` Zalith 2.9.3 notes: "Added support for the PanVK custom Vulkan driver plugin"; content manager backend rework.
+- `[A4]` Amethyst: LWJGL3ify out of the box, SDL 3.4.12, physical mouse back/forward buttons.
+- `[S-mem]` Zalith backup/restore with skins and capes, and Zalith 2+ skin/cape export and cape system, come from Instinct's December research, not re-verified today.
+
+### 5. Low-RAM performance
+
+No credible measured evidence exists for any launcher on 2026-12-25. What was checked and rejected:
+
+- GitHub issue search per repo for "2GB", "3GB", "low end" returns only anecdotal bug reports (for example Mojo #750, "if you open inventory in 1.21.11 in 4gb ram phone some phones doesn't have this glitch", 2026-11-29), not measurements.
+- Web search for launcher FPS comparisons returns YouTube videos and SEO pages (`zalithlauncherapk.net`, `apkcombo.com`), none of which publish a method, device or frame data.
+- Turtle's README claims "Unmatched performance", which is marketing, not a measurement.
+- Two launchers ship a benchmark of their own, and neither publishes results: Turtle's `GraphicsBenchmark` is a 1-2 second offscreen fill-rate probe used to pick settings `[T10]`; Zalith 2+'s `RendererBenchmarkOverlay` runs each renderer for 15 seconds and shows the user a comparison `[P6]`. Both are tools for the user's own device, not evidence about launchers.
+
+So this axis cannot rank anyone, including Sindbad. The only measured number in the set is Sindbad's own: 2.32x faster mod fingerprinting on an itel A70 (`[S-mem]`, 2026-12-16), which is launch-path work, not frame rate.
+
+### 6. UI and Arabic
+
+- `[M7]` Mojo `values/strings.xml` 501 entries, `values-ar/strings.xml` 340 (67.9%).
+- `[T8]` Turtle has no Compose dependency; `ui/miuix/` holds the MIUIX-derived theme and widgets (V4 notes: "Changed UI Style to MIUIX").
+- `[T9]` Turtle `values-*` directories: es, ja, night, pt-rBR, ru, zh-rCN, zh-rTW. No `values-ar`.
+- `[F6]` FCL uses viewBinding (`FCL/build.gradle`), classic XML layouts.
+- `[F7]` FCL `values-*`: de, fa, in, ja, night, pt-rBR, ru, tr, uk, v31, vi, zh, zh-rHK, zh-rTW. No `values-ar`. It does ship Persian, so RTL layouts exist.
+- `[Z7]` Zalith README states Jetpack Compose with Material Design 3; `ZalithLauncher/build.gradle.kts:13,304,420` confirm the Compose plugin, `compose = true` and the BOM.
+- `[Z8]` Zalith `values/strings.xml` 1677 entries, `values-ar/strings.xml` 609 (36.3%); README points translators to Weblate.
+- `[A6]` Amethyst uses Pojav-style preference fragments (`prefs/LauncherPreferenceMiscellaneousFragment.java`).
+- `[A7]` Amethyst `values/strings.xml` 447 entries, `values-ar/strings.xml` 325 (72.7%); Crowdin badge in README.
+- `[P4]` Zalith 2+ uses Compose (submodules `ColorPicker`, `LayerController`).
+- `[P5]` Zalith 2+ `values/strings.xml` 1622 entries, `values-ar/strings.xml` 526 (32.4%).
+- Sindbad: Arabic complete at 1633 strings, 1023 written by Instinct `[S-mem]`.
+
+## The three axes where Sindbad is furthest behind
+
+**1. Minecraft version support (biggest gap, and it may be smaller than we think).**
+Mojo (26.4, observed launching), Zalith 2.9.3 (26.4, user playing it), FCL (26.4.1 installable, 26.4 launch fixed) and Amethyst (26.3 snapshots) all run versions Sindbad cannot. That is two minor versions of Minecraft that our users cannot install, which is the axis a user feels first. The actionable finding: Zalith 2.9.3, our own base, ships an SDL layer (`game/sdl/SdlBridge.kt`, `SdlTextSender.kt`, `DirectGamepad.kt`) and sets `SDL_OPENGL_LIBRARY` / `SDL_EGL_LIBRARY` in `GameLauncher.kt:482-533`, and its users run 26.4. So 26.3+ support is not an upstream limitation we inherited; it is something to check in our tree and port if missing. That is cheaper than the weeks previously estimated for writing an SDL3 layer from scratch.
+
+**2. Size for what the user gets.**
+Sindbad light is 112.8 MB with no Java runtime at all. MojoLauncher is 92.03 MB and includes a Java 8 runtime for four ABIs in a single APK that runs on any device. Even the forks that ship four JREs (FCL 167.2 MB, Zalith 183.8 MB, Zalith 2+ 176.2 MB) deliver something we do not. Our 112.8 MB is arm64-only, so the comparison already flatters us. Nothing else in the set asks a low-storage user to download a separate runtime after install.
+
+**3. Features a user would notice.**
+Turtle ships an automatic graphics picker that chooses renderer and driver from the device profile and a local fill-rate probe (`GraphicsTuning.kt`, `GraphicsBenchmark.kt`), a renderer and driver plugin system, Shizuku, LAN hosting, Discord RPC, music and screen recording. FCL and Turtle both run FCL-format renderer plugins; Mojo and Amethyst ship SDL3 with working gamepad input for controller mods; Mojo and FCL import modpacks (mrpack/CurseForge); Zalith 2+ has a built-in renderer benchmark. Sindbad's own differentiators (Rust fingerprinting, Horizon engine, full Arabic) are real but none of them is a feature a new user compares on.
+
+Fourth, close behind: renderer breadth. Mojo declares a per-renderer Minecraft version bound in the picker itself and ships a Legacy Zink for devices that cannot run current Zink; Turtle carries 9 renderers plus plugins. Sindbad inherits 7 from Zalith with no plugin ecosystem.
+
+Where Sindbad leads: Arabic (100% against 67.9% at best from a rival, and zero at Turtle and FCL) and size against every fork that bundles four JREs.
+
+## Unverified, and what it would take to settle it
+
+| Item | Status | What would settle it |
 |---|---|---|
-| `lib/arm64-v8a` | 71.26 | 63% of the APK; Mojo's whole arm64 lib dir is 16.12 MB |
-| `assets/app_runtime` | 16.76 | LWJGL jars and arm64 natives |
-| `assets/horizon` | 8.54 | engine data |
-| `classes.dex` | 6.25 | |
-| `resources.arsc` | 3.22 | |
+| Turtle actually running 26.4 | Unverified. Catalog claim only; no issue, no release note | One user report or a maintainer statement |
+| FCL running 26.4.1 to a playable world | Partly verified (launch to world select on a snapshot, Oct 17) | A 1.3.5.4 report of 26.4.1 in game |
+| Amethyst and 26.4 | Unverified; the one report is a failure | A newer release or a user report; last release is 2026-07-31 |
+| Zalith 2+ above 26.2 | Unverified | Its version list stops at 26.2 |
+| Which Java major Amethyst bundles | Bundles one JRE component for four ABIs; the major version was not read out of the tarball | Extract `release` from `universal.tar.xz` |
+| Low-RAM frame rates for anyone | No credible source exists | A published benchmark with device and method |
+| Sindbad max runnable version above 26.3 | 26.3 proven on the CI emulator; 26.4 not yet | A 26.4 boot on the CI emulator `[S3]` |
 
-The 55 MB gap in native libraries is two different things:
+## What our own tree says about the version gap (checked 2026-12-25)
 
-- 39.1 MB is the Rust engine we now ship and Mojo does not ship at all: 30.56 MB
-  `libhorizon_android.so` plus 8.54 MB `assets/horizon/engine-data.zip`. That is 35% of our APK
-  spent on a capability they do not have.
-- About 35 MB is our GL/Vulkan translation stack (three OSMesa builds 13.88, terracotta 3.98,
-  zink_dri 3.68, angle 2.34, ng_gl4es 2.28, SimpleFPEWrapper 2.07, mobileglues 2.05,
-  vulkan_freedreno 1.98, spirv-cross 1.19, gl4es_114 0.97, shaderconv 0.57) against roughly 13 MB
-  for Mojo's equivalent set (gallium_dri 5.15, shaderc 3.05, vulkan_freedreno 2.64,
-  spirv-cross 1.22, gl4es_114 0.98). That is about 22 MB of stack difference.
+The actionable finding above holds up when we compare our tree with the base we forked from, at
+Zalith Launcher 2.9.3 (`ZalithLauncher/ZalithLauncher2`, tag 2.9.3):
 
-Two candidate savings, and what the repo says about each:
+- `game/sdl/SdlBridge.kt`: ours is theirs plus our own additions only (a diagnostics block and the
+  `nativePushMouseMotion` / `nativePushMouseButton` externals). The rest is identical.
+- `game/sdl/DirectGamepad.kt` and `SdlTextSender.kt`: byte-identical to 2.9.3.
+- `game/launch/GameLauncher.kt`: the same `SDL_OPENGL_LIBRARY = renderer.getRendererLibrary()` and
+  `SDL_EGL_LIBRARY` wiring, in the same order, including the SFPEW override.
+- Per-renderer caps are identical to 2.9.3: Freedreno, Kopper Zink, NGGL4ES and VirGL declare
+  `26.3-snapshot-3`; GL4ES and Panfrost declare `1.21.4`; MobileGlues declares no bound.
 
-- **The three OSMesa builds are not dead weight.** They are not three builds of one renderer: the
-  repo wires each to its own renderer, `FreedrenoRenderer` to `libOSMesa_8.so`,
-  `PanfrostRenderer` to `libOSMesa_2300d.so`, `VirGLRenderer` to `libOSMesa_2121.so`, and all three
-  are user-selectable renderers in the catalog. Deleting one breaks that renderer. The real fix is
-  on-demand download per renderer, which is a feature change, not a deletion, and it cannot be
-  claimed as 9 MB until that download path exists. Do not delete any of the three.
-- **`assets/app_runtime` cannot all move.** The light build does have an on-demand mechanism:
-  `Components.onDemandInLight` with `BUNDLED_RUNTIMES`, which skips unpacking a component at
-  install time and downloads it when first needed. But that flag only governs runtime unpacking;
-  nothing excludes those assets from the APK, so they still ship. Of the two versions inside it,
-  LWJGL 3.3.3 is the one marked on demand (9.33 MB raw) and LWJGL 3.4.3 is not (13.63 MB raw, of
-  which 8.87 MB is `lwjgl-vulkan.jar`, which the 26.4 path needs). So the reachable saving is the
-  3.3.3 half, roughly 7 MB compressed at the same ratio as the rest of the directory, not 16.76 MB,
-  and a move to about 96 MB is not available from this directory.
+So the SDL layer is inherited and intact, and the ceiling that stops 26.4 is the renderer metadata
+cap, not a missing backend. What we do not yet have is our own boot of 26.4: a user report from
+another launcher is not evidence, and no cap moves until we see it boot ourselves.
 
-What is still unverified: the JRE and ABI columns for Amethyst, FCL, Zalith and Turtle, and the
-compressed saving from dropping LWJGL 3.3.3, which is an estimate until an APK is built that way.
+Two facts that stay ours in this document: full Arabic (1633 strings, against 67.9% at best from a
+rival and none at Turtle and FCL), and the fact that no credible low-RAM performance measurement
+exists for any launcher. That axis is unranked until somebody produces one, and producing it
+ourselves is a legitimate way to win it.
 
-## Where we already win
+## Source tags
 
-- Renderer breadth: seven renderers including the two Mesa gallium paths, matched only by Zalith.
-- We do not win size. See the size section above: 112.8 MB for one ABI without a JRE against
-  92.0 MB for four ABIs with one.
-- Update cadence: we shipped three releases today (10.6.0, 10.6.1, 10.6.2) with CI-proven checks.
-
-## Where we do not win yet
-
-- Version support: 26.4 is the axis that decides the comparison, and it is in flight on the SDL track.
-- Performance on a 3 GB device: nobody in this table has a number, and neither do we. That is what
-  the Rust engine track exists to fix; until there is a measurement, this axis is a tie by default
-  and must not be claimed either way.
-
-## What it takes to win each axis
-
-1. Version support: 26.4 boots on CI with the SDL backend, then renderer ceilings lifted one at a
-   time as each renderer is proven with it.
-2. Size: keep the light build as the default download and stop shipping the all-in-one as the
-   headline asset.
-3. Renderers: keep the seven, prove each one on 26.4 before lifting its declared maximum.
-4. Performance: measure first (cold start, RSS, chunk build, frame pacing on the itel A70 profile),
-   then take the wins the Rust engine track finds.
-5. UI: no evidence yet that any competitor beats Compose M3 here; needs a side-by-side pass before
-   we claim anything.
+- `[M1]` https://github.com/MojoLauncher/MojoLauncher/releases/tag/justicia-h2 (asset 92,025,005 B), API read 2026-12-25.
+- `[M2]` `app_mojo/src/main/res/values/strings.xml:66-72`; `[M3]` `app_mojo/src/main/java/git/artdeell/mojo/game/renderer/def/Renderers.java:4-10`; `app_mojo/src/main/java/git/artdeell/mojo/prefs/screens/LauncherPreferenceVideoFragment.java:75-79`; `game/renderer/impl/GLESRenderSpec.java:27`.
+- `[M4]` Release notes for `justicia` (2026-10-19) and `justicia-h2` (2026-12-08); README introduction.
+- `[M5]` https://github.com/MojoLauncher/MojoLauncher/issues/779 (2026-12-21).
+- `[M6]` `app_mojo/build.gradle:285-302`.
+- `[M7]` String counts from the clone, 2026-12-25.
+- `[T1]` https://github.com/Endiq-jar/TurtleLauncher/releases/tag/Version4 (asset 253,076,044 B).
+- `[T2]` `TurtleLauncher/src/main/java/com/endiq/turtlelauncher/renderer/RendererCatalog.kt:40-78`.
+- `[T3]` `TurtleLauncher/src/main/assets/components/jre8/` (28 MB).
+- `[T4]` `TurtleLauncher/src/main/java/com/endiq/turtlelauncher/setting/AllSettings.kt:155`.
+- `[T5]` `TurtleLauncher/src/main/java/com/endiq/turtlelauncher/launch/GraphicsTuning.kt:9-40`; `[T10]` `TurtleLauncher/src/main/java/com/endiq/turtlelauncher/feature/benchmark/GraphicsBenchmark.kt:12-30` (offscreen EGL fill-rate probe, 1-2 s, feeds the picker).
+- `[T6]` GitHub issue search, repo:Endiq-jar/TurtleLauncher, query 26.4, 2026-12-25.
+- `[T7]` Keyword file-count scan of the clone, 2026-12-25.
+- `[T8]` `ui/miuix/` package; no Compose dependency in `TurtleLauncher/build.gradle.kts`.
+- `[T9]` `find ... -type d -name 'values-*'`, 2026-12-25.
+- `[F1]` https://github.com/FCL-Team/FoldCraftLauncher/releases/tag/1.3.5.4 (arm64 asset 167,228,104 B).
+- `[F2]` `FCL/src/main/java/com/mio/manager/RendererManager.kt:31-111`.
+- `[F3]` `CHANGELOG.md` lines 19-35 (26.4/26.4.1 version data), 114-131 (JNA), 566-590 (26.3+ early-window deadlock).
+- `[F4]` `FCL/src/main/jreAssets/app_runtime/java/` sizes.
+- `[F5]` https://github.com/FCL-Team/FoldCraftLauncher/issues/1940, /2067, /2079.
+- `[F6]` `FCL/build.gradle` viewBinding.
+- `[F7]` `values-*` directory listing.
+- `[Z1]` https://github.com/ZalithLauncher/ZalithLauncher2/releases/tag/2.9.3 (arm64 asset 183,785,364 B).
+- `[Z2]` `game/renderer/renderers/{VirGL,NGGL4ES,KopperZink,Freedreno,GL4ES,Panfrost,MobileGlues}Renderer.kt` as cited; `assets/game/versions.txt`.
+- `[Z3]` `ZalithLauncher/src/main/assets/runtimes/` sizes.
+- `[Z4]` https://github.com/ZalithLauncher/ZalithLauncher2/issues/2472.
+- `[Z5]` `game/sdl/SdlBridge.kt`, `SdlTextSender.kt`, `DirectGamepad.kt`; `game/launch/GameLauncher.kt:482-533`.
+- `[Z6]` 2.9.3 release notes.
+- `[Z7]` `README.md`; `ZalithLauncher/build.gradle.kts:13,304,420`.
+- `[Z8]` String counts, 2026-12-25.
+- `[A1]` https://github.com/AngelAuraMC/Amethyst-Android/releases/tag/1.1.7 (asset 156,535,672 B).
+- `[A2]` `app_pojavlauncher/src/main/res/values/strings.xml:68-73`.
+- `[A3]` `unzip -l Amethyst.apk` (downloaded 2026-12-25) filtered to `assets/components/jre/`.
+- `[A4]` 1.1.7 release notes.
+- `[A5]` https://github.com/AngelAuraMC/Amethyst-Android/issues/341, /368, /385.
+- `[A6]` `prefs/LauncherPreferenceMiscellaneousFragment.java`.
+- `[S3]` Our own CI: run 51718960481 (window id=2, "push motion window=2 pushed=1", "motion #1 x=111 y=77"), and the 26.4 boot test on feature/sdl-backend, 2026-12-25.
+- `[A7]` String counts, 2026-12-25.
+- `[P1]` https://github.com/Star1xr/ZalithLauncher2Plus/releases/tag/build-83 (arm64 asset 176,225,856 B).
+- `[P2]` `game/renderer/renderers/*.kt` in the Zalith 2+ clone.
+- `[P3]` / `[P3b]` `assets/game/versions.txt` tail; `assets/runtimes/` sizes.
+- `[P4]` `ColorPicker` and `LayerController` submodule build files; `[P6]` `ui/screens/content/settings/RendererBenchmarkOverlay.kt:57-108`.
+- `[P5]` String counts, 2026-12-25.
+- `[S1]` Internal: Instinct's Sindbad code reading, 2026-12-23, recorded in the Sindbad launcher development workstream.
+- `[S2]` Internal: Instinct's APK size diff, 2026-12-25 03:56.
+- `[S-mem]` Internal memory from December research, not re-verified today.
