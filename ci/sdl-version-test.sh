@@ -54,7 +54,7 @@ grep -a 'AppLog' logcat.txt | tail -120 || echo "(no AppLog lines)"
 echo "=== logcat tail (last 60 lines)"
 tail -60 logcat.txt
 echo "=== crash signatures"
-grep -aE 'FATAL EXCEPTION|AndroidRuntime.*FATAL' logcat.txt | head -10 || true
+grep -aA 12 'FATAL EXCEPTION' logcat.txt | head -40 || true
 echo "=== process state"
 adb shell pidof com.sindbad.launcher.app.debug || echo "app process gone"
 
