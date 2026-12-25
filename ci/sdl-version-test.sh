@@ -29,9 +29,6 @@ done
 
 adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
 adb logcat -c
-# jli.log 是追加写的，AVD 的 userdata 会被缓存带走，上一轮的报错会留在里面：
-# 不清掉就分不清这次是真的被 JVM 拒绝，还是读到了旧的一行。
-adb shell run-as com.sindbad.launcher.app.debug rm -f cache/jli.log 2>/dev/null || true
 adb shell am start -n "com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.sdlversion.SdlVersionTestActivity" \
   --es version "$VERSION" --es renderer "$RENDERER" \
   || { echo "RESULT FAIL activity did not start"; exit 1; }
@@ -53,7 +50,9 @@ while [ "$waited" -lt "$WAIT_SECONDS" ]; do
     echo "a failure was reported after ${waited}s"
     break
   fi
-  if grep -aq 'Unrecognized option\|Error occurred during initialization\|Could not create the Java Virtual Machine' jli-live.txt; then
+  # 认全 JVM 起不来的几种样子：开关不认、初始化失败、-javaagent 的 premain 抛异常。
+  # 少了后面这几条，一次失败的运行要等到 25 分钟超时才结束。
+  if grep -aqE 'Unrecognized option|Error occurred during initialization|Could not create the Java Virtual Machine|FATAL ERROR in native method|processing of -javaagent failed|NoClassDefFoundError|InvocationTargetException' jli-live.txt; then
     echo "the JVM refused to start after ${waited}s"
     break
   fi

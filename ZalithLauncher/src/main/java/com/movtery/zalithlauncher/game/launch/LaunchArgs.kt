@@ -263,6 +263,15 @@ class LaunchArgs(
             add(getLWJGL3ClassPath())
             add(LibPath.MIO_LAUNCH_WRAPPER.absolutePath)
             putLaunchClassPath(gameManifest)
+            // Java 25 起没有 -Xbootclasspath/a 了：cacio 的类（CTCToolkit 等）不再能借
+            // bootclasspath 被 agent 看到，只挂 -javaagent 时 premain 直接
+            // NoClassDefFoundError: com/github/caciocavallosilano/cacio/ctc/CTCToolkit。
+            // 把它们放进普通 classpath，系统类加载器就能在 premain 里找到。
+            if (runtime.javaVersion >= 25) {
+                LibPath.CACIO_17.listFiles { file -> file.name.endsWith(".jar") }
+                    ?.sortedBy { file -> file.name }
+                    ?.forEach { file -> add(file.absolutePath) }
+            }
             //空元素在 classpath 里代表当前目录，会把游戏目录当类路径用
         }.filter { it.isNotBlank() }.joinToString(":")
         var hasClasspath = false //是否已经在jvm参数中包含 ${classpath} 配置
