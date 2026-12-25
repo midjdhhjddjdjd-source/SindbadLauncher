@@ -266,6 +266,8 @@ public final class SdlHarness {
                 log("RESULT FAIL step=create_window");
                 return;
             }
+            // SDL 自己给的窗口 id：和启动器那边记下的指针比对，就能判断是不是同一个 SDL 实例
+            log("step=window_id id=" + SDLVideo.SDL_GetWindowID(window) + " ptr=" + window);
 
             step = 3;
             try (MemoryStack stack = MemoryStack.stackPush()) {

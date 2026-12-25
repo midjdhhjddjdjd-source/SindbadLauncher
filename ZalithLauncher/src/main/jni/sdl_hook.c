@@ -484,6 +484,8 @@ static SDL_Window *reusePrimaryWindow(void) {
     return sPrimaryWindow;
 }
 
+static void recordInputWindow(SDL_Window *window, const char *where);
+
 static SDL_Window *custom_SDL_CreateWindow_Func(const char *title, int w, int h, uint32_t flags) {
     forceEglProfileEs();
     const bool reuse = shouldReusePrimaryWindow();
@@ -494,7 +496,7 @@ static SDL_Window *custom_SDL_CreateWindow_Func(const char *title, int w, int h,
     SDL_Window *wnd = BYTEHOOK_CALL_PREV(custom_SDL_CreateWindow_Func, SDL_CreateWindow_t, title, w, h, flags);
     if (wnd != NULL) {
         rememberWindowSize(w, h);
-        sInputWindow = wnd;
+        recordInputWindow(wnd, "bytehook-create");
     }
     if (reuse && wnd != NULL) {
         sPrimaryWindow = wnd;
@@ -631,6 +633,18 @@ static void loadSdlApis(void) {
     if (sApiCount == 0) {
         __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side sdl api: none loaded");
     }
+}
+
+static void recordInputWindow(SDL_Window *window, const char *where) {
+    sInputWindow = window;
+    loadSdlApis();
+    uint32_t id = 0;
+    if (sApiCount > 0 && sApis[0].windowId != NULL) {
+        id = sApis[0].windowId(window);
+    }
+    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS",
+                        "game-side create window=%p id=%u where=%s apis=%d",
+                        (void *) window, id, where != NULL ? where : "?", sApiCount);
 }
 
 static int apiWindowCount(const SdlApi *api) {
@@ -777,7 +791,7 @@ static SDL_Window *proxy_SDL_CreateWindow(const char *title, int w, int h, uint3
     SDL_Window *window = realSdlCreateWindow(title, w, h, flags);
     if (window != NULL) {
         rememberWindowSize(w, h);
-        sInputWindow = window;
+        recordInputWindow(window, "proxy-create");
     }
     if (window != NULL && shouldReusePrimaryWindow()) {
         sPrimaryWindow = window;

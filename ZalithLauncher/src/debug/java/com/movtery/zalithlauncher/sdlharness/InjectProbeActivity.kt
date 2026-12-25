@@ -72,7 +72,8 @@ class InjectProbeActivity : AppCompatActivity() {
                 var pushes = 0
                 val push = object : Runnable {
                     override fun run() {
-                        if (pushes >= 60) return
+                        // 窗口是在游戏 JVM 起来之后才建的，所以推送要一直持续到那之后
+                        if (pushes >= 300) return
                         pushes++
                         val ok = runCatching {
                             com.movtery.zalithlauncher.game.sdl.SdlBridge.nativePushMouseMotion(111f, 77f, 0)
