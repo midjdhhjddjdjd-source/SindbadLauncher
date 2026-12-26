@@ -44,6 +44,9 @@ object LTWRenderer : RendererInterface {
 
     override fun getRendererEnv(): Lazy<Map<String, String>> = lazy {
         buildMap {
+            // 上下文必须按 ES 3 申请：桥默认按 LIBGL_ES=2 建，LTW 要的是 ES3，
+            // 少了这一行 GLFW 只会说 "Failed to create window context"
+            put("LIBGL_ES", "3")
             // 非一致实现会把大量无害的 glGetError 喂给游戏，MC 的日志会被它们淹掉
             put("LIBGL_NOERROR", "1")
         }
