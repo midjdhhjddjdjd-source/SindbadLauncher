@@ -8,6 +8,8 @@ import com.movtery.zalithlauncher.database.AppDatabase
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.crypto.AccountSecretStorage
+import com.movtery.zalithlauncher.game.launch.GameLaunchFlow
+import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -24,6 +26,10 @@ import java.util.UUID
 class AccountMigrationTestActivity : AppCompatActivity() {
 
     private val tag = "ACCOUNTMIGRATION"
+
+    private companion object {
+        const val EXTRA_LAUNCH_VERSION = "launch_version"
+    }
     private val secretOne = "SECRET-ONE-" + UUID.randomUUID()
     private val secretTwo = "SECRET-TWO-" + UUID.randomUUID()
     private val secretThree = "SECRET-THREE-" + UUID.randomUUID()
@@ -42,7 +48,8 @@ class AccountMigrationTestActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) { runStages() }
             log(result)
-            finish()
+            // 要接着启动游戏时不能 finish：这个 Activity 是启动宿主，结束它会把 JVM 一起带走
+            if (!result.startsWith("RESULT OK migration stages passed, launch started")) finish()
         }
     }
 
@@ -152,6 +159,33 @@ class AccountMigrationTestActivity : AppCompatActivity() {
         log("stage=failure the refused row stayed plaintext and is still readable")
 
         log("stage=done accounts=${dao.getAllAccounts().size} migrated=${one.uniqueUUID},${two.uniqueUUID} failed=${three.uniqueUUID}")
+
+        // 最后一段：用一个迁移过的账号真的启动一次游戏。只有这一步能证明“账号迁移完还能用”。
+        val launchVersion = intent?.getStringExtra(EXTRA_LAUNCH_VERSION)
+        if (!launchVersion.isNullOrBlank()) {
+            val migrated = dao.getAccount(one.uniqueUUID)?.let { codec.readFromStorage(it) }
+                ?: return "RESULT FAIL stage=launch the migrated account is gone"
+            AccountsManager.setCurrentAccount(migrated)
+            log("stage=launch account=${migrated.username} version=$launchVersion")
+            VersionsManager.refresh("account-migration-test")
+            val version = VersionsManager.loadVersion(
+                com.movtery.zalithlauncher.game.path.getGameHome(), launchVersion
+            ) ?: VersionsManager.versions.value.firstOrNull { it.getVersionName() == launchVersion }
+            if (version == null) return "RESULT FAIL stage=launch version $launchVersion not installed"
+            GameLaunchFlow(lifecycleScope).launch(
+                context = this,
+                version = version,
+                skipAccountRefresh = true,
+                exitActivity = {},
+                onRendererDeclined = { log("RESULT FAIL stage=launch declined at the renderer check") },
+                onReloginRequired = { log("RESULT FAIL stage=launch needs a relogin") },
+                onRefreshFailed = { _, th -> log("RESULT FAIL stage=launch refresh failed: ${th.message}") },
+                isRunning = { log("RESULT FAIL stage=launch blocked, a task was still running") },
+                onComplete = { log("stage=launch completed") },
+                onError = { log("RESULT FAIL stage=launch $it") }
+            )
+            return "RESULT OK migration stages passed, launch started"
+        }
         return "RESULT OK migration stages all passed"
     }
 }
