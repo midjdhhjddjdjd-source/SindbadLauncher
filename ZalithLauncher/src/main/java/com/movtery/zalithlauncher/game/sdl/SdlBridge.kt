@@ -178,10 +178,13 @@ object SdlBridge {
         val cut = libName.indexOf(marker)
         if (cut <= 0) return null
         val segment = libName.substring(0, cut).substringAfterLast('/')
-        val pkg = segment.substringBeforeLast('-')
+        // 包名后面跟的是 "-<签名哈希>"，哈希里可能还有 '-'，所以只能按第一个 '-' 切
+        val pkg = segment.substringBefore('-')
+        Logger.info(TAG, "inject file lookup: libname=$libName package=$pkg")
         if (pkg.isEmpty()) return null
         for (root in arrayOf("/data/user/0", "/data/data")) {
             val file = java.io.File("$root/$pkg/cache/${SdlPointers.FILE_NAME}")
+            Logger.info(TAG, "inject file candidate ${file.absolutePath} exists=${file.isFile}")
             if (file.isFile) return file
         }
         return null
