@@ -54,6 +54,8 @@ object LTWRenderer : RendererInterface {
 
     override fun getDlopenLibrary(): Lazy<List<String>> = lazy { emptyList() }
 
-    override fun getRendererLibrary(): String = "libltw.so"
+    override fun getRendererLibrary(): String = "libglxshim.so"
+
+    override fun getRendererEGL(): String = "libltw.so"
 
 }
