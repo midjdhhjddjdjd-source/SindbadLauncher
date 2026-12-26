@@ -8,11 +8,15 @@ import com.movtery.zalithlauncher.database.AppDatabase
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.crypto.AccountSecretStorage
+import com.movtery.zalithlauncher.game.download.game.GameDownloadInfo
+import com.movtery.zalithlauncher.game.download.game.GameInstaller
 import com.movtery.zalithlauncher.game.launch.GameLaunchFlow
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import java.io.File
 import java.util.UUID
 
@@ -51,6 +55,23 @@ class AccountMigrationTestActivity : AppCompatActivity() {
             // 要接着启动游戏时不能 finish：这个 Activity 是启动宿主，结束它会把 JVM 一起带走
             if (!result.startsWith("RESULT OK migration stages passed, launch started")) finish()
         }
+    }
+
+    /** 装一份游戏版本，等它结束再返回；镜像上是干净安装，没有现成的版本 */
+    private suspend fun installVersion(name: String): Boolean = suspendCancellableCoroutine { cont ->
+        val installer = GameInstaller(
+            this,
+            GameDownloadInfo(gameVersion = name, customVersionName = name),
+            lifecycleScope
+        )
+        installer.installGame(
+            onInstalled = { if (cont.isActive) cont.resume(true) },
+            onError = { th ->
+                log("stage=install failed ${th::class.java.simpleName}: ${th.message}")
+                if (cont.isActive) cont.resume(false)
+            },
+            onGameAlreadyInstalled = { if (cont.isActive) cont.resume(true) }
+        )
     }
 
     private fun dbFile(): File = getDatabasePath("launcher_data.db")
@@ -168,9 +189,20 @@ class AccountMigrationTestActivity : AppCompatActivity() {
             AccountsManager.setCurrentAccount(migrated)
             log("stage=launch account=${migrated.username} version=$launchVersion")
             VersionsManager.refresh("account-migration-test")
-            val version = VersionsManager.loadVersion(
+            var version = VersionsManager.loadVersion(
                 com.movtery.zalithlauncher.game.path.getGameHome(), launchVersion
             ) ?: VersionsManager.versions.value.firstOrNull { it.getVersionName() == launchVersion }
+            if (version == null) {
+                // 镜像里是干净安装：先装一份，和 SDL 版本测试走同一条安装路径
+                log("stage=install version=$launchVersion")
+                if (!installVersion(launchVersion)) {
+                    return "RESULT FAIL stage=launch could not install $launchVersion"
+                }
+                VersionsManager.refresh("account-migration-test")
+                version = VersionsManager.loadVersion(
+                    com.movtery.zalithlauncher.game.path.getGameHome(), launchVersion
+                ) ?: VersionsManager.versions.value.firstOrNull { it.getVersionName() == launchVersion }
+            }
             if (version == null) return "RESULT FAIL stage=launch version $launchVersion not installed"
             GameLaunchFlow(lifecycleScope).launch(
                 context = this,
