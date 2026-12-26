@@ -386,6 +386,10 @@ abstract class Launcher(
         // LWJGL 的 natives 目录里不再放第二份 libSDL3.so：SDK 那份就在 APK 的 lib/ 里，直接指过去
         args.add("-Dorg.lwjgl.sdl.libname=${PathManager.DIR_NATIVE_LIB}/libSDL3.so")
 
+        // 游戏 JVM 崩溃时把 hs_err 写进应用私有目录：外部存储那份 run-as 读不到，
+        // 而这份报告里有崩溃线程和 Java 栈，是定位 native 崩溃最直接的证据
+        args.add("-XX:ErrorFile=${PathManager.DIR_FILES_PRIVATE}/hs_err_%p.log")
+
         // 游戏 JVM 里那份 libSDL3 由 LWJGL dlopen 打开，没有 JavaVM、activity 类和窗口；
         // 指针只有启动器侧拿得到，这里交给游戏 JVM 注入（见 SdlBridge.injectIntoGameSdl）
         args.addAll(SdlBridge.sdlPointerArguments())
