@@ -1749,8 +1749,8 @@ impl TouchUi {
         let btn_y = (settings.floating_menu_pos[1] * h).clamp(4.0, max_btn_y);
         let btn_rect = [btn_x, btn_y, btn_w, btn_h];
 
-        if let Some((drag_id, offset, mut moved)) = self.floating_drag {
-            if drag_id == id {
+        if let Some((drag_id, offset, mut moved)) = self.floating_drag
+            && drag_id == id {
                 match phase {
                     TouchPhase::Moved => {
                         let nx = (p[0] - offset[0]).clamp(4.0, max_btn_x);
@@ -1797,7 +1797,6 @@ impl TouchUi {
                     _ => {}
                 }
             }
-        }
 
         if phase == TouchPhase::Started && !self.expanded && inside(btn_rect) {
             self.floating_drag = Some((id, [p[0] - btn_x, p[1] - btn_y], false));
@@ -1918,8 +1917,8 @@ impl TouchUi {
         // 0. If "Send Custom Input" Picker Modal is open:
         if self.custom_input_picker != crate::touch::PickerStep::None {
             use crate::touch::PickerStep;
-            if let Some((drag_id, last_x, mut moved)) = self.custom_kb_drag {
-                if drag_id == id {
+            if let Some((drag_id, last_x, mut moved)) = self.custom_kb_drag
+                && drag_id == id {
                     match phase {
                         TouchPhase::Moved => {
                             let dx_k = p[0] - last_x;
@@ -1976,7 +1975,6 @@ impl TouchUi {
                         _ => {}
                     }
                 }
-            }
             if phase != TouchPhase::Started {
                 return Some(InGameMenuAction::Close);
             }
@@ -2071,8 +2069,8 @@ impl TouchUi {
         }
 
         // Handle content pane vertical scroll drag
-        if let Some((scroll_id, start_y, start_scroll, mut scrolled)) = self.hub_scroll_drag {
-            if scroll_id == id {
+        if let Some((scroll_id, start_y, start_scroll, mut scrolled)) = self.hub_scroll_drag
+            && scroll_id == id {
                 match phase {
                     TouchPhase::Moved => {
                         let dy_touch = p[1] - start_y;
@@ -2100,7 +2098,6 @@ impl TouchUi {
                     _ => {}
                 }
             }
-        }
 
         // 1. If Copy / Edit Preset Dialog is open:
         if let Some(mut dlg) = self.preset_dialog.take() {
@@ -4170,8 +4167,8 @@ fn duplicate_selected_editor_button(ed: &mut crate::touch::Editor, tc: &mut crat
             let _ = tc.settings.save();
             ed.status_msg = Some(format!("Copied button '{lbl}'."));
         }
-    } else if let Some(ctrl) = ed.selected {
-        if ctrl != crate::touch::Control::Move {
+    } else if let Some(ctrl) = ed.selected
+        && ctrl != crate::touch::Control::Move {
             push_undo_snapshot(ed, &tc.settings);
             let new_idx = tc.settings.custom_buttons.len();
             let token = match ctrl {
@@ -4203,7 +4200,6 @@ fn duplicate_selected_editor_button(ed: &mut crate::touch::Editor, tc: &mut crat
             let _ = tc.settings.save();
             ed.status_msg = Some(format!("Copied '{lbl}' as a custom button."));
         }
-    }
 }
 
 fn clamp_editor_custom_selection(ed: &mut crate::touch::Editor, settings: &crate::touch::Settings) {
@@ -7044,8 +7040,8 @@ pub fn touch_hud_editor(
     let closed = (|| -> bool {
         // 1. Handle ongoing drag / resize / floating-pod move / horizontal keyboard scroll
         if !started {
-            if let Some((drag_id, kind)) = ed.active_drag {
-                if drag_id == id {
+            if let Some((drag_id, kind)) = ed.active_drag
+                && drag_id == id {
                     match kind {
                         EditorDragKind::FloatingPod { offset, mut moved } => {
                             let pod_w = if ed.pod_expanded { 492.0 } else { 52.0 };
@@ -7259,7 +7255,6 @@ pub fn touch_hud_editor(
                         }
                     }
                 }
-            }
             return false;
         }
 

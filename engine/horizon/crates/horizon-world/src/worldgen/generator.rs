@@ -1304,7 +1304,7 @@ where
                 &mut worker.biome_volume,
             )
             .map_err(stage("biomes"))?;
-        let volume = has_volume.then(|| worker.biome_volume.as_ref()).flatten();
+        let volume = has_volume.then_some(worker.biome_volume.as_ref()).flatten();
         let ids = &self.data.biome_ids;
         let blender = self.blender_at(pos);
         // Names point into the source's parameter list: neighbouring quarts

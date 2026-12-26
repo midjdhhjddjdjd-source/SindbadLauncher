@@ -173,11 +173,10 @@ fn entity_state(mob: &mut Mob, species: Species, case: &Value) {
             mob.anim.v[aquatic::TENTACLE_ANGLE] = num("tentacleAngle");
             mob.anim.vo[aquatic::TENTACLE_ANGLE] = num("tentacleAngle");
         }
-        Species::Dolphin => {
-            if flag("isMoving") {
+        Species::Dolphin
+            if flag("isMoving") => {
                 mob.velocity.x = 0.1;
             }
-        }
         Species::Cod | Species::Salmon | Species::TropicalFish | Species::Tadpole => {
             mob.fluids.in_water = flag("isInWater");
         }

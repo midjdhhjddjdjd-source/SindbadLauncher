@@ -443,11 +443,11 @@ fn icon_hit(icon: Icon, u: f32, v: f32) -> bool {
             let dy = v - 0.56;
             let sun = dy <= 0.0
                 && (dx * dx + dy * dy).sqrt() <= 0.31
-                && !(v >= 0.43 && v < 0.47)
-                && !(v >= 0.50 && v < 0.54);
-            let tower_a = u >= 0.08 && u <= 0.30 && v >= 0.66 && v <= 0.90;
-            let tower_b = u >= 0.34 && u <= 0.66 && v >= 0.72 && v <= 0.90;
-            let tower_c = u >= 0.70 && u <= 0.92 && v >= 0.60 && v <= 0.90;
+                && !(0.43..0.47).contains(&v)
+                && !(0.50..0.54).contains(&v);
+            let tower_a = (0.08..=0.30).contains(&u) && (0.66..=0.90).contains(&v);
+            let tower_b = (0.34..=0.66).contains(&u) && (0.72..=0.90).contains(&v);
+            let tower_c = (0.70..=0.92).contains(&u) && (0.60..=0.90).contains(&v);
             sun || tower_a || tower_b || tower_c
         }
         Icon::ChevronDown => {

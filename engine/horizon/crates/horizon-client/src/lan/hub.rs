@@ -3058,10 +3058,9 @@ impl Hub {
                 && !g.creative()
                 && g.effects.get("levitation").is_none()
                 && !g.fall_flying
-                && !g
+                && g
                     .motion
-                    .as_ref()
-                    .is_some_and(|m| m.auto_spin_attack_ticks > 0)
+                    .as_ref().is_none_or(|m| m.auto_spin_attack_ticks <= 0)
                 && self.no_blocks_around(i, to, ctx.world)
         };
         let g = &mut self.guests[i];

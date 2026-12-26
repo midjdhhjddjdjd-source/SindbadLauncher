@@ -1594,8 +1594,8 @@ impl Screen {
                     lan: false,
                 };
             }
-            (Self::Friend { code, relay, .. }, Some(56)) => {
-                if horizon_friends::invite::parse(code).is_some() {
+            (Self::Friend { code, relay, .. }, Some(56))
+                if horizon_friends::invite::parse(code).is_some() => {
                     crate::net::save_friends_relay(relay.trim());
                     let code: String = code.chars().filter(|c| !c.is_whitespace()).collect();
                     return Outcome::Connect {
@@ -1603,7 +1603,6 @@ impl Screen {
                         lan: false,
                     };
                 }
-            }
             (Self::Edit { .. } | Self::Friend { .. }, None) => {
                 let boxes = if matches!(self, Self::Edit { .. }) {
                     [66.0, 106.0]

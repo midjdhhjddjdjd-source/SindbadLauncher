@@ -335,12 +335,11 @@ pub(super) fn tesselate(
                     light: u16,
                     back: bool,
                     face: usize| {
-        if tables.is_animated(layer) && !sprite_layers[..sprite_count].contains(&layer) {
-            if sprite_count < sprite_layers.len() {
+        if tables.is_animated(layer) && !sprite_layers[..sprite_count].contains(&layer)
+            && sprite_count < sprite_layers.len() {
                 sprite_layers[sprite_count] = layer;
                 sprite_count += 1;
             }
-        }
         let color = fluid_face(color, face);
         let vertex = |(pos, uv)| TerrainVertex::new(pos, uv, layer, color, light);
         target.extend(v.map(vertex));

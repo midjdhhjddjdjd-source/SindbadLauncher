@@ -269,11 +269,10 @@ fn vertex_shim(material_source: &str, vertex_stage: Option<&CheckedStage>) -> St
             .collect();
 
         for line in vertex_own.split_inclusive('\n') {
-            if let Some(id) = override_ident(line) {
-                if existing_overrides.contains(id) {
+            if let Some(id) = override_ident(line)
+                && existing_overrides.contains(id) {
                     continue;
                 }
-            }
             out += line;
         }
         if !out.ends_with('\n') {

@@ -623,16 +623,14 @@ fn fix_block(chunk: &mut UpgradeChunk, c: &Consts, block: usize, pos: i64, alpha
     let down = relative(pos, Direction::Down);
     let is_snow = |n: &str| n == "minecraft:snow" || n == "minecraft:snow_layer";
     match block {
-        2 => {
-            if chunk.name(pos) == "minecraft:grass_block" && is_snow(chunk.name(up)) {
+        2
+            if chunk.name(pos) == "minecraft:grass_block" && is_snow(chunk.name(up)) => {
                 chunk.set_block(pos, c.snowy_grass);
             }
-        }
-        3 => {
-            if chunk.name(pos) == "minecraft:podzol" && is_snow(chunk.name(up)) {
+        3
+            if chunk.name(pos) == "minecraft:podzol" && is_snow(chunk.name(up)) => {
                 chunk.set_block(pos, c.snowy_podzol);
             }
-        }
         25 => {
             if let Some(entity) = chunk.remove_block_entity(pos) {
                 let note = as_int(entity.get("note"), 0).clamp(0, 24) as i8;
@@ -664,8 +662,8 @@ fn fix_block(chunk: &mut UpgradeChunk, c: &Consts, block: usize, pos: i64, alpha
                 }
             }
         }
-        64 | 71 | 193..=197 => {
-            if chunk.name(pos).ends_with("_door") {
+        64 | 71 | 193..=197
+            if chunk.name(pos).ends_with("_door") => {
                 let lower = chunk.state(pos).clone();
                 if lower.property("half") == "lower" {
                     let above = up;
@@ -699,20 +697,17 @@ fn fix_block(chunk: &mut UpgradeChunk, c: &Consts, block: usize, pos: i64, alpha
                     }
                 }
             }
-        }
-        86 => {
-            if chunk.name(pos) == "minecraft:carved_pumpkin" {
+        86
+            if chunk.name(pos) == "minecraft:carved_pumpkin" => {
                 let below = chunk.name(down);
                 if below == "minecraft:grass_block" || below == "minecraft:dirt" {
                     chunk.set_block(pos, c.pumpkin);
                 }
             }
-        }
-        110 => {
-            if chunk.name(pos) == "minecraft:mycelium" && is_snow(chunk.name(up)) {
+        110
+            if chunk.name(pos) == "minecraft:mycelium" && is_snow(chunk.name(up)) => {
                 chunk.set_block(pos, c.snowy_mycelium);
             }
-        }
         140 => {
             if let Some(entity) = chunk.remove_block_entity(pos) {
                 let item = as_str(entity.get("Item")).unwrap_or_default();
@@ -745,14 +740,13 @@ fn fix_block(chunk: &mut UpgradeChunk, c: &Consts, block: usize, pos: i64, alpha
                 chunk.set_block(pos, state);
             }
         }
-        175 => {
-            if chunk.state(pos).property("half") == "upper" {
+        175
+            if chunk.state(pos).property("half") == "upper" => {
                 let variant = chunk.name(down).to_owned();
                 if let Some(s) = c.upper.get(variant.as_str()).copied() {
                     chunk.set_block(pos, s);
                 }
             }
-        }
         176 | 177 => {
             if let Some(entity) = chunk.block_entity(pos) {
                 let color = as_int(entity.get("Base"), 0);

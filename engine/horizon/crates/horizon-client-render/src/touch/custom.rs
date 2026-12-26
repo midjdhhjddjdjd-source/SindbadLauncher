@@ -341,7 +341,8 @@ impl TouchControls {
             && self
                 .custom_at(point)
                 .is_some_and(|i| self.custom_placement(i).swipeable);
-        let handled = if self.custom_fingers.contains_key(&id)
+        
+        if self.custom_fingers.contains_key(&id)
             || self.custom_swipe_btn.contains_key(&id)
             || (started && self.custom_at(point).is_some())
             || has_swipeable
@@ -349,8 +350,7 @@ impl TouchControls {
             self.custom_update(id, point, started, ended)
         } else {
             self.inventory_update(id, point, started, ended)
-        };
-        handled
+        }
     }
     pub fn fit_placement(&self, mut p: Placement) -> Placement {
         let aspect = self.aspect().max(0.1);

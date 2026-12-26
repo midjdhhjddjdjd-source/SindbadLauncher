@@ -146,7 +146,7 @@ impl Paletted {
         }
         let mut max = 0i32;
         for &v in values {
-            if v < 0 || v >= 1 << 20 {
+            if !(0..1 << 20).contains(&v) {
                 return Self::from_values_slow(values, strategy, global_bits);
             }
             if v > max {

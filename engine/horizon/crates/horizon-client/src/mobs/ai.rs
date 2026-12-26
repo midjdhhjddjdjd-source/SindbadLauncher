@@ -90,7 +90,7 @@ impl Mob {
     /// ticks (`getModifiedSwingDuration`): the arm is `hand.asArm(mainArm)`.
     pub fn swing_hand(&mut self, off_hand: bool, duration: i32) {
         if self.start_swing(duration) {
-            self.extra.swing_right_arm = Some(!off_hand != self.main_arm_left());
+            self.extra.swing_right_arm = Some(off_hand == self.main_arm_left());
             self.extra.swing_stab = false;
         }
     }
@@ -107,7 +107,7 @@ impl Mob {
         let fatigue = amplifier("minecraft:mining_fatigue");
         let duration = crate::first_person::swing_duration(animation, dig_speed, fatigue);
         if self.start_swing(duration) {
-            self.extra.swing_right_arm = Some(!off_hand != self.main_arm_left());
+            self.extra.swing_right_arm = Some(off_hand == self.main_arm_left());
             self.extra.swing_stab = animation.kind == 2;
         }
     }
@@ -408,11 +408,10 @@ fn pre_tick(m: &mut Mob, events: &mut Vec<MobEvent>) {
         super::breeze::tick(m, events);
     }
     match family(m.species()) {
-        Family::Hostile => {
-            if m.species() == Species::Creeper {
+        Family::Hostile
+            if m.species() == Species::Creeper => {
                 hostile::creeper_tick(m, events)
             }
-        }
         Family::Aquatic => aquatic::tick(m, events),
         _ => {}
     }

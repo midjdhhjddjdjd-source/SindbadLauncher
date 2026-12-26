@@ -185,8 +185,8 @@ fn trim_fragment_outputs(module: &mut naga::Module, targets: &[Option<wgpu::Colo
             continue;
         };
         if let Some(naga::Binding::Location { location, .. }) = res.binding {
-            if !keep_loc(location) && targets.first().is_some_and(Option::is_some) {
-                if let Some(r) = &mut ep.function.result {
+            if !keep_loc(location) && targets.first().is_some_and(Option::is_some)
+                && let Some(r) = &mut ep.function.result {
                     r.binding = Some(naga::Binding::Location {
                         location: 0,
                         interpolation: None,
@@ -195,7 +195,6 @@ fn trim_fragment_outputs(module: &mut naga::Module, targets: &[Option<wgpu::Colo
                         per_primitive: false,
                     });
                 }
-            }
             continue;
         }
         let naga::TypeInner::Struct { ref members, .. } = module.types[res.ty].inner else {

@@ -490,15 +490,13 @@ impl Arena {
                 && p.free.total == p.capacity
                 && p.free.ranges.len() == 1
                 && p.free.ranges.get(&0) == Some(&p.capacity)
-            {
-                if let Some(removed) = page.take()
+                && let Some(removed) = page.take()
                     && !removed.host
                     && self.spare.len() < 2
                 {
                     self.spare
                         .push((removed.buffer, removed.capacity, removed.host));
                 }
-            }
         }
         if self.closing.is_some_and(|page| !self.has_page(page)) {
             self.closing = None;

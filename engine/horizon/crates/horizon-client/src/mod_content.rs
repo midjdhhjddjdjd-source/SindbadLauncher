@@ -2777,7 +2777,7 @@ pub fn build(base: &Path, mods: &[ContentMod], out: &Path) -> Result<Vec<String>
     // The overlay links to the base: a relative base would leave them dangling.
     let base = &std::path::absolute(base)?;
     let plan = {
-        let _step = crate::spans::startup::step("mods.plan");
+        crate::spans::startup::step("mods.plan");
         Plan::new(base, mods)?
     };
     let overlay = Overlay::new(base, out)?;
@@ -2795,11 +2795,11 @@ pub fn build(base: &Path, mods: &[ContentMod], out: &Path) -> Result<Vec<String>
     let jobs = table_jobs(base, &overlay)?;
     std::thread::scope(|scope| -> Result<()> {
         let tables = scope.spawn(|| {
-            let _step = crate::spans::startup::step("mods.tables");
+            crate::spans::startup::step("mods.tables");
             tables(base, &plan, &overlay, &jobs).map_err(|e| e.to_string())
         });
         let files = (|| -> Result<()> {
-            let _step = crate::spans::startup::step("mods.files");
+            crate::spans::startup::step("mods.files");
             for m in mods {
                 let declarations = format!("data/{}/horizon/", m.id);
                 let mut reader = m.content.reader()?;

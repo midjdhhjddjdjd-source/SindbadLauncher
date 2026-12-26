@@ -1282,8 +1282,7 @@ impl ChatScreen {
             let mut builder = SuggestionsBuilder::new(partial, last_idx);
             // ClientSuggestionProvider.getCustomTabSuggestions: the players
             // and the server's custom chat completions, plus @user mentions.
-            if word.starts_with('@') {
-                let name_prefix = &word[1..];
+            if let Some(name_prefix) = word.strip_prefix('@') {
                 for player in c.registries.custom_tab_suggestions() {
                     if name_prefix.is_empty()
                         || player.to_lowercase().starts_with(&name_prefix.to_lowercase())

@@ -2950,11 +2950,10 @@ impl B {
                     *cooldown = 5;
                 }
             }
-            B::DoNothing(t) => {
-                if now > t.end {
+            B::DoNothing(t)
+                if now > t.end => {
                     self.do_stop(m, cx);
                 }
-            }
             B::GiveGiftToHero {
                 t, given, started, ..
             } => {

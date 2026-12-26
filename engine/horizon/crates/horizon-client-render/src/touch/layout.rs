@@ -1022,8 +1022,7 @@ impl Settings {
                 }
                 if let Ok(bytes) = std::fs::read(entry.path())
                     && let Ok(mut parsed) = serde_json::from_slice::<Self>(&bytes)
-                {
-                    if parsed.control_style == style {
+                    && parsed.control_style == style {
                         parsed.preset_id = clean.clone();
                         parsed.active_profile = clean.clone();
                         if parsed.preset_name.trim().is_empty() || parsed.preset_name == "Default" {
@@ -1035,7 +1034,6 @@ impl Settings {
                         parsed.sanitize();
                         let _ = parsed.save_to(&target);
                     }
-                }
             }
         }
     }
@@ -1092,7 +1090,7 @@ impl Settings {
                 });
             }
         }
-        user_presets.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        user_presets.sort_by_key(|a| a.name.to_lowercase());
         user_presets.dedup_by(|a, b| a.id == b.id);
         out.extend(user_presets);
         out

@@ -161,19 +161,17 @@ fn extract_printable_strings(bytes: &[u8]) -> Vec<String> {
         if (0x20..=0x7E).contains(&b) {
             cur.push(b);
         } else {
-            if cur.len() >= 4 {
-                if let Ok(s) = std::str::from_utf8(&cur) {
+            if cur.len() >= 4
+                && let Ok(s) = std::str::from_utf8(&cur) {
                     res.push(s.to_owned());
                 }
-            }
             cur.clear();
         }
     }
-    if cur.len() >= 4 {
-        if let Ok(s) = std::str::from_utf8(&cur) {
+    if cur.len() >= 4
+        && let Ok(s) = std::str::from_utf8(&cur) {
             res.push(s.to_owned());
         }
-    }
     res
 }
 
@@ -663,9 +661,9 @@ pub fn parse_rust_mod_metadata(rust_src: &str, mod_id: &str) -> (Option<String>,
 
     for line in rust_src.lines() {
         let trimmed = line.trim();
-        if title.is_none() {
-            if let Some(rest) = trimmed.strip_prefix("title:") {
-                if let Some(first_quote) = rest.find('"') {
+        if title.is_none()
+            && let Some(rest) = trimmed.strip_prefix("title:")
+                && let Some(first_quote) = rest.find('"') {
                     let after = &rest[first_quote + 1..];
                     if let Some(end_quote) = after.find('"') {
                         let raw = after[..end_quote].replace("{}", "").trim().to_owned();
@@ -674,8 +672,6 @@ pub fn parse_rust_mod_metadata(rust_src: &str, mod_id: &str) -> (Option<String>,
                         }
                     }
                 }
-            }
-        }
         if description.is_none() {
             if trimmed.starts_with("pub const DESCRIPTION:") || trimmed.starts_with("const DESCRIPTION:") {
                 if let Some(first_quote) = trimmed.find('"') {
@@ -701,8 +697,8 @@ pub fn parse_rust_mod_metadata(rust_src: &str, mod_id: &str) -> (Option<String>,
             }
         }
         // Extract format!("Label: {}", ...) button labels from settings.rs / runtime.rs
-        if trimmed.contains("format!(\"") && trimmed.contains(':') {
-            if let Some(idx) = trimmed.find("format!(\"") {
+        if trimmed.contains("format!(\"") && trimmed.contains(':')
+            && let Some(idx) = trimmed.find("format!(\"") {
                 let after = &trimmed[idx + 9..];
                 if let Some(colon_idx) = after.find(':') {
                     let label_prefix = after[..colon_idx].trim();
@@ -719,7 +715,6 @@ pub fn parse_rust_mod_metadata(rust_src: &str, mod_id: &str) -> (Option<String>,
                     }
                 }
             }
-        }
     }
 
     (title, description, custom_buttons)
@@ -782,11 +777,10 @@ pub fn compile_hnmod_bundle_realtime(
                 if let Some(id) = v.get("id").and_then(|x| x.as_str()) {
                     mod_id = sanitize_mod_id(id);
                 }
-                if let Some(ver) = v.get("version").and_then(|x| x.as_str()) {
-                    if !ver.trim().is_empty() {
+                if let Some(ver) = v.get("version").and_then(|x| x.as_str())
+                    && !ver.trim().is_empty() {
                         version = ver.trim().to_owned();
                     }
-                }
                 if let Some(h) = v.get("hooks").and_then(|x| x.as_u64()) {
                     hooks_ver = h as u32;
                 }
@@ -802,19 +796,17 @@ pub fn compile_hnmod_bundle_realtime(
             if let Some(id) = extract_toml_field(&s, "id") {
                 mod_id = sanitize_mod_id(&id);
             }
-            if let Some(n) = extract_toml_field(&s, "name") {
-                if title.is_empty() {
+            if let Some(n) = extract_toml_field(&s, "name")
+                && title.is_empty() {
                     title = n;
                 }
-            }
             if let Some(ver) = extract_toml_field(&s, "version") {
                 version = ver;
             }
-            if let Some(desc) = extract_toml_field(&s, "description") {
-                if description.is_empty() {
+            if let Some(desc) = extract_toml_field(&s, "description")
+                && description.is_empty() {
                     description = desc;
                 }
-            }
         } else if name == "src/lib.rs" || name.ends_with(RUNTIME_SOURCE) {
             lib_rs = String::from_utf8_lossy(&buf).into_owned();
         } else if name.ends_with(".rs") || name.ends_with("horizon-mixin.toml") {
@@ -964,8 +956,8 @@ pub fn compile_hnmod_bundle_realtime(
             let mods_dir = profile_dir.join("horizon-mods");
             let _ = fs::create_dir_all(&mods_dir);
             let target_hmod = mods_dir.join(format!("{mod_id}.hmod"));
-            if hnmod_path != target_hmod {
-                if let Ok(f) = File::create(&target_hmod) {
+            if hnmod_path != target_hmod
+                && let Ok(f) = File::create(&target_hmod) {
                     let mut czip = ZipWriter::new(f);
                     for (cname, cbytes) in combined_content_files {
                         if czip.start_file(&cname, opts).is_ok() {
@@ -974,7 +966,6 @@ pub fn compile_hnmod_bundle_realtime(
                     }
                     let _ = czip.finish();
                 }
-            }
         }
     }
 
@@ -1047,49 +1038,42 @@ pub fn transpile_jar_to_horizon_mods_with_progress(
             if let Some(id) = v.get("id").and_then(|x| x.as_str()) {
                 mod_id = sanitize_mod_id(id);
             }
-            if let Some(n) = v.get("name").and_then(|x| x.as_str()) {
-                if !n.trim().is_empty() {
+            if let Some(n) = v.get("name").and_then(|x| x.as_str())
+                && !n.trim().is_empty() {
                     title = n.trim().to_owned();
                 }
-            }
-            if let Some(ver) = v.get("version").and_then(|x| x.as_str()) {
-                if !ver.contains("${") && !ver.trim().is_empty() {
+            if let Some(ver) = v.get("version").and_then(|x| x.as_str())
+                && !ver.contains("${") && !ver.trim().is_empty() {
                     version = ver.trim().to_owned();
                 }
-            }
-            if let Some(desc) = v.get("description").and_then(|x| x.as_str()) {
-                if !desc.trim().is_empty() {
+            if let Some(desc) = v.get("description").and_then(|x| x.as_str())
+                && !desc.trim().is_empty() {
                     description = desc.trim().to_owned();
                 }
-            }
         }
     } else if let Ok(mut f) = jar.by_name("quilt.mod.json") {
         let mut s = String::new();
         let _ = f.read_to_string(&mut s);
-        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&s) {
-            if let Some(ql) = v.get("quilt_loader") {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&s)
+            && let Some(ql) = v.get("quilt_loader") {
                 if let Some(id) = ql.get("id").and_then(|x| x.as_str()) {
                     mod_id = sanitize_mod_id(id);
                 }
-                if let Some(ver) = ql.get("version").and_then(|x| x.as_str()) {
-                    if !ver.contains("${") && !ver.trim().is_empty() {
+                if let Some(ver) = ql.get("version").and_then(|x| x.as_str())
+                    && !ver.contains("${") && !ver.trim().is_empty() {
                         version = ver.trim().to_owned();
                     }
-                }
                 if let Some(meta) = ql.get("metadata") {
-                    if let Some(n) = meta.get("name").and_then(|x| x.as_str()) {
-                        if !n.trim().is_empty() {
+                    if let Some(n) = meta.get("name").and_then(|x| x.as_str())
+                        && !n.trim().is_empty() {
                             title = n.trim().to_owned();
                         }
-                    }
-                    if let Some(desc) = meta.get("description").and_then(|x| x.as_str()) {
-                        if !desc.trim().is_empty() {
+                    if let Some(desc) = meta.get("description").and_then(|x| x.as_str())
+                        && !desc.trim().is_empty() {
                             description = desc.trim().to_owned();
                         }
-                    }
                 }
             }
-        }
     } else {
         for toml_name in ["META-INF/neoforge.mods.toml", "META-INF/mods.toml"] {
             if let Ok(mut f) = jar.by_name(toml_name) {
@@ -1175,15 +1159,14 @@ pub fn transpile_jar_to_horizon_mods_with_progress(
                         && parts[3].eq_ignore_ascii_case("en_us.json")
                     {
                         let mut buf = String::new();
-                        if entry.read_to_string(&mut buf).is_ok() {
-                            if let Ok(serde_json::Value::Object(map)) = serde_json::from_str(&buf) {
+                        if entry.read_to_string(&mut buf).is_ok()
+                            && let Ok(serde_json::Value::Object(map)) = serde_json::from_str(&buf) {
                                 for (k, v) in map {
                                     if let Some(s) = v.as_str() {
                                         lang_en.insert(k, s.to_owned());
                                     }
                                 }
                             }
-                        }
                         asset_entries.push((name, buf.into_bytes()));
                         continue;
                     }
@@ -1196,8 +1179,8 @@ pub fn transpile_jar_to_horizon_mods_with_progress(
             if let Ok(bytes) = read_zip_entry_bounded(entry) {
                 asset_entries.push(("icon.png".to_owned(), bytes));
             }
-        } else if name.ends_with(".class") && !name.contains("mixin") {
-            if let Ok(bytes) = read_zip_entry_bounded(entry) {
+        } else if name.ends_with(".class") && !name.contains("mixin")
+            && let Ok(bytes) = read_zip_entry_bounded(entry) {
                 for s in extract_printable_strings(&bytes) {
                     let lower = s.to_ascii_lowercase();
                     if lower.contains("keymapping") || lower.contains("keybinding") {
@@ -1252,8 +1235,8 @@ pub fn transpile_jar_to_horizon_mods_with_progress(
                     {
                         class_signals.insert("jade_hud".to_owned());
                     }
-                    if let Some(key_name) = s.strip_prefix("key.") {
-                        if key_name.contains('.') && key_name.len() < 48 {
+                    if let Some(key_name) = s.strip_prefix("key.")
+                        && key_name.contains('.') && key_name.len() < 48 {
                             let clean: String = key_name
                                 .chars()
                                 .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.')
@@ -1272,7 +1255,6 @@ pub fn transpile_jar_to_horizon_mods_with_progress(
                                 }
                             }
                         }
-                    }
                     if s.starts_with('/')
                         && s.len() > 2
                         && s.len() < 20
@@ -1285,14 +1267,12 @@ pub fn transpile_jar_to_horizon_mods_with_progress(
                     }
                 }
             }
-        }
     }
 
-    if let Some(ns) = &primary_ns {
-        if mod_id == "custom_java_mod" || mod_id.len() < 2 {
+    if let Some(ns) = &primary_ns
+        && (mod_id == "custom_java_mod" || mod_id.len() < 2) {
             mod_id = ns.clone();
         }
-    }
 
     for k in lang_en.keys() {
         if let Some(rest) = k.strip_prefix(&format!("item.{mod_id}.")) {
