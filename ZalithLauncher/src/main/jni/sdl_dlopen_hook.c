@@ -1,11 +1,3 @@
-/*
- * SDL hook layer for the embedded game JVM.
- *
- * Taken from Zalith Launcher 2, commit a82ffd63 (GPL-3.0, the upstream of this
- * fork) and kept close to it so a future diff against upstream stays readable.
- * Upstream's own reference for this file: AAMC Amethyst-Android 360d708.
- * Local changes, where any, are marked with a comment saying why.
- */
 // SDL JNI_OnLoad isolation for the embedded game JVM.
 // Reference: https://github.com/AngelAuraMC/Amethyst-Android/commit/e4c79084d
 
@@ -36,13 +28,9 @@ static jint isolatedSdlJniOnLoad(JavaVM *vm, void *reserved) {
     return JNI_VERSION_1_4;
 }
 
-// Set while we resolve a symbol for ourselves and want the real address, not a proxy.
-static bool selfResolve = false;
-
 static void *customDlsym(void *handle, const char *symbol) {
     void *result = BYTEHOOK_CALL_PREV(customDlsym, dlsym_func_t, handle, symbol);
     BYTEHOOK_POP_STACK();
-    if (selfResolve) return result;
     if (sdlHandle == NULL) {
         sdlHandle = dlopen("libSDL3.so", RTLD_LOCAL | RTLD_NOW);
     }
@@ -60,23 +48,6 @@ static void *customDlsym(void *handle, const char *symbol) {
         }
     }
     return result;
-}
-
-/*
- * The copy of libSDL3 the game JVM opens for itself is dlopen'd by LWJGL, which
- * never calls JNI_OnLoad, so SDL's Android layer in that copy reports "Failed,
- * there is no JavaVM" and then faults inside libSDL3. Hand that copy the Dalvik
- * VM by calling its real JNI_OnLoad once.
- */
-jni_on_load_func_t sdlResolveRealJniOnLoad(void) {
-    if (sdlHandle == NULL) {
-        sdlHandle = dlopen("libSDL3.so", RTLD_LOCAL | RTLD_NOW);
-    }
-    if (sdlHandle == NULL) return NULL;
-    selfResolve = true;
-    void *real = dlsym(sdlHandle, "JNI_OnLoad");
-    selfResolve = false;
-    return (jni_on_load_func_t) real;
 }
 
 void create_sdl_dlopen_hooks(bytehook_hook_all_fn hookAll) {

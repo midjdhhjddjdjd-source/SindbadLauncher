@@ -1,11 +1,3 @@
-/*
- * SDL hook layer for the embedded game JVM.
- *
- * Taken from Zalith Launcher 2, commit a82ffd63 (GPL-3.0, the upstream of this
- * fork) and kept close to it so a future diff against upstream stays readable.
- * Upstream's own reference for this file: AAMC Amethyst-Android 360d708.
- * Local changes, where any, are marked with a comment saying why.
- */
 // Reference AAMC: https://github.com/AngelAuraMC/Amethyst-Android/blob/360d708262ff703d9b52782d20cd348410a33df5/app_pojavlauncher/src/main/jni/native_hooks/sdl_hook.c
 
 #include <stdbool.h>
@@ -18,15 +10,9 @@
 
 #include <bytehook.h>
 #include <dlfcn.h>
-#include <link.h>
-#include <unistd.h>
 #include <jni.h>
 #include <stdlib.h>
 #include <string.h>
-#include <android/log.h>
-
-typedef jint (*jni_on_load_func_t)(JavaVM *, void *);
-jni_on_load_func_t sdlResolveRealJniOnLoad(void);
 
 // 仅声明 hook 所需的 SDL3 类型和函数
 typedef uint32_t SDL_InitFlags;
@@ -49,8 +35,6 @@ SDL_Window *SDL_CreateWindow(const char *title, int w, int h, uint32_t flags);
 SDL_Window *SDL_CreateWindowWithProperties(uint32_t props);
 void SDL_DestroyWindow(SDL_Window *window);
 void *SDL_EGL_GetProcAddress(const char *proc);
-bool SDL_GetWindowSize(SDL_Window *window, int *w, int *h);
-bool SDL_GetWindowSizeInPixels(SDL_Window *window, int *w, int *h);
 
 // SDL 路径下通过 EGL 交换代理统计帧率
 void calculateFPS(void);
@@ -74,8 +58,6 @@ DECL_DLSYM(SDL_CreateWindow)
 DECL_DLSYM(SDL_CreateWindowWithProperties)
 DECL_DLSYM(SDL_DestroyWindow)
 DECL_DLSYM(SDL_EGL_GetProcAddress)
-DECL_DLSYM(SDL_GetWindowSize)
-DECL_DLSYM(SDL_GetWindowSizeInPixels)
 
 typedef void *EGLDisplay;
 typedef void *EGLConfig;
@@ -352,8 +334,6 @@ static void custom_SDL_UnloadObject_Func(void *handle) {
 
 // 首个真实 SDL 窗口，后续创建请求复用该窗口
 static SDL_Window *sPrimaryWindow = NULL;
-// 输入用：窗口创建时无条件记下，和"复用主窗口"的开关无关
-static SDL_Window *sInputWindow = NULL;
 // 每次复用增加一个逻辑引用
 static unsigned int sPrimaryWindowRefs = 0;
 
@@ -457,46 +437,12 @@ static void forceEglProfileEs(void) {
 
 // RenderPearl 的隐藏工具窗口持有 GL 上下文，不能直接销毁；
 // 后续创建请求复用首个真实窗口，并用逻辑引用计数延迟销毁。
-// --- 窗口尺寸回退 ---
-// 注入的 Surface 没有走 SDL 自己的窗口创建路径，SDL 记录的窗口尺寸是 0x0。
-// 游戏按这个尺寸算视口，SDL_GetWindowSize 返回 0 时用创建时请求的尺寸补上。
-static int sdlFallbackWindowWidth = 0;
-static int sdlFallbackWindowHeight = 0;
-
-static void rememberWindowSize(int w, int h) {
-    if (w > 0 && h > 0) {
-        sdlFallbackWindowWidth = w;
-        sdlFallbackWindowHeight = h;
-    }
-}
-
-static void applyWindowSizeFallback(int *w, int *h) {
-    if (w != NULL && *w <= 0 && sdlFallbackWindowWidth > 0) *w = sdlFallbackWindowWidth;
-    if (h != NULL && *h <= 0 && sdlFallbackWindowHeight > 0) *h = sdlFallbackWindowHeight;
-}
-
-static bool custom_SDL_GetWindowSize_Func(SDL_Window *window, int *w, int *h) {
-    bool r = BYTEHOOK_CALL_PREV(custom_SDL_GetWindowSize_Func, SDL_GetWindowSize_t, window, w, h);
-    applyWindowSizeFallback(w, h);
-    BYTEHOOK_POP_STACK();
-    return r;
-}
-
-static bool custom_SDL_GetWindowSizeInPixels_Func(SDL_Window *window, int *w, int *h) {
-    bool r = BYTEHOOK_CALL_PREV(custom_SDL_GetWindowSizeInPixels_Func, SDL_GetWindowSizeInPixels_t, window, w, h);
-    applyWindowSizeFallback(w, h);
-    BYTEHOOK_POP_STACK();
-    return r;
-}
-
 // Surface 决定窗口尺寸，SDL_ORIENTATIONS 控制方向。
 static SDL_Window *reusePrimaryWindow(void) {
     ++sPrimaryWindowRefs;
     LOG_TO_I("SDL_Hook: reusing primary window %p, refs=%u", sPrimaryWindow, sPrimaryWindowRefs);
     return sPrimaryWindow;
 }
-
-static void recordInputWindow(SDL_Window *window, const char *where);
 
 static SDL_Window *custom_SDL_CreateWindow_Func(const char *title, int w, int h, uint32_t flags) {
     forceEglProfileEs();
@@ -506,10 +452,6 @@ static SDL_Window *custom_SDL_CreateWindow_Func(const char *title, int w, int h,
         return reusePrimaryWindow();
     }
     SDL_Window *wnd = BYTEHOOK_CALL_PREV(custom_SDL_CreateWindow_Func, SDL_CreateWindow_t, title, w, h, flags);
-    if (wnd != NULL) {
-        rememberWindowSize(w, h);
-        recordInputWindow(wnd, "bytehook-create");
-    }
     if (reuse && wnd != NULL) {
         sPrimaryWindow = wnd;
         sPrimaryWindowRefs = 1;
@@ -536,229 +478,6 @@ static SDL_Window *custom_SDL_CreateWindowWithProperties_Func(uint32_t props) {
     return wnd;
 }
 
-// --- SDL 事件注入 ---
-// 注入的窗口属于游戏侧这个 SDL 实例，事件必须从这里压进队列：
-// 应用侧再 dlopen 一次 libSDL3 会拿到另一个实例，那里一个窗口都看不见。
-#define SDL_EVENT_UNION_SIZE 128
-#define SDL_EVENT_MOUSE_MOTION 0x400
-#define SDL_EVENT_MOUSE_BUTTON_DOWN 0x401
-#define SDL_EVENT_MOUSE_BUTTON_UP 0x402
-
-typedef struct {
-    uint32_t type;
-    uint32_t reserved;
-    uint64_t timestamp;
-    uint32_t windowID;
-    uint32_t which;
-    uint32_t state;
-    float x, y;
-    float xrel, yrel;
-} SdlHookMouseMotionEvent;
-
-typedef struct {
-    uint32_t type;
-    uint32_t reserved;
-    uint64_t timestamp;
-    uint32_t windowID;
-    uint32_t which;
-    uint8_t button;
-    uint8_t down;
-    uint8_t clicks;
-    uint8_t padding;
-    float x, y;
-} SdlHookMouseButtonEvent;
-
-// 这个库不链接 libSDL3：直接调用会在链接期留下 undefined symbol，
-// 所以按 soname dlopen 拿到游戏已经加载的那个实例，再取函数指针。
-// 一个进程里可能有两份 libSDL3：JVM/LWJGL 用绝对路径 dlopen 的那份，和我们按名字
-// dlopen 的那份。两份各有自己的窗口表和事件队列，所以每个候选句柄都要留着，
-// 用"认识我们记下的那个窗口"来挑出真正在用的那份。
-typedef struct {
-    void *handle;
-    char path[256];
-    bool (*push)(const void *);
-    uint32_t (*windowId)(SDL_Window *);
-    SDL_Window *(*mouseFocus)(void);
-    SDL_Window *(*keyboardFocus)(void);
-    SDL_Window **(*windows)(int *);
-    void (*freeFn)(void *);
-} SdlApi;
-
-#define SDL_API_SLOTS 4
-static SdlApi sApis[SDL_API_SLOTS];
-static int sApiCount = 0;
-static int sApiChosen = -1;
-static bool sApisLoaded = false;
-
-static void loadSdlApi(const char *path, int extraFlags) {
-    if (path == NULL || sApiCount >= SDL_API_SLOTS) return;
-    void *handle = dlopen(path, RTLD_NOW | extraFlags);
-    if (handle == NULL) return;
-    for (int i = 0; i < sApiCount; i++) {
-        if (sApis[i].handle == handle) return;
-    }
-    SdlApi *api = &sApis[sApiCount];
-    memset(api, 0, sizeof(*api));
-    api->handle = handle;
-    snprintf(api->path, sizeof(api->path), "%s", path);
-    api->push = (bool (*)(const void *)) dlsym(handle, "SDL_PushEvent");
-    api->windowId = (uint32_t (*)(SDL_Window *)) dlsym(handle, "SDL_GetWindowID");
-    api->mouseFocus = (SDL_Window *(*)(void)) dlsym(handle, "SDL_GetMouseFocus");
-    api->keyboardFocus = (SDL_Window *(*)(void)) dlsym(handle, "SDL_GetKeyboardFocus");
-    api->windows = (SDL_Window **(*)(int *)) dlsym(handle, "SDL_GetWindows");
-    api->freeFn = (void (*)(void *)) dlsym(handle, "SDL_free");
-    if (api->push == NULL || api->windowId == NULL) return;
-    sApiCount++;
-}
-
-static int registerLoadedSdl(struct dl_phdr_info *info, size_t size, void *data) {
-    (void) size;
-    (void) data;
-    if (info->dlpi_name != NULL && info->dlpi_name[0] != '\0' && strstr(info->dlpi_name, "libSDL3") != NULL) {
-        loadSdlApi(info->dlpi_name, RTLD_NOLOAD);
-    }
-    return 0;
-}
-
-static void loadSdlApis(void) {
-    if (sApisLoaded) return;
-    sApisLoaded = true;
-    // 进程里每份 libSDL3 都登记一次：按真实路径用 RTLD_NOLOAD 拿到同一个句柄
-    dl_iterate_phdr(registerLoadedSdl, NULL);
-    // 我们自己也躺在 APK 的 lib 目录里，同目录下的 libSDL3.so 就是 JVM 用的那份
-    Dl_info info;
-    memset(&info, 0, sizeof(info));
-    if (dladdr((void *) loadSdlApis, &info) && info.dli_fname != NULL) {
-        const char *slash = strrchr(info.dli_fname, '/');
-        if (slash != NULL) {
-            char sibling[512];
-            size_t n = (size_t) (slash - info.dli_fname);
-            if (n + 13 < sizeof(sibling)) {
-                memcpy(sibling, info.dli_fname, n);
-                memcpy(sibling + n, "/libSDL3.so", 12);
-                loadSdlApi(sibling, RTLD_NOLOAD);
-                loadSdlApi(sibling, 0);
-            }
-        }
-    }
-    loadSdlApi("libSDL3.so", 0);
-    if (sApiCount == 0) {
-        __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side sdl api: none loaded");
-    }
-}
-
-static void recordInputWindow(SDL_Window *window, const char *where) {
-    sInputWindow = window;
-    loadSdlApis();
-    uint32_t id = 0;
-    if (sApiCount > 0 && sApis[0].windowId != NULL) {
-        id = sApis[0].windowId(window);
-    }
-    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS",
-                        "game-side create pid=%d window=%p id=%u where=%s apis=%d",
-                        (int) getpid(), (void *) window, id, where != NULL ? where : "?", sApiCount);
-}
-
-static int apiWindowCount(const SdlApi *api) {
-    if (api->windows == NULL) return -1;
-    int count = 0;
-    SDL_Window **all = api->windows(&count);
-    if (all != NULL && api->freeFn != NULL) api->freeFn(all);
-    return count;
-}
-
-static SdlApi *pickSdlApi(SDL_Window *recorded) {
-    if (sApiChosen >= 0 && sApiChosen < sApiCount) {
-        SdlApi *api = &sApis[sApiChosen];
-        if (recorded == NULL || api->windowId(recorded) != 0) return api;
-    }
-    for (int i = 0; i < sApiCount; i++) {
-        SdlApi *api = &sApis[i];
-        if (recorded != NULL) {
-            if (api->windowId(recorded) != 0) {
-                sApiChosen = i;
-                return api;
-            }
-        } else if (apiWindowCount(api) > 0) {
-            sApiChosen = i;
-            return api;
-        }
-    }
-    if (sApiChosen < 0 || sApiChosen >= sApiCount) sApiChosen = 0;
-    return sApiCount > 0 ? &sApis[sApiChosen] : NULL;
-}
-
-static uint32_t hookWindowId(SdlApi **outApi) {
-    loadSdlApis();
-    if (outApi != NULL) *outApi = NULL;
-    if (sApiCount == 0) return 0;
-    SDL_Window *recorded = sInputWindow != NULL ? sInputWindow : sPrimaryWindow;
-    SdlApi *api = pickSdlApi(recorded);
-    if (api == NULL) return 0;
-    if (outApi != NULL) *outApi = api;
-
-    SDL_Window *focus = api->mouseFocus != NULL ? api->mouseFocus() : NULL;
-    SDL_Window *kbd = api->keyboardFocus != NULL ? api->keyboardFocus() : NULL;
-    int count = -1;
-    SDL_Window *first = NULL;
-    if (api->windows != NULL) {
-        SDL_Window **all = api->windows(&count);
-        if (all != NULL) {
-            if (count > 0) first = all[0];
-            if (api->freeFn != NULL) api->freeFn(all);
-        }
-    }
-    SDL_Window *window = recorded;
-    if (window == NULL) window = focus;
-    if (window == NULL) window = kbd;
-    if (window == NULL) window = first;
-    uint32_t id = window != NULL ? api->windowId(window) : 0;
-    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS",
-                        "game-side window probe pid=%d api=%d/%d recorded=%p focus=%p kbd=%p count=%d first=%p idRecorded=%u idPicked=%u lib=%s",
-                        (int) getpid(), sApiChosen, sApiCount, (void *) recorded, (void *) focus, (void *) kbd, count,
-                        (void *) first, recorded != NULL ? api->windowId(recorded) : 0u, id,
-                        api->path[0] != '\0' ? api->path : "?");
-    if (window != NULL && id != 0) sInputWindow = window;
-    return id;
-}
-
-void sdlHookPushMouseMotion(float x, float y, uint32_t buttonState) {
-    SdlApi *api = NULL;
-    uint32_t windowId = hookWindowId(&api);
-    if (api == NULL || api->push == NULL) return;
-    unsigned char buffer[SDL_EVENT_UNION_SIZE];
-    memset(buffer, 0, sizeof(buffer));
-    SdlHookMouseMotionEvent *motion = (SdlHookMouseMotionEvent *) buffer;
-    motion->type = SDL_EVENT_MOUSE_MOTION;
-    motion->windowID = windowId;
-    motion->which = 1;
-    motion->state = buttonState;
-    motion->x = x;
-    motion->y = y;
-    bool pushed = api->push(buffer);
-    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side push motion window=%u pushed=%d", motion->windowID, pushed ? 1 : 0);
-}
-
-void sdlHookPushMouseButton(int button, bool pressed, float x, float y, uint32_t buttonState) {
-    SdlApi *api = NULL;
-    uint32_t windowId = hookWindowId(&api);
-    if (api == NULL || api->push == NULL) return;
-    unsigned char buffer[SDL_EVENT_UNION_SIZE];
-    memset(buffer, 0, sizeof(buffer));
-    SdlHookMouseButtonEvent *event = (SdlHookMouseButtonEvent *) buffer;
-    event->type = pressed ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-    event->windowID = windowId;
-    event->which = 1;
-    event->button = (uint8_t) button;
-    event->down = pressed ? 1 : 0;
-    event->clicks = 1;
-    event->x = x;
-    event->y = y;
-    (void) buttonState;
-    bool pushed = api->push(buffer);
-    __android_log_print(ANDROID_LOG_INFO, "SDLHARNESS", "game-side push button=%d down=%d window=%u pushed=%d", button, pressed ? 1 : 0, event->windowID, pushed ? 1 : 0);
-}
-
 // ---------- dlsym 层代理 ----------
 // LWJGL 经 dlopen+dlsym 取得的函数不经过 GOT，bytehook 的 hook_all 无法覆盖。
 // 这些代理直接调用缓存的真实函数，并复用窗口、引用计数和启动器集成状态。
@@ -773,28 +492,16 @@ typedef SDL_Window *(*sdlGetWindowFromID_t)(uint32_t);
 typedef void *(*sdlLoadObject_t)(const char *);
 typedef void *(*sdlLoadFunction_t)(void *, const char *);
 typedef void (*sdlUnloadObject_t)(void *);
-typedef bool (*sdlGetWindowSize_t)(SDL_Window *, int *, int *);
 
-static bool (*realSdlInit)(SDL_InitFlags) = NULL;
 static sdlInitSubSystem_t realSdlInitSubSystem = NULL;
 static sdlCreateWindow_t realSdlCreateWindow = NULL;
 static sdlCreateWindowWithProperties_t realSdlCreateWindowWithProperties = NULL;
 static sdlDestroyWindow_t realSdlDestroyWindow = NULL;
-static sdlGetWindowSize_t realSdlGetWindowSize = NULL;
-static sdlGetWindowSize_t realSdlGetWindowSizeInPixels = NULL;
 static sdlGetWindowFromEvent_t realSdlGetWindowFromEvent = NULL;
 static sdlGetWindowFromID_t realSdlGetWindowFromID = NULL;
 static sdlLoadObject_t realSdlLoadObject = NULL;
 static sdlLoadFunction_t realSdlLoadFunction = NULL;
 static sdlUnloadObject_t realSdlUnloadObject = NULL;
-
-// 本地改动：26.4 走的是 SDL_Init 而不是 SDL_InitSubSystem，bytehook 的
-// InitSubSystem stub 因此从未触发（内部调用不过 PLT），准备步骤也从未跑。
-// 这里在 dlsym 出口给 SDL_Init 也加一层，先做同样的准备再调原始实现。
-static bool proxy_SDL_Init(SDL_InitFlags flags) {
-    if (!sdlInitSubSystemPrepare(flags)) return false;
-    return realSdlInit(flags);
-}
 
 static bool proxy_SDL_InitSubSystem(SDL_InitFlags flags) {
     if (!sdlInitSubSystemPrepare(flags)) return false;
@@ -810,10 +517,6 @@ static SDL_Window *proxy_SDL_CreateWindow(const char *title, int w, int h, uint3
     forceEglProfileEs();
     if (shouldReusePrimaryWindow() && sPrimaryWindow != NULL) return reusePrimaryWindow();
     SDL_Window *window = realSdlCreateWindow(title, w, h, flags);
-    if (window != NULL) {
-        rememberWindowSize(w, h);
-        recordInputWindow(window, "proxy-create");
-    }
     if (window != NULL && shouldReusePrimaryWindow()) {
         sPrimaryWindow = window;
         sPrimaryWindowRefs = 1;
@@ -834,20 +537,7 @@ static SDL_Window *proxy_SDL_CreateWindowWithProperties(uint32_t props) {
     return window;
 }
 
-static bool proxy_SDL_GetWindowSize(SDL_Window *window, int *w, int *h) {
-    bool r = realSdlGetWindowSize != NULL ? realSdlGetWindowSize(window, w, h) : false;
-    applyWindowSizeFallback(w, h);
-    return r;
-}
-
-static bool proxy_SDL_GetWindowSizeInPixels(SDL_Window *window, int *w, int *h) {
-    bool r = realSdlGetWindowSizeInPixels != NULL ? realSdlGetWindowSizeInPixels(window, w, h) : false;
-    applyWindowSizeFallback(w, h);
-    return r;
-}
-
 static void proxy_SDL_DestroyWindow(SDL_Window *window) {
-    if (window == sInputWindow) sInputWindow = NULL;
     if (releasePrimaryWindow(window)) realSdlDestroyWindow(window);
 }
 
@@ -913,18 +603,11 @@ void create_sdl_hooks(bytehook_stub_t (*bytehook_hook_all_p)(const char *callee_
     bytehook_stub_t stub_SDL_UnloadObject = bytehook_hook_all_p(NULL, "SDL_UnloadObject", &custom_SDL_UnloadObject_Func, NULL, NULL);
     // 跟踪主窗口销毁并配合逻辑引用计数
     bytehook_stub_t stub_SDL_DestroyWindow = bytehook_hook_all_p(NULL, "SDL_DestroyWindow", &custom_SDL_DestroyWindow_Func, NULL, NULL);
-    // 注入窗口的尺寸是 0x0：两个尺寸入口都用创建时请求的尺寸回退
-    bytehook_stub_t stub_SDL_GetWindowSize = bytehook_hook_all_p(NULL, "SDL_GetWindowSize", &custom_SDL_GetWindowSize_Func, NULL, NULL);
-    bytehook_stub_t stub_SDL_GetWindowSizeInPixels = bytehook_hook_all_p(NULL, "SDL_GetWindowSizeInPixels", &custom_SDL_GetWindowSizeInPixels_Func, NULL, NULL);
     LOG_TO_I("SDL_Hook: Successfully initialized SDL hooks, stubs: InitSubSystem=%p GetWindowFromEvent=%p GetWindowFromID=%p LoadFunction=%p CreateWindow=%p CreateWindowWithProps=%p LoadObject=%p UnloadObject=%p DestroyWindow=%p", stub_SDL_InitSubSystem, stub_SDL_GetWindowFromEvent, stub_SDL_GetWindowFromID, stub_SDL_LoadFunction, stub_SDL_CreateWindow, stub_SDL_CreateWindowWithProperties, stub_SDL_LoadObject, stub_SDL_UnloadObject, stub_SDL_DestroyWindow);
 }
 
 // 将 dlsym 解析出的 SDL 符号替换为代理；NULL 表示不拦截
 void *sdlDlsymProxy(const char *symbol, void *real) {
-    if (strcmp(symbol, "SDL_Init") == 0) {
-        if (realSdlInit == NULL) realSdlInit = (bool (*)(SDL_InitFlags)) real;
-        return (void *) proxy_SDL_Init;
-    }
     if (strcmp(symbol, "SDL_InitSubSystem") == 0) {
         if (realSdlInitSubSystem == NULL) realSdlInitSubSystem = (sdlInitSubSystem_t) real;
         return (void *) proxy_SDL_InitSubSystem;
@@ -940,14 +623,6 @@ void *sdlDlsymProxy(const char *symbol, void *real) {
     if (strcmp(symbol, "SDL_DestroyWindow") == 0) {
         if (realSdlDestroyWindow == NULL) realSdlDestroyWindow = (sdlDestroyWindow_t) real;
         return (void *) proxy_SDL_DestroyWindow;
-    }
-    if (strcmp(symbol, "SDL_GetWindowSize") == 0) {
-        if (realSdlGetWindowSize == NULL) realSdlGetWindowSize = (sdlGetWindowSize_t) real;
-        return (void *) proxy_SDL_GetWindowSize;
-    }
-    if (strcmp(symbol, "SDL_GetWindowSizeInPixels") == 0) {
-        if (realSdlGetWindowSizeInPixels == NULL) realSdlGetWindowSizeInPixels = (sdlGetWindowSize_t) real;
-        return (void *) proxy_SDL_GetWindowSizeInPixels;
     }
     if (strcmp(symbol, "SDL_GetWindowFromEvent") == 0) {
         if (realSdlGetWindowFromEvent == NULL) realSdlGetWindowFromEvent = (sdlGetWindowFromEvent_t) real;
