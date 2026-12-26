@@ -96,6 +96,9 @@ object AccountsManager {
         }
     }
 
+    /** 迁移入口：启动流程和镜像上的迁移验证都走这里 */
+    suspend fun migrateAccountSecretsNow() = migrateAccountSecretsIfEnabled()
+
     /**
      * 逐行迁移：把还是明文的秘密字段封装起来，一次一行、失败一行不影响其余。
      *
@@ -108,6 +111,11 @@ object AccountsManager {
         var migrated = 0
         for (row in rows) {
             if (!secrets.needsMigration(row)) continue
+            // 测试接缝：只有 debug 源集会装拦截器，release 里恒为 null
+            if (AccountSecretStorage.sealInterceptor?.invoke(row) == true) {
+                Logger.warning(TAG, "Seal refused by the test interceptor, row left plaintext")
+                continue
+            }
             runCatching { accountDao.saveAccount(secrets.sealForStorage(row)) }
                 .onSuccess { migrated++ }
                 .onFailure { Logger.warning(TAG, "Could not seal an account row", it) }

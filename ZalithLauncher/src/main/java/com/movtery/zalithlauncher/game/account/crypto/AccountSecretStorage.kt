@@ -37,6 +37,13 @@ internal object AccountSecretStorage {
     @Volatile
     private var cached: AccountSecretCodec? = null
 
+    /**
+     * 测试接缝：由 debug 源集安装（AccountSecretFaultInjector），release 里永远是 null，
+     * 所以发布包没有任何途径让某一行密封失败。返回 true 表示“这一行按失败处理”。
+     */
+    @Volatile
+    var sealInterceptor: ((com.movtery.zalithlauncher.game.account.Account) -> Boolean)? = null
+
     /** 拿到编解码器；Keystore 不可用时返回 null，调用方按明文继续，不写读不回来的数据 */
     fun codec(): AccountSecretCodec? {
         if (!enabled) return null
