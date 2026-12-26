@@ -151,6 +151,9 @@ jobs:
             || echo "host package: git.mojo.sdl only"
 
       - name: Build the native SDL3 test library
+        # only the native probe links against the MojoSDL headers; the version
+        # test launches the real game and needs none of it
+        if: ${{ (github.event.inputs.mode || 'native') == 'native' }}
         run: |
           chmod +x ci/sdl-native-test.sh
           bash ci/sdl-native-test.sh
