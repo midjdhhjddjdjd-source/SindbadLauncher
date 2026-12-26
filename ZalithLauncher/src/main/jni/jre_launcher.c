@@ -407,3 +407,30 @@ JNIEXPORT jint JNICALL Java_com_movtery_zalithlauncher_game_sdl_SdlPointers_nati
     }
     return call((void *)(intptr_t)window);
 }
+
+/* Sindbad: the same two entry points for the merged LWJGL jar's org.lwjgl.sdl.SdlInject. The game
+ * JVM cannot load the app module's classes, so SDLInit injects through a class that ships in that
+ * jar; the natives still live here, in libpojavexec, which SDLInit loads. */
+JNIEXPORT jint JNICALL Java_org_lwjgl_sdl_SdlInject_nativeInjectJni(
+        JNIEnv *env, jclass clazz, jlong fn, jlong vm, jlong activityClass, jlong activity) {
+    sindbad_inject_jni_fn call = (sindbad_inject_jni_fn)(intptr_t)fn;
+    __android_log_print(ANDROID_LOG_INFO, "SdlInject",
+                        "nativeInjectJni fn=%p vm=%p class=%p activity=%p",
+                        (void *)call, (void *)(intptr_t)vm, (void *)(intptr_t)activityClass,
+                        (void *)(intptr_t)activity);
+    if (call == NULL || vm == 0) {
+        return -100;
+    }
+    return call((JavaVM *)(intptr_t)vm, (jobject)(intptr_t)activityClass, (jobject)(intptr_t)activity);
+}
+
+JNIEXPORT jint JNICALL Java_org_lwjgl_sdl_SdlInject_nativeInjectWindow(
+        JNIEnv *env, jclass clazz, jlong fn, jlong window) {
+    sindbad_inject_window_fn call = (sindbad_inject_window_fn)(intptr_t)fn;
+    __android_log_print(ANDROID_LOG_INFO, "SdlInject", "nativeInjectWindow fn=%p window=%p",
+                        (void *)call, (void *)(intptr_t)window);
+    if (call == NULL || window == 0) {
+        return -100;
+    }
+    return call((void *)(intptr_t)window);
+}
