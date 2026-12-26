@@ -241,6 +241,7 @@ jobs:
             sdl-version-screen.png
             jvm-*
             hs_err-*
+            sdl-maps.txt
             sdl-harness-screen.png
             sdl-harness-screen2.png
             vulkan-icd.txt

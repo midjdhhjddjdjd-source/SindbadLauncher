@@ -383,8 +383,10 @@ abstract class Launcher(
         // 始终指向 LWJGL 组件 natives 目录内的库，禁止回退到应用原生 libs 目录（其中不含 LWJGL 系库）
         args.add("-Dorg.lwjgl.freetype.libname=${File(lwjglNativesDir, "libfreetype.so").absolutePath}")
 
-        // LWJGL 的 natives 目录里不再放第二份 libSDL3.so：SDK 那份就在 APK 的 lib/ 里，直接指过去
-        args.add("-Dorg.lwjgl.sdl.libname=${PathManager.DIR_NATIVE_LIB}/libSDL3.so")
+        // 本地改动：不再用绝对路径把 libSDL3 塞给 LWJGL。Zalith Launcher 2.9.3 不传这个属性，
+        // 让 LWJGL 自己按库名加载，JNI_OnLoad 才有机会在 :game 进程里跑起来，SDL 的 Java 层
+        // 才会注册到那个进程自己的类加载器上；用绝对路径 dlopen 时 JNI_OnLoad 根本不会被调用。
+        // args.add("-Dorg.lwjgl.sdl.libname=${PathManager.DIR_NATIVE_LIB}/libSDL3.so")
 
         // 游戏 JVM 崩溃时把 hs_err 写进应用私有目录：外部存储那份 run-as 读不到，
         // 而这份报告里有崩溃线程和 Java 栈，是定位 native 崩溃最直接的证据

@@ -90,6 +90,20 @@ if [ -s hs_err.log ]; then
 else
   echo "=== hs_err: none pulled"
 fi
+# libSDL3 到底是映射了一份还是两份：用绝对路径 dlopen 时游戏进程里会有第二份，
+# 那份没有 JavaVM；按库名加载时应该只有一份。这份证据直接回答哪个假设成立。
+GAME_PID_MAPS=$(adb shell pidof com.sindbad.launcher.app.debug:game 2>/dev/null | tr -d '\r')
+if [ -n "$GAME_PID_MAPS" ]; then
+  adb shell run-as com.sindbad.launcher.app.debug cat "/proc/$GAME_PID_MAPS/maps" 2>/dev/null \
+    | grep -a 'libSDL3' > sdl-maps.txt || true
+  echo "=== libSDL3 mappings in the :game process (pid $GAME_PID_MAPS)"
+  if [ -s sdl-maps.txt ]; then
+    awk '{print $6}' sdl-maps.txt | sort -u
+    echo "distinct inodes: $(awk '{print $5}' sdl-maps.txt | sort -u | wc -l)"
+  else
+    echo "(no libSDL3 mapping found, or maps unreadable)"
+  fi
+fi
 echo "=== game log: $(wc -c < game-latest.log 2>/dev/null || echo 0) bytes"
 tail -40 game-latest.log 2>/dev/null || echo "(no game log)"
 adb logcat -d > logcat.txt
