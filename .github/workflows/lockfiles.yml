@@ -1,0 +1,72 @@
+name: Lockfile check (no publish)
+
+# 三棵 Rust 树各有一份 Cargo.lock：rust/fmhash、PetLib/rust、engine/horizon。
+# 这个 job 只用 --locked 读它们，报出哪一份和清单不一致；fix=true 时用 cargo metadata
+# 让 cargo 把锁文件补到一致，并把补好的文件作为 artifact 传出来，由人来提交。
+
+on:
+  workflow_dispatch:
+    inputs:
+      fix:
+        description: 'true = regenerate the lockfiles and upload them instead of only checking'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check or refresh each tree
+        run: |
+          set +e
+          trees="rust/fmhash PetLib/rust engine/horizon"
+          : > lockfile-report.txt
+          for t in $trees; do
+            if [ ! -f "$t/Cargo.toml" ]; then
+              echo "$t: SKIP (no Cargo.toml on this ref)" | tee -a lockfile-report.txt
+              continue
+            fi
+            if [ "${{ github.event.inputs.fix }}" = "true" ]; then
+              ( cd "$t" && cargo metadata --format-version 1 > /dev/null 2> /tmp/err.txt )
+              rc=$?
+              echo "$t: refresh exit=$rc" | tee -a lockfile-report.txt
+            else
+              ( cd "$t" && cargo metadata --locked --format-version 1 > /dev/null 2> /tmp/err.txt )
+              rc=$?
+              if [ "$rc" -eq 0 ]; then
+                echo "$t: lockfile consistent" | tee -a lockfile-report.txt
+              else
+                echo "$t: LOCKFILE DOES NOT MATCH THE MANIFEST" | tee -a lockfile-report.txt
+                head -5 /tmp/err.txt | sed 's/^/    /' | tee -a lockfile-report.txt
+              fi
+            fi
+          done
+          cat lockfile-report.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the refreshed lockfiles
+        if: always() && github.event.inputs.fix == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: refreshed-lockfiles
+          path: |
+            rust/fmhash/Cargo.lock
+            PetLib/rust/Cargo.lock
+            engine/horizon/Cargo.lock
+          if-no-files-found: warn
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lockfile-report
+          path: lockfile-report.txt
+          if-no-files-found: warn
