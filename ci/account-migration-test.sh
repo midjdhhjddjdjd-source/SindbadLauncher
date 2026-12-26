@@ -55,6 +55,11 @@ if [ -n "$LAUNCH_VERSION" ]; then
   adb exec-out screencap -p > account-migration-screen.png 2>/dev/null || true
   GAME_PID=$(adb shell pidof "$PKG:game" 2>/dev/null | tr -d '\r')
   echo "=== game process: ${GAME_PID:-gone}"
+  # 等待期间发生了什么必须留证：上面的 logcat 是在迁移报出 RESULT 那一刻抓的，
+  # 之后这三分多钟的日志如果不在这里补抓，就只能看到"没有 JVM"，看不到为什么
+  adb logcat -d > logcat-launch.txt 2>/dev/null || true
+  adb shell dumpsys activity services "$PKG" > services.txt 2>/dev/null || true
+  echo "=== launch log: $(wc -l < logcat-launch.txt) lines, services: $(wc -l < services.txt) lines"
   if ! grep -aq 'Setting user' jli-pulled.txt; then
     echo "RESULT FAIL the game never reached Setting user with the migrated account"
     exit 1

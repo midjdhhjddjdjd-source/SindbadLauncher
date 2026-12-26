@@ -113,6 +113,8 @@ jobs:
           name: account-migration-evidence
           path: |
             logcat.txt
+            logcat-launch.txt
+            services.txt
             db-listing.txt
             jli-pulled.txt
             account-migration-screen.png
