@@ -58,6 +58,20 @@ object SdlPointers {
         return null
     }
 
+    const val FILE_NAME = "sdl-inject.properties"
+
+    private fun writeFile(activity: Activity, vm: Long, clazz: Long, act: Long, window: Long) {
+        try {
+            val file = java.io.File(activity.cacheDir, FILE_NAME)
+            file.writeText(
+                "vm=$vm\nclazz=$clazz\nactivity=$act\nwindow=$window\n"
+            )
+            Logger.info(TAG, "inject pointers written to ${file.absolutePath}")
+        } catch (t: Throwable) {
+            Logger.warning(TAG, "could not write ${FILE_NAME}", t)
+        }
+    }
+
     /** 四个 -D 参数；任何一步失败都返回空列表，游戏 JVM 那边就会退回原来的路径。 */
     fun arguments(activity: Activity, surface: Surface?): List<String> {
         return try {
@@ -71,6 +85,9 @@ object SdlPointers {
             val window = if (surface != null && surface.isValid) nativeWindowFromSurface(surface) else 0L
             Logger.info(TAG, "inject pointers vm=$vm class=$clazz activity=$act window=$window")
             if (vm == 0L || clazz == 0L || act == 0L) return emptyList()
+            // 同一个进程、不同的 JVM：-D 参数要等到 JVM 启动才生效，实测这条路上没有到达游戏
+            // JVM（属性读不到）。再写一份文件，游戏 JVM 侧按 libname 推出来的路径读它。
+            writeFile(activity, vm, clazz, act, window)
             listOf(
                 "-Dsindbad.inject.vm=$vm",
                 "-Dsindbad.inject.clazz=$clazz",

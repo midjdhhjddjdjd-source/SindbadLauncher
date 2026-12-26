@@ -98,6 +98,13 @@ object SdlBridge {
         return true
     }
 
+    private val INJECT_KEYS = arrayOf(
+        "sindbad.inject.vm",
+        "sindbad.inject.clazz",
+        "sindbad.inject.activity",
+        "sindbad.inject.window"
+    )
+
     private var injectTried = false
 
     /**
@@ -108,10 +115,12 @@ object SdlBridge {
     private fun injectIntoGameSdl(): Boolean {
         if (injectTried) return false
         injectTried = true
-        val vm = System.getProperty("sindbad.inject.vm")?.toLongOrNull() ?: 0L
-        val clazz = System.getProperty("sindbad.inject.clazz")?.toLongOrNull() ?: 0L
-        val activity = System.getProperty("sindbad.inject.activity")?.toLongOrNull() ?: 0L
-        val window = System.getProperty("sindbad.inject.window")?.toLongOrNull() ?: 0L
+        val values = injectValues()
+        val vm = values[0]
+        val clazz = values[1]
+        val activity = values[2]
+        val window = values[3]
+        Logger.info(TAG, "inject values vm=$vm class=$clazz activity=$activity window=$window")
         if (vm == 0L || clazz == 0L) {
             return false
         }
@@ -133,6 +142,49 @@ object SdlBridge {
         }
         Logger.info(TAG, "injected into the game JVM's libSDL3: jni=$jniRc window=$winRc")
         return jniRc == 0
+    }
+
+    /**
+     * 四个指针：先看 -D 属性，读不到再读启动器写在缓存目录里的文件。
+     * 游戏 JVM 的缓存目录按 -Dorg.lwjgl.sdl.libname 里的包名推出来（同一个应用、同一个 UID）。
+     */
+    private fun injectValues(): LongArray {
+        val fromProps = LongArray(4) { i ->
+            System.getProperty(INJECT_KEYS[i])?.toLongOrNull() ?: 0L
+        }
+        if (fromProps[0] != 0L && fromProps[1] != 0L) {
+            return fromProps
+        }
+        val file = injectFile() ?: return fromProps
+        return try {
+            val map = HashMap<String, Long>()
+            file.readLines().forEach { line ->
+                val idx = line.indexOf('=')
+                if (idx > 0) {
+                    line.substring(idx + 1).trim().toLongOrNull()?.let { map[line.substring(0, idx).trim()] = it }
+                }
+            }
+            Logger.info(TAG, "inject values read from ${file.absolutePath}")
+            LongArray(4) { i -> map[INJECT_KEYS[i].substringAfterLast('.')] ?: fromProps[i] }
+        } catch (t: Throwable) {
+            Logger.warning(TAG, "could not read ${file.absolutePath}", t)
+            fromProps
+        }
+    }
+
+    private fun injectFile(): java.io.File? {
+        val libName = System.getProperty("org.lwjgl.sdl.libname") ?: return null
+        val marker = "/lib/"
+        val cut = libName.indexOf(marker)
+        if (cut <= 0) return null
+        val segment = libName.substring(0, cut).substringAfterLast('/')
+        val pkg = segment.substringBeforeLast('-')
+        if (pkg.isEmpty()) return null
+        for (root in arrayOf("/data/user/0", "/data/data")) {
+            val file = java.io.File("$root/$pkg/cache/${SdlPointers.FILE_NAME}")
+            if (file.isFile) return file
+        }
+        return null
     }
 
     /**
