@@ -62,6 +62,17 @@ public class SDLInit {
                     winRc = SdlInject.nativeInjectWindow(fnWin, Long.parseLong(window));
                 }
                 System.err.println("[Sindbad] SDL inject from SDLInit: jni=" + jniRc + " window=" + winRc);
+                // MojoSDL 的 Java 宿主把 nativeAddTouch 之类的方法在 JNI_OnLoad 里注册，
+                // 而这份库是被 dlopen 打开的，JNI_OnLoad 从来没跑过，所以那些方法一个都没有实现
+                // （26.4.1 实测：SDLActivity.initTouch -> UnsatisfiedLinkError）。
+                // 这个库真正导出的 JNI 符号只有 nativeSetupJNI，它做的就是那批注册，这里主动调一次。
+                try {
+                    Class<?> host = Class.forName("git.mojo.sdl.SDLActivity");
+                    host.getMethod("nativeSetupJNI").invoke(null);
+                    System.err.println("[Sindbad] SDL host nativeSetupJNI called");
+                } catch (Throwable t) {
+                    System.err.println("[Sindbad] SDL host nativeSetupJNI failed: " + t);
+                }
             }
         } catch (Throwable t) {
             System.err.println("[Sindbad] SDL inject from SDLInit failed: " + t);
