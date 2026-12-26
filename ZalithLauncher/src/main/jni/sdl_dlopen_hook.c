@@ -2,6 +2,8 @@
 // Reference: https://github.com/AngelAuraMC/Amethyst-Android/commit/e4c79084d
 
 #include <dlfcn.h>
+#include <android/log.h>
+#include <unistd.h>
 #include <jni.h>
 #include <bytehook.h>
 #include <stdlib.h>
@@ -50,7 +52,39 @@ static void *customDlsym(void *handle, const char *symbol) {
     return result;
 }
 
+/*
+ * 本地加的诊断（不属于 a82ffd63）：记录 :game 进程里每一次 dlopen("libSDL3...")，
+ * 连同调用者所在的库。目的只有一个——看清这份 libSDL3 是谁先打开的、在什么上下文里打开的，
+ * 从而判断它为什么没有 JavaVM。只对 libSDL3 打日志，平时没有输出。
+ */
+typedef void *(*dlopen_func_t)(const char *, int);
+
+static __thread bool inSdlDlopenHook = false;
+
+static void *customDlopen(const char *filename, int flags) {
+    void *result = BYTEHOOK_CALL_PREV(customDlopen, dlopen_func_t, filename, flags);
+    BYTEHOOK_POP_STACK();
+    if (inSdlDlopenHook) return result;
+    if (filename != NULL && strstr(filename, "libSDL3") != NULL) {
+        inSdlDlopenHook = true;
+        Dl_info info;
+        void *caller = __builtin_return_address(0);
+        const char *lib = "?";
+        unsigned long off = 0;
+        if (caller != NULL && dladdr(caller, &info) && info.dli_fname != NULL) {
+            lib = info.dli_fname;
+            off = (unsigned long) ((const char *) caller - (const char *) info.dli_fbase);
+        }
+        __android_log_print(ANDROID_LOG_INFO, "SDLDLOPEN",
+                            "pid=%d dlopen(%s, 0x%x) -> %p caller=%s+0x%lx raw=%p",
+                            (int) getpid(), filename, flags, result, lib, off, caller);
+        inSdlDlopenHook = false;
+    }
+    return result;
+}
+
 void create_sdl_dlopen_hooks(bytehook_hook_all_fn hookAll) {
     if (hookAll == NULL) return;
     hookAll(NULL, "dlsym", (void *) customDlsym, NULL, NULL);
+    hookAll(NULL, "dlopen", (void *) customDlopen, NULL, NULL);
 }
