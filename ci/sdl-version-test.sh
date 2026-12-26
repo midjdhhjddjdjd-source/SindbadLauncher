@@ -60,7 +60,17 @@ while [ "$waited" -lt "$WAIT_SECONDS" ]; do
   fi
 done
 
+# 上一轮在 "Setting user" 一出现就截图，那时游戏还没画第一帧，截图必然是空白。
+# 等一段宽限时间再截，同时把游戏自己的日志拉回来，看它到底走到哪一步、进程还在不在。
+GRACE_SECONDS="${GRACE_SECONDS:-45}"
+echo "waiting ${GRACE_SECONDS}s after startup before the screenshot"
+sleep "$GRACE_SECONDS"
+echo "=== game process: $(adb shell pidof com.sindbad.launcher.app.debug || echo gone)"
 adb exec-out screencap -p > sdl-version-screen.png 2>/dev/null || true
+GAME_LOG="/storage/emulated/0/Android/data/com.sindbad.launcher.app.debug/files/.minecraft/versions/$VERSION/logs/latest.log"
+adb shell run-as com.sindbad.launcher.app.debug cat "$GAME_LOG" > game-latest.log 2>/dev/null || true
+echo "=== game log: $(wc -c < game-latest.log 2>/dev/null || echo 0) bytes"
+tail -40 game-latest.log 2>/dev/null || echo "(no game log)"
 adb logcat -d > logcat.txt
 echo "=== [SDLVERSION] lines"
 grep -a 'SDLVERSION' logcat.txt | tail -40 || echo "(none)"
