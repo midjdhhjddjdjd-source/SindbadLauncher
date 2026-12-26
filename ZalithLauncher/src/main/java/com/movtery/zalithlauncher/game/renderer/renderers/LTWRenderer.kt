@@ -38,15 +38,15 @@ object LTWRenderer : RendererInterface {
     override fun getRendererName(): String = "LTW"
 
     override fun getRendererSummary(): String =
-        "MojoLauncher 的桌面 GL 3.3 → GLES 转换层，1.21.5 之后的版本在真机上用它"
+        "LTW · OpenGL 3.3 to GLES · 26.4 experimental"
 
-    // 26.4 还没有画面证据，和内置渲染器守同一条线；画出来之后再抬
-    override fun getMaxMCVersion(): String = "26.3-snapshot-3"
 
-    override fun getDisplayMaxMCVersion(): String = "26.2"
 
     override fun getRendererEnv(): Lazy<Map<String, String>> = lazy {
         buildMap {
+            // 上下文必须按 ES 3 申请：桥默认按 LIBGL_ES=2 建，LTW 要的是 ES3，
+            // 少了这一行 GLFW 只会说 "Failed to create window context"
+            put("LIBGL_ES", "3")
             // 非一致实现会把大量无害的 glGetError 喂给游戏，MC 的日志会被它们淹掉
             put("LIBGL_NOERROR", "1")
         }
