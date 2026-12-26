@@ -32,6 +32,22 @@ SwiftShader (GLES 3.0, no such extension) that means 26.4 still will not draw,
 and it fails silently, which is worse than an error. Do not read an LTW launch on
 the emulator as proof that 26.4 works on phones, or the reverse.
 
+## Which commit is pinned, and why
+
+`ec0e899247bf79e93159c9e63e01cad2a54449d4`, which is the tip of their master
+branch as of 2026-12-22, not a commit picked for a reason beyond being the newest.
+Two things about it are worth knowing:
+
+- Their released build (justicia-h2, 2026-12-08) was assembled before the last
+  week of LTW work, which added an `eglSwapBuffers` trampoline and new EGL config
+  and context handling. Our pin is therefore *ahead* of what MojoLauncher ships,
+  and two of those commits are marked "Untested" by their author. If a launch
+  shows swap or config trouble, the first thing to try is an earlier commit from
+  before 2026-12-19, not a change of ours.
+- Bumping the pin is a one-line change in `ci/build-ltw.sh`; the script verifies
+  the checkout matches the pin and fails otherwise, so a build can never quietly
+  use a different LTW.
+
 ## Build and licence
 
 `ci/build-ltw.sh [all|arm|arm64|x86|x86_64]` clones the pinned commit, builds

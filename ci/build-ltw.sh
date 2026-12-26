@@ -11,6 +11,8 @@
 set -euo pipefail
 
 LTW_REPO="${LTW_REPO:-https://github.com/MojoLauncher/LTW}"
+# Tip of MojoLauncher/LTW master as of 2026-12-22, i.e. newer than the LTW inside
+# their justicia-h2 release (2026-12-08). See docs/ltw-renderer.md before bumping.
 LTW_COMMIT="${LTW_COMMIT:-ec0e899247bf79e93159c9e63e01cad2a54449d4}"
 ANDROID_API="${ANDROID_API:-21}"
 
