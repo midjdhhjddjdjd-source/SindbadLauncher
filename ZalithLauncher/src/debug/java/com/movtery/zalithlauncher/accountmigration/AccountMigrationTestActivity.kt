@@ -8,6 +8,9 @@ import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.components.Components
 import com.movtery.zalithlauncher.components.InstallableItem
 import com.movtery.zalithlauncher.components.UnpackComponentsTask
+import com.movtery.zalithlauncher.components.jre.Jre
+import com.movtery.zalithlauncher.components.jre.UnpackJreTask
+import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.database.AppDatabase
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
@@ -218,6 +221,18 @@ class AccountMigrationTestActivity : AppCompatActivity() {
                 version = findVersion()
             }
             if (version == null) return "RESULT FAIL stage=launch version $launchVersion not installed"
+            // Java 运行时也一样：直接启动的 Activity 不会去装它，没有 JRE 就没有 JVM
+            runCatching {
+                val jreState = UnpackJreTask(this, Jre.JRE_25).let { task ->
+                    val state = task.checkState()
+                    log("stage=jre25 state=$state")
+                    if (state != InstallableItem.State.FINISHED) task.run()
+                    task.checkState()
+                }
+                RuntimesManager.forceReload(Jre.JRE_25.jreName)
+                log("stage=jre25 name=${RuntimesManager.getExactJreName(25)} state=$jreState")
+            }.onFailure { log("stage=jre25 failed ${it::class.java.simpleName}: ${it.message}") }
+
             // 直接启动的 Activity 不会跑开机那一屏，组件从来没解包过；缺 cacio-agent 时 JVM 直接拒绝启动
             Components.entries.forEach { component ->
                 if (component.onDemandInLight && !BuildConfig.BUNDLED_RUNTIMES) return@forEach
