@@ -434,3 +434,20 @@ JNIEXPORT jint JNICALL Java_org_lwjgl_sdl_SdlInject_nativeInjectWindow(
     }
     return call((void *)(intptr_t)window);
 }
+
+/* Sindbad: call this copy of libSDL3's Java_git_mojo_sdl_SDLActivity_nativeSetupJNI with the
+ * activity class global ref we already injected. That function is where MojoSDL registers
+ * nativeAddTouch and the rest; JNI_OnLoad never runs for a dlopen-ed library. */
+typedef void (*sindbad_setup_jni_fn)(JNIEnv *, jclass);
+
+JNIEXPORT jint JNICALL Java_org_lwjgl_sdl_SdlInject_nativeCallSetupJni(
+        JNIEnv *env, jclass clazz, jlong fn, jlong activityClass) {
+    sindbad_setup_jni_fn call = (sindbad_setup_jni_fn)(intptr_t)fn;
+    __android_log_print(ANDROID_LOG_INFO, "SdlInject",
+                        "nativeCallSetupJni fn=%p class=%p", (void *)call, (void *)(intptr_t)activityClass);
+    if (call == NULL || activityClass == 0 || env == NULL) {
+        return -100;
+    }
+    call(env, (jclass)(intptr_t)activityClass);
+    return 0;
+}
