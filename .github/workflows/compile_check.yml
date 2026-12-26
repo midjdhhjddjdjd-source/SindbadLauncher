@@ -55,8 +55,9 @@ jobs:
 
       - name: Build the host fmhash library for the parity test
         run: |
-          cargo build --release --manifest-path rust/fmhash/Cargo.toml
-          cargo test --manifest-path rust/fmhash/Cargo.toml
+          # --locked：锁文件就是被测试的那份依赖图，不能让 CI 悄悄解析出另一套版本
+          cargo build --release --locked --manifest-path rust/fmhash/Cargo.toml
+          cargo test --locked --manifest-path rust/fmhash/Cargo.toml
 
       - name: Compile debug sources and run the JVM unit tests
         run: |
