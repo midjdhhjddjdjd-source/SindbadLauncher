@@ -72,6 +72,11 @@ echo "waiting ${GRACE_SECONDS}s after startup before the screenshot"
 sleep "$GRACE_SECONDS"
 echo "=== game process: $(adb shell pidof com.sindbad.launcher.app.debug || echo gone)"
 adb exec-out screencap -p > sdl-version-screen.png 2>/dev/null || true
+# 截图证据：两帧原始像素。26.x 走 SDL 有 PROOF 行，更早的版本走 GLFW，
+# sdl_hook.c 里的探针根本不会执行，所以这类版本按两帧画面判，并且明说判据是什么。
+adb exec-out screencap > frame-a.raw 2>/dev/null || true
+sleep 4
+adb exec-out screencap > frame-b.raw 2>/dev/null || true
 GAME_LOG="/storage/emulated/0/Android/data/com.sindbad.launcher.app.debug/files/.minecraft/versions/$VERSION/logs/latest.log"
 adb shell run-as com.sindbad.launcher.app.debug cat "$GAME_LOG" > game-latest.log 2>/dev/null || true
 # JVM 崩溃时自己写的那份报告（含崩溃线程和 Java 栈）比 jli.log 的摘要有用得多
@@ -163,20 +168,98 @@ echo "game process alive at the end: pid $GAME_PID"
 
 # 最后一环，也是最关键的一环：渲染器自己的证明行。
 # 上面每一条都能过，而渲染器可能从来没建过 context、从来没画过一帧。
-PROOF_CONTEXT=$(grep -a 'PROOF context=' logcat.txt | tail -1 || true)
-PROOF_FRAMES=$(grep -a 'PROOF frames=' logcat.txt | tail -1 || true)
-if [ -z "$PROOF_CONTEXT" ]; then
-  echo "RESULT FAIL no PROOF context line from the game process: the renderer never created a GL context"
-  exit 1
+# 26.x 走 SDL，sdl_hook.c 的探针会打 PROOF 行，这一条不变，仍然是最硬的判据。
+# 更早的版本走 GLFW，探针不在那条路径上，用两帧画面作为证据，并且在输出里说清楚
+# 这是截图证据而不是 PROOF 行：让一个能跑的启动去撞一条它永远满足不了的闸门，
+# 只会教人忽略闸门。
+IS_SDL=0
+case "$VERSION" in
+  26.*) IS_SDL=1 ;;
+esac
+
+if [ "$IS_SDL" = "1" ]; then
+  PROOF_CONTEXT=$(grep -a 'PROOF context=' logcat.txt | tail -1 || true)
+  PROOF_FRAMES=$(grep -a 'PROOF frames=' logcat.txt | tail -1 || true)
+  if [ -z "$PROOF_CONTEXT" ]; then
+    echo "RESULT FAIL no PROOF context line from the game process: the renderer never created a GL context"
+    exit 1
+  fi
+  echo "renderer proof: $PROOF_CONTEXT"
+  if printf '%s' "$PROOF_CONTEXT" | grep -q 'context=unresolved'; then
+    echo "RESULT FAIL the proof line could not read GL_VERSION: GL was never current"
+    exit 1
+  fi
+  if [ -z "$PROOF_FRAMES" ]; then
+    echo "RESULT FAIL no PROOF frames line: no frame was ever swapped"
+    exit 1
+  fi
+  echo "renderer proof: $PROOF_FRAMES"
+  echo "RESULT OK version $VERSION launched with renderer $RENDERER (context and frames verified)"
+else
+  echo "version $VERSION is pre-SDL: PROOF lines only exist on the SDL path, so this run is judged on screenshot evidence"
+  if [ ! -s frame-a.raw ] || [ ! -s frame-b.raw ]; then
+    echo "RESULT FAIL no frames captured"
+    exit 1
+  fi
+  FRAME_JSON=$(python3 - frame-a.raw frame-b.raw <<'PYEOF'
+import struct, sys, hashlib
+def load(path):
+    with open(path, 'rb') as f:
+        head = f.read(16)
+        if len(head) < 12:
+            return None
+        w, h, fmt = struct.unpack('<III', head[:12])
+        # 有的镜像 screencap 头只有 12 字节（没有 colorspace），多读的那 4 字节其实是第一个像素
+        data = f.read() if len(head) == 12 or struct.unpack('<I', head[12:16])[0] <= 0xFFFF else head[16:] + f.read()
+    if w <= 0 or h <= 0 or w * h > 20_000_000:
+        return None
+    return w, h, data
+frames = []
+for p in sys.argv[1:3]:
+    fr = load(p)
+    if fr is None:
+        print('{"error": "unreadable"}')
+        sys.exit(0)
+    w, h, data = fr
+    px = w * h
+    step = max(1, px // 40000)
+    nonblack = 0
+    colours = set()
+    for i in range(0, px, step):
+        o = i * 4
+        if o + 3 >= len(data):
+            break
+        r, g, b = data[o], data[o + 1], data[o + 2]
+        if r > 16 or g > 16 or b > 16:
+            nonblack += 1
+        colours.add((r >> 3, g >> 3, b >> 3))
+    sampled = len(range(0, px, step))
+    frames.append({
+        "w": w, "h": h,
+        "nonblack": round(nonblack / sampled, 4) if sampled else 0.0,
+        "colours": len(colours),
+        "md5": hashlib.md5(data).hexdigest(),
+    })
+import json
+print(json.dumps({"a": frames[0], "b": frames[1]}) if len(frames) == 2 else json.dumps({"error": "short"}))
+PYEOF
+)
+  echo "frame evidence: $FRAME_JSON"
+  VERDICT=$(printf '%s' "$FRAME_JSON" | python3 -c 'import json,sys
+d=json.load(sys.stdin)
+if "error" in d: print("FAIL " + d["error"]); raise SystemExit
+a,b=d["a"],d["b"]
+distinct = a["md5"] != b["md5"]
+best = max(a["nonblack"], b["nonblack"])
+colours = max(a["colours"], b["colours"])
+if not distinct: print("FAIL the two frames are identical, nothing is being drawn"); raise SystemExit
+if best < 0.02 or colours < 40: print("FAIL at least one frame must not be a near-uniform black image (nonblack=%.3f colours=%d)" % (best, colours)); raise SystemExit
+print("OK nonblack=%.3f colours=%d distinct_frames=yes" % (best, colours))')
+  case "$VERDICT" in
+    OK*)
+      echo "RESULT OK version $VERSION launched with renderer $RENDERER on screenshot evidence ($VERDICT; no PROOF line exists on the GLFW path)" ;;
+    *)
+      echo "RESULT FAIL screenshot evidence: ${VERDICT#FAIL }"
+      exit 1 ;;
+  esac
 fi
-echo "renderer proof: $PROOF_CONTEXT"
-if printf '%s' "$PROOF_CONTEXT" | grep -q 'context=unresolved'; then
-  echo "RESULT FAIL the proof line could not read GL_VERSION: GL was never current"
-  exit 1
-fi
-if [ -z "$PROOF_FRAMES" ]; then
-  echo "RESULT FAIL no PROOF frames line: no frame was ever swapped"
-  exit 1
-fi
-echo "renderer proof: $PROOF_FRAMES"
-echo "RESULT OK version $VERSION launched with renderer $RENDERER (context and frames verified)"
