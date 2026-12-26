@@ -97,7 +97,13 @@ jobs:
               (Settings > Backup).
             - Mod scanning opens each archive once instead of several times, and no
               longer reads mod icons during launch.
-              Settings > Rust engine. Its own worlds and mods; the Java path is unchanged.
+
+            Removed in this build:
+            - The Horizon engine (the experimental second engine, arm64 only) is gone,
+              so Settings > Rust engine no longer exists. Your worlds and mods are not
+              affected: the engine used the same game folder as the normal launch path
+              and never had a folder of its own, so everything still opens through the
+              Java path, which was always the default.
 
             The APKs are split per CPU architecture. The build is debug-key signed, so
             uninstall any previous build with the same package id before installing.
