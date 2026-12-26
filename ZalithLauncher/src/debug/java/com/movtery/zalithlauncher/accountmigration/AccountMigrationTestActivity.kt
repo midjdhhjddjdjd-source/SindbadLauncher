@@ -188,6 +188,13 @@ class AccountMigrationTestActivity : AppCompatActivity() {
                 ?: return "RESULT FAIL stage=launch the migrated account is gone"
             AccountsManager.setCurrentAccount(migrated)
             log("stage=launch account=${migrated.username} version=$launchVersion")
+            // 渲染器子系统必须先初始化并选定一个，否则 GameLaunchFlow 直接报 Uninitialized renderer
+            com.movtery.zalithlauncher.game.renderer.Renderers.init()
+            val renderers = com.movtery.zalithlauncher.game.renderer.Renderers.getRenderers()
+            val chosen = renderers.firstOrNull { it.getRendererId() == "opengles3" } ?: renderers.firstOrNull()
+            if (chosen == null) return "RESULT FAIL stage=launch no renderer available"
+            com.movtery.zalithlauncher.setting.RendererSettings.renderer.save(chosen.getUniqueIdentifier())
+            log("stage=renderer id=${chosen.getRendererId()}")
             VersionsManager.refresh("account-migration-test")
             var version = VersionsManager.loadVersion(
                 com.movtery.zalithlauncher.game.path.getGameHome(), launchVersion
