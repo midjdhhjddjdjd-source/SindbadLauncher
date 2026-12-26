@@ -20,6 +20,58 @@ import static org.lwjgl.system.MemoryUtil.*;
 
 public class SDLInit {
 
+    static {
+        // CallbackBridge 的 native 在 libpojavexec.so 里。平时是 GLFW 的静态块把它装进 JVM 的，
+        // 但走 SDL3 路径时 GLFW 可能一次都没初始化过，SDL_Init 里那句
+        // CallbackBridge.nativeNotifyLauncher 就会抛 UnsatisfiedLinkError（26.4 上正是这样）。
+        // 这里自己保证它先被加载一次；失败不抛，交给后面那行照常报错。
+        try {
+            System.loadLibrary("pojavexec");
+        } catch (Throwable ignored) {
+        }
+        // SDL3 的 SDL_Init 会先检查"主函数是否就绪"，没有就报
+        // "Application didn't initialize properly, did you include SDL_main.h"。
+        // 我们从 JVM 里驱动 SDL，没有 SDL_main，所以先自己声明就绪。
+        // 我们的绑定没有包 SDL_SetMainReady，按符号地址调用（和 harness 里做法一致）。
+        try {
+            long mainReady = SDL.getLibrary().getFunctionAddress("SDL_SetMainReady");
+            if (mainReady != 0L) {
+                invokeV(mainReady);
+            }
+        } catch (Throwable ignored) {
+        }
+        // 游戏 JVM 里这份 libSDL3 是 LWJGL 用 dlopen 打开的：没有 JNI_OnLoad，所以既没有
+        // JavaVM，也没有 activity 类和窗口，SDL_Init 会在 native 里 SIGSEGV
+        // （26.4.1 实测 libSDL3.so+0x1fa539）。启动器侧把这四个指针作为 -Dsindbad.inject.*
+        // 传进这个 JVM，这里在第一次 SDL 调用之前注入进去。
+        // 用反射调用应用侧的 SdlPointers：本模块编译时不依赖 app 模块。
+        try {
+            String vm = System.getProperty("sindbad.inject.vm");
+            String clazz = System.getProperty("sindbad.inject.clazz");
+            String activity = System.getProperty("sindbad.inject.activity");
+            String window = System.getProperty("sindbad.inject.window");
+            if (vm != null && clazz != null) {
+                long fnJni = SDL.getLibrary().getFunctionAddress("SDL_Android_InjectJNI");
+                long fnWin = SDL.getLibrary().getFunctionAddress("SDL_Android_InjectWindow");
+                Class<?> pointers = Class.forName("com.movtery.zalithlauncher.game.sdl.SdlPointers");
+                Object instance = pointers.getField("INSTANCE").get(null);
+                java.lang.reflect.Method injectJni = pointers.getMethod(
+                        "nativeInjectJni", long.class, long.class, long.class, long.class);
+                int jniRc = (Integer) injectJni.invoke(instance, fnJni, Long.parseLong(vm),
+                        Long.parseLong(clazz), activity == null ? 0L : Long.parseLong(activity));
+                int winRc = -1;
+                if (fnWin != 0L && window != null) {
+                    java.lang.reflect.Method injectWindow = pointers.getMethod(
+                            "nativeInjectWindow", long.class, long.class);
+                    winRc = (Integer) injectWindow.invoke(instance, fnWin, Long.parseLong(window));
+                }
+                System.err.println("[Sindbad] SDL inject from SDLInit: jni=" + jniRc + " window=" + winRc);
+            }
+        } catch (Throwable t) {
+            System.err.println("[Sindbad] SDL inject from SDLInit failed: " + t);
+        }
+    }
+
     /** Contains the function pointers loaded from {@code SDL.getLibrary()}. */
     public static final class Functions {
 
