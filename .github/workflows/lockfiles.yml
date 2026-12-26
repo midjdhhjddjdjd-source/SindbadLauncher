@@ -11,6 +11,9 @@ on:
         description: 'true = regenerate the lockfiles and upload them instead of only checking'
         required: false
         default: 'false'
+  push:
+    branches:
+      - 'lockfiles'
 
 permissions:
   contents: read
