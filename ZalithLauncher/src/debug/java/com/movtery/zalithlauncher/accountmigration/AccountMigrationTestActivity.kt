@@ -196,9 +196,14 @@ class AccountMigrationTestActivity : AppCompatActivity() {
             com.movtery.zalithlauncher.setting.RendererSettings.renderer.save(chosen.getUniqueIdentifier())
             log("stage=renderer id=${chosen.getRendererId()}")
             VersionsManager.refresh("account-migration-test")
-            var version = VersionsManager.loadVersion(
-                com.movtery.zalithlauncher.game.path.getGameHome(), launchVersion
-            ) ?: VersionsManager.versions.value.firstOrNull { it.getVersionName() == launchVersion }
+            // 刚装完的版本可能还没有可解析的 version.json：loadVersion 会抛 NPE，
+            // 这时退回版本列表里那一条（SDL 版本测试也是这么兜的）
+            fun findVersion() = runCatching {
+                VersionsManager.loadVersion(
+                    com.movtery.zalithlauncher.game.path.getGameHome(), launchVersion
+                )
+            }.getOrNull() ?: VersionsManager.versions.value.firstOrNull { it.getVersionName() == launchVersion }
+            var version = findVersion()
             if (version == null) {
                 // 镜像里是干净安装：先装一份，和 SDL 版本测试走同一条安装路径
                 log("stage=install version=$launchVersion")
@@ -206,9 +211,7 @@ class AccountMigrationTestActivity : AppCompatActivity() {
                     return "RESULT FAIL stage=launch could not install $launchVersion"
                 }
                 VersionsManager.refresh("account-migration-test")
-                version = VersionsManager.loadVersion(
-                    com.movtery.zalithlauncher.game.path.getGameHome(), launchVersion
-                ) ?: VersionsManager.versions.value.firstOrNull { it.getVersionName() == launchVersion }
+                version = findVersion()
             }
             if (version == null) return "RESULT FAIL stage=launch version $launchVersion not installed"
             GameLaunchFlow(lifecycleScope).launch(
