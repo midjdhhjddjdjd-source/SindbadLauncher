@@ -160,4 +160,23 @@ if [ -z "$GAME_PID" ]; then
   exit 1
 fi
 echo "game process alive at the end: pid $GAME_PID"
-echo "RESULT OK version $VERSION launched with renderer $RENDERER"
+
+# 最后一环，也是最关键的一环：渲染器自己的证明行。
+# 上面每一条都能过，而渲染器可能从来没建过 context、从来没画过一帧。
+PROOF_CONTEXT=$(grep -a 'PROOF context=' logcat.txt | tail -1 || true)
+PROOF_FRAMES=$(grep -a 'PROOF frames=' logcat.txt | tail -1 || true)
+if [ -z "$PROOF_CONTEXT" ]; then
+  echo "RESULT FAIL no PROOF context line from the game process: the renderer never created a GL context"
+  exit 1
+fi
+echo "renderer proof: $PROOF_CONTEXT"
+if printf '%s' "$PROOF_CONTEXT" | grep -q 'context=unresolved'; then
+  echo "RESULT FAIL the proof line could not read GL_VERSION: GL was never current"
+  exit 1
+fi
+if [ -z "$PROOF_FRAMES" ]; then
+  echo "RESULT FAIL no PROOF frames line: no frame was ever swapped"
+  exit 1
+fi
+echo "renderer proof: $PROOF_FRAMES"
+echo "RESULT OK version $VERSION launched with renderer $RENDERER (context and frames verified)"

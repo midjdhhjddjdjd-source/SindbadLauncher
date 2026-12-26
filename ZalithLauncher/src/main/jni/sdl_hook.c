@@ -264,12 +264,42 @@ static EGLBoolean proxyEglChooseConfig(EGLDisplay dpy, const EGLint *attrib_list
     return fallbackResult;
 }
 
+// 冒烟测试的证明行：只认下面两行日志。
+// context= 是驱动真正给到的 GL 版本字符串，不是我们请求的版本；
+// frames= 证明交换链在走，而不是一个冻住的窗口。
+// 没有这两行，测试只能说“JVM 起来了”，不能说“渲染器跑起来了”。
+static int sProofFrames = 0;
+static bool sProofContextLogged = false;
+
+static void logSwapProof(void) {
+    if (!sProofContextLogged) {
+        sProofContextLogged = true;
+        typedef const unsigned char *(*glGetString_t)(unsigned int);
+        glGetString_t getString = (glGetString_t) dlsym(RTLD_DEFAULT, "glGetString");
+        // 0x1F02 == GL_VERSION；取不到说明当前没有真正生效的 GL context
+        const char *version = getString != NULL ? (const char *) getString(0x1F02) : NULL;
+        const char *renderer = getenv("POJAV_RENDERER");
+        const char *glLib = getenv("SDL_OPENGL_LIBRARY");
+        const char *eglLib = getenv("SDL_EGL_LIBRARY");
+        LOG_TO_I("PROOF context=%s renderer=%s gl_lib=%s egl_lib=%s",
+                 version != NULL ? version : "unresolved",
+                 renderer != NULL ? renderer : "?",
+                 glLib != NULL ? glLib : "?",
+                 eglLib != NULL ? eglLib : "?");
+    }
+    sProofFrames++;
+    if (sProofFrames == 60) {
+        LOG_TO_I("PROOF frames=%d", sProofFrames);
+    }
+}
+
 static EGLBoolean proxyEglSwapBuffers(EGLDisplay dpy, void *surface) {
     if (sOrigEglSwapBuffers == NULL) {
         LOG_TO_E("SDL_Hook: eglSwapBuffers was not resolved");
         return 0;
     }
     calculateFPS();
+    logSwapProof();
     return sOrigEglSwapBuffers(dpy, surface);
 }
 

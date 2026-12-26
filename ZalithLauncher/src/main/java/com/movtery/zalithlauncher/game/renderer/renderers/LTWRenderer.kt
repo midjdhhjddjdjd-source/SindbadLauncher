@@ -56,5 +56,4 @@ object LTWRenderer : RendererInterface {
 
     override fun getRendererLibrary(): String = "libltw.so"
 
-    override fun getRendererEGL(): String = "libltw.so"
 }
