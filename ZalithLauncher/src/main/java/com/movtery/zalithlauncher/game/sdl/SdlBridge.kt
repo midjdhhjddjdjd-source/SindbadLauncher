@@ -79,6 +79,7 @@ object SdlBridge {
         if (jniReady) {
             return true
         }
+        loadSdlLibrary()
         SDL.setupJNI()
         jniReady = true
 
@@ -91,6 +92,36 @@ object SdlBridge {
         val devicesSynced = SDLControllerManager.pollInputDevicesSafely("jni-setup")
         Logger.info(TAG, "Input devices synced after SDL JNI setup: $devicesSynced")
         return true
+    }
+
+    private var sdlLibraryLoaded = false
+
+    /**
+     * 通过 JVM 把这份 libSDL3 载入一次，让 ART 调用它的 JNI_OnLoad。
+     *
+     * 游戏 JVM 里 LWJGL 是用 dlopen 打开 libSDL3 的（-Dorg.lwjgl.sdl.libname 指到 APK 的
+     * lib/x86_64/libSDL3.so），dlopen 不会调用 JNI_OnLoad，于是这份 SDL 既没有 JavaVM，
+     * 也没有把 nativeSetupJNI 之类的 JNI 方法注册给 org.libsdl.app 的类；
+     * 结果就是 setupJNI 抛 "No implementation found"，随后 SDL_Init 在 native 里
+     * 以 SIGSEGV 结束（26.4.1 上实测：libSDL3.so+0x1fa539）。
+     * System.load 走 ART 的 LoadNativeLibrary，它会显式 dlsym 并调用 JNI_OnLoad，
+     * 即使同一路径已经被 dlopen 过也一样，所以这里先载一次就够了。
+     */
+    private fun loadSdlLibrary() {
+        if (sdlLibraryLoaded) return
+        sdlLibraryLoaded = true
+        val explicit = System.getProperty("org.lwjgl.sdl.libname")
+        try {
+            if (!explicit.isNullOrEmpty()) {
+                System.load(explicit)
+                Logger.info(TAG, "libSDL3 loaded through the JVM: $explicit")
+            } else {
+                System.loadLibrary("SDL3")
+                Logger.info(TAG, "libSDL3 loaded through the JVM: libSDL3.so")
+            }
+        } catch (t: Throwable) {
+            Logger.warning(TAG, "libSDL3 JVM load failed; SDL JNI natives may stay unregistered", t)
+        }
     }
 
     /**
