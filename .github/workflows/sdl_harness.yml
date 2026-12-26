@@ -154,6 +154,14 @@ jobs:
             && { echo "RESULT FAIL host still references org.libsdl"; exit 1; } \
             || echo "host package: git.mojo.sdl only"
 
+      - name: Build the LTW renderer (libltw.so, x86_64)
+        # LTW 的桌面 GL → GLES 转换层，源码固定在 MojoLauncher/LTW 的提交上（ci/build-ltw.sh）。
+        # 模拟器上它撞的是同一个 ES 3.0 墙，这里要的是"装得上、跑得起来、画不出也说实话"。
+        run: |
+          chmod +x ci/build-ltw.sh
+          ci/build-ltw.sh x86_64
+          ls -l ZalithLauncher/src/main/jniLibs/x86_64/libltw.so
+
       - name: Build the native SDL3 test library
         # only the native probe links against the MojoSDL headers; the version
         # test launches the real game and needs none of it
