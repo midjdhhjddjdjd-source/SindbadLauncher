@@ -1,3 +1,12 @@
+/*
+ * IMPORTANT for anyone reading this later: the game-side libSDL3 must be loaded
+ * only by ART's System.loadLibrary in the :game process. Anything that dlopen()s
+ * the APK copy first - our old loadSdlApis() diagnostic did exactly that - creates
+ * the mapping without JNI_OnLoad, so SDL's Java layer never gets a JavaVM and the
+ * game dies with "Failed, there is no JavaVM" inside libSDL3. With this file as
+ * upstream ships it, there is one mapping, ART registers it, and 26.4.1 runs
+ * (run 51986975917).
+ */
 // SDL JNI_OnLoad isolation for the embedded game JVM.
 // Reference: https://github.com/AngelAuraMC/Amethyst-Android/commit/e4c79084d
 
