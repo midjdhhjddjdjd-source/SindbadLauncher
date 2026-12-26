@@ -245,7 +245,7 @@ object MobileGluesRenderer : ConfigurableRenderer {
 
     override fun getRendererName(): String = "MobileGlues"
 
-    override fun getRendererSummary(): String = "OpenGL 4.0"
+    override fun getRendererSummary(): String = "OpenGL 4.0 · 26.4 experimental"
 
     override fun getMinMCVersion(config: ResolvedRendererConfig?): String? =
         // 关闭 SFPEW 兼容层后，1.17 之前的版本无法获得 FPE 支持
