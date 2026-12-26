@@ -44,6 +44,17 @@ were.
   download service. LGPL-3.0 code is combined here under GPL-3.0, which the LGPL
   permits; the ported file keeps a header naming the source, revision and changes.
 
+- LTW, Large Thin Wrapper (https://github.com/MojoLauncher/LTW), LGPL-3.0,
+  commit ec0e899247bf79e93159c9e63e01cad2a54449d4. MojoLauncher's desktop OpenGL
+  3.3 to OpenGL ES translator, built unmodified by `ci/build-ltw.sh` into
+  `libltw.so` for every ABI we ship and exposed as the `opengles3_ltw` renderer
+  (`LTWRenderer.kt`). It carries its own notice ("Copyright (c) 2025 artDev,
+  SerpentSpirale, CADIndie. For use under LGPL-3.0"), and its tree vendors Mesa's
+  shader compiler (glsl_optimizer, MIT) and virglrenderer's vgpu_shaderconv (MIT),
+  whose notices travel with the built library. LGPL-3.0 code is combined here
+  under GPL-3.0, which the LGPL permits; the source of that exact commit is
+  fetchable from the URL above, and `ci/build-ltw.sh` pins it.
+
 ## Source
 
 The source for this build is this repository, at the commit the release was built

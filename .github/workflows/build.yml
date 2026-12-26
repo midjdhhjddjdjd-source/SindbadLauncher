@@ -182,6 +182,14 @@ jobs:
           # 先留下列表再判红：失败的样子和失败本身一样重要
           exit $status
 
+      - name: Build the LTW renderer (libltw.so)
+        # LTW 是 MojoLauncher 的桌面 GL 3.3 → GLES 转换层（LGPL-3.0）。源码不随仓库走：
+        # 这里按 ci/build-ltw.sh 里固定的提交从上游取下来，用 NDK 编成本架构的 libltw.so
+        # 放进 jniLibs，APK 里带的就是这个提交编出来的东西。
+        run: |
+          chmod +x ci/build-ltw.sh
+          ci/build-ltw.sh "${{ matrix.arch }}"
+
       - name: Build APK for ${{ matrix.arch }}
         run: |
           chmod +x gradlew
