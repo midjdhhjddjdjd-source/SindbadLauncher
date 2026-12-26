@@ -1,0 +1,92 @@
+name: Upstream Horizon check (no publish)
+
+# Question this answers: is the dead horizon-client test target ours or upstream's?
+# Clones GoyDevv/Horizon-Android at a pinned commit with no Sindbad changes and runs the same
+# clippy command our lint job runs. Artifact only; nothing is pushed anywhere.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'upstream commit to test'
+        required: true
+        default: '2b8f86b'
+  push:
+    branches:
+      - 'upstream-check'
+
+permissions:
+  contents: read
+
+jobs:
+  upstream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Clone upstream at the pinned commit
+        run: |
+          set -e
+          commit="${{ inputs.commit || '2b8f86b' }}"
+          git clone --filter=blob:none https://github.com/GoyDevv/Horizon-Android.git upstream
+          cd upstream
+          git checkout "$commit"
+          echo "checked out $(git rev-parse HEAD) $(git log -1 --format=%s)"
+
+      - name: Host packages the workspace links against
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libudev-dev
+
+      - name: Setup Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+          cargo --version
+
+      - name: cargo clippy --workspace --all-targets (untouched upstream)
+        continue-on-error: true
+        run: |
+          set +e
+          cd upstream
+          out="$GITHUB_WORKSPACE/upstream-clippy.txt"
+          cargo clippy --workspace --all-targets > /tmp/clippy.log 2>&1
+          rc=$?
+          echo "exit=$rc" > "$out"
+          echo "--- error kinds" >> "$out"
+          grep -E '^error' /tmp/clippy.log | sort | uniq -c | sort -rn | head -30 >> "$out"
+          echo "--- crates that failed to compile" >> "$out"
+          grep -oE 'could not compile `[^`]+`' /tmp/clippy.log | sort -u >> "$out"
+          echo "--- the sign_form / wood_type / FlatSettings / tempfile findings, if any" >> "$out"
+          grep -nE 'sign_form|wood_type|add_mod_signs|SignForm|FlatSettings|tempfile|file not found for module' /tmp/clippy.log | head -40 >> "$out"
+          cp /tmp/clippy.log "$GITHUB_WORKSPACE/upstream-clippy-full.log"
+          exit 0
+
+      - name: cargo build --workspace (does the library build there)
+        continue-on-error: true
+        run: |
+          set +e
+          cd upstream
+          cargo build --workspace > /tmp/build.log 2>&1
+          echo "cargo build --workspace exit=$?" >> "$GITHUB_WORKSPACE/upstream-clippy.txt"
+          exit 0
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Upstream Horizon check"
+            echo
+            cat upstream-clippy.txt 2>/dev/null || echo "(no report)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-check
+          path: |
+            upstream-clippy.txt
+            upstream-clippy-full.log
+          if-no-files-found: warn
