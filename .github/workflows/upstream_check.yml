@@ -51,7 +51,10 @@ jobs:
           set +e
           cd upstream
           out="$GITHUB_WORKSPACE/upstream-clippy.txt"
-          cargo clippy --workspace --all-targets > /tmp/clippy.log 2>&1
+          # Upstream's own tree fails on a deny-level lint before clippy ever reaches the test
+          # target, so allow exactly that one lint here: the question is whether THEIR test
+          # target compiles, not whether their tree is lint-clean.
+          cargo clippy --workspace --all-targets --keep-going -- -A clippy::absurd_extreme_comparisons > /tmp/clippy.log 2>&1
           rc=$?
           echo "exit=$rc" > "$out"
           echo "--- error kinds" >> "$out"
@@ -70,6 +73,9 @@ jobs:
           cd upstream
           cargo build --workspace > /tmp/build.log 2>&1
           echo "cargo build --workspace exit=$?" >> "$GITHUB_WORKSPACE/upstream-clippy.txt"
+          echo "--- build error kinds" >> "$GITHUB_WORKSPACE/upstream-clippy.txt"
+          grep -E '^error' /tmp/build.log | sort | uniq -c | sort -rn | head -20 >> "$GITHUB_WORKSPACE/upstream-clippy.txt"
+          cp /tmp/build.log "$GITHUB_WORKSPACE/upstream-build-full.log"
           exit 0
 
       - name: Summary
@@ -89,4 +95,5 @@ jobs:
           path: |
             upstream-clippy.txt
             upstream-clippy-full.log
+            upstream-build-full.log
           if-no-files-found: warn
