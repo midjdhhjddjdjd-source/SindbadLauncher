@@ -44,7 +44,8 @@ public class SDLInit {
         // JavaVM，也没有 activity 类和窗口，SDL_Init 会在 native 里 SIGSEGV
         // （26.4.1 实测 libSDL3.so+0x1fa539）。启动器侧把这四个指针作为 -Dsindbad.inject.*
         // 传进这个 JVM，这里在第一次 SDL 调用之前注入进去。
-        // 用反射调用应用侧的 SdlPointers：本模块编译时不依赖 app 模块。
+        // 走同包的 SdlInject：游戏 JVM 的类路径里只有合并后的 LWJGL jar 和游戏自己的 jar，
+        // app 模块的类在这里是 ClassNotFoundException。
         try {
             String vm = System.getProperty("sindbad.inject.vm");
             String clazz = System.getProperty("sindbad.inject.clazz");
@@ -53,17 +54,12 @@ public class SDLInit {
             if (vm != null && clazz != null) {
                 long fnJni = SDL.getLibrary().getFunctionAddress("SDL_Android_InjectJNI");
                 long fnWin = SDL.getLibrary().getFunctionAddress("SDL_Android_InjectWindow");
-                Class<?> pointers = Class.forName("com.movtery.zalithlauncher.game.sdl.SdlPointers");
-                Object instance = pointers.getField("INSTANCE").get(null);
-                java.lang.reflect.Method injectJni = pointers.getMethod(
-                        "nativeInjectJni", long.class, long.class, long.class, long.class);
-                int jniRc = (Integer) injectJni.invoke(instance, fnJni, Long.parseLong(vm),
-                        Long.parseLong(clazz), activity == null ? 0L : Long.parseLong(activity));
+                int jniRc = SdlInject.nativeInjectJni(
+                        fnJni, Long.parseLong(vm), Long.parseLong(clazz),
+                        activity == null ? 0L : Long.parseLong(activity));
                 int winRc = -1;
                 if (fnWin != 0L && window != null) {
-                    java.lang.reflect.Method injectWindow = pointers.getMethod(
-                            "nativeInjectWindow", long.class, long.class);
-                    winRc = (Integer) injectWindow.invoke(instance, fnWin, Long.parseLong(window));
+                    winRc = SdlInject.nativeInjectWindow(fnWin, Long.parseLong(window));
                 }
                 System.err.println("[Sindbad] SDL inject from SDLInit: jni=" + jniRc + " window=" + winRc);
             }
