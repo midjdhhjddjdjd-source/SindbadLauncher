@@ -35,6 +35,7 @@ import com.movtery.zalithlauncher.components.InstallableItem
 import com.movtery.zalithlauncher.components.UnpackComponentsTask
 import com.movtery.zalithlauncher.components.lwjgl.LwjglOnDemand
 import com.movtery.zalithlauncher.context.GlobalContext
+import com.movtery.zalithlauncher.game.sdl.SdlBridge
 import com.movtery.zalithlauncher.game.multirt.Runtime
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.path.getGameHome
@@ -384,6 +385,10 @@ abstract class Launcher(
 
         // LWJGL 的 natives 目录里不再放第二份 libSDL3.so：SDK 那份就在 APK 的 lib/ 里，直接指过去
         args.add("-Dorg.lwjgl.sdl.libname=${PathManager.DIR_NATIVE_LIB}/libSDL3.so")
+
+        // 游戏 JVM 里那份 libSDL3 由 LWJGL dlopen 打开，没有 JavaVM、activity 类和窗口；
+        // 指针只有启动器侧拿得到，这里交给游戏 JVM 注入（见 SdlBridge.injectIntoGameSdl）
+        args.addAll(SdlBridge.sdlPointerArguments())
 
         // Our spirv-cross is compiled shared, so it gets named shared.
         args.add("-Dorg.lwjgl.spvc.libname=spirv-cross-c-shared")

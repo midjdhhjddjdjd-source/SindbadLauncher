@@ -79,6 +79,10 @@ object SdlBridge {
         if (jniReady) {
             return true
         }
+        if (injectIntoGameSdl()) {
+            jniReady = true
+            return true
+        }
         loadSdlLibrary()
         SDL.setupJNI()
         jniReady = true
@@ -92,6 +96,53 @@ object SdlBridge {
         val devicesSynced = SDLControllerManager.pollInputDevicesSafely("jni-setup")
         Logger.info(TAG, "Input devices synced after SDL JNI setup: $devicesSynced")
         return true
+    }
+
+    private var injectTried = false
+
+    /**
+     * 游戏 JVM 里这份 libSDL3 由 LWJGL dlopen 打开，没有 JNI_OnLoad，也就没有 JavaVM、
+     * activity 类和窗口；它的 JNI 前缀是 git_mojo_sdl，org.libsdl.app 的类永远绑不上。
+     * 启动器侧已经把四个指针作为 -Dsindbad.inject.* 传进来，这里按补丁导出的两个入口注入。
+     */
+    private fun injectIntoGameSdl(): Boolean {
+        if (injectTried) return false
+        injectTried = true
+        val vm = System.getProperty("sindbad.inject.vm")?.toLongOrNull() ?: 0L
+        val clazz = System.getProperty("sindbad.inject.clazz")?.toLongOrNull() ?: 0L
+        val activity = System.getProperty("sindbad.inject.activity")?.toLongOrNull() ?: 0L
+        val window = System.getProperty("sindbad.inject.window")?.toLongOrNull() ?: 0L
+        if (vm == 0L || clazz == 0L) {
+            return false
+        }
+        val library = org.lwjgl.sdl.SDL.getLibrary()
+        val fnJni = library.getFunctionAddress("SDL_Android_InjectJNI")
+        val fnWin = library.getFunctionAddress("SDL_Android_InjectWindow")
+        if (fnJni == 0L) {
+            Logger.warning(TAG, "this libSDL3 does not export SDL_Android_InjectJNI, falling back to the Java host path")
+            return false
+        }
+        val jniRc = runCatching { SdlPointers.nativeInjectJni(fnJni, vm, clazz, activity) }
+            .getOrElse {
+                Logger.warning(TAG, "nativeInjectJni failed", it)
+                -1
+            }
+        val winRc = if (fnWin != 0L && window != 0L) {
+            runCatching { SdlPointers.nativeInjectWindow(fnWin, window) }.getOrElse { -1 }
+        } else {
+            -1
+        }
+        Logger.info(TAG, "injected into the game JVM's libSDL3: jni=$jniRc window=$winRc")
+        return jniRc == 0
+    }
+
+    /**
+     * 启动器侧：把游戏 JVM 需要的四个指针变成 -D 参数。拿不到就返回空列表。
+     */
+    @JvmStatic
+    fun sdlPointerArguments(): List<String> {
+        val activity = activityRef?.get() ?: return emptyList()
+        return SdlPointers.arguments(activity, currentSurface)
     }
 
     private var sdlLibraryLoaded = false

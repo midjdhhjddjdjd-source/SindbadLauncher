@@ -341,3 +341,69 @@ JNIEXPORT jint JNICALL Java_com_oracle_dalvik_VMLauncher_launchJVM(JNIEnv *env, 
     LOG_TO_D("Free done");
     return res;
 }
+
+/* Sindbad: the same four values and the same two injected SDL entry points as the harness
+ * copies above, for the production game launch. The launcher process computes the pointers
+ * and hands them to the game JVM as -Dsindbad.inject.*; the game JVM calls
+ * nativeInjectJni/nativeInjectWindow against its own copy of libSDL3. */
+JNIEXPORT jlong JNICALL Java_com_movtery_zalithlauncher_game_sdl_SdlPointers_nativeJavaVM(
+        JNIEnv *env, jobject thiz) {
+    if (sindbad_android_vm == NULL && env != NULL) {
+        if ((*env)->GetJavaVM(env, &sindbad_android_vm) != JNI_OK) {
+            return 0;
+        }
+    }
+    return (jlong)(intptr_t)sindbad_android_vm;
+}
+
+JNIEXPORT jlong JNICALL Java_com_movtery_zalithlauncher_game_sdl_SdlPointers_nativeGlobalRef(
+        JNIEnv *env, jobject thiz, jobject object) {
+    if (env == NULL || object == NULL) {
+        return 0;
+    }
+    return (jlong)(intptr_t)(*env)->NewGlobalRef(env, object);
+}
+
+JNIEXPORT jlong JNICALL Java_com_movtery_zalithlauncher_game_sdl_SdlPointers_nativeWindowFromSurface(
+        JNIEnv *env, jobject thiz, jobject surface) {
+    static sindbad_anw_from_surface_fn from_surface = NULL;
+
+    if (env == NULL || surface == NULL) {
+        return 0;
+    }
+    if (from_surface == NULL) {
+        void *handle = dlopen("libandroid.so", RTLD_NOW | RTLD_LOCAL);
+        if (handle == NULL) {
+            return 0;
+        }
+        from_surface = (sindbad_anw_from_surface_fn)dlsym(handle, "ANativeWindow_fromSurface");
+        if (from_surface == NULL) {
+            return 0;
+        }
+    }
+    return (jlong)(intptr_t)from_surface(env, surface);
+}
+
+JNIEXPORT jint JNICALL Java_com_movtery_zalithlauncher_game_sdl_SdlPointers_nativeInjectJni(
+        JNIEnv *env, jobject thiz, jlong fn, jlong vm, jlong activityClass, jlong activity) {
+    sindbad_inject_jni_fn call = (sindbad_inject_jni_fn)(intptr_t)fn;
+    __android_log_print(ANDROID_LOG_INFO, "SdlPointers",
+                        "nativeInjectJni fn=%p vm=%p class=%p activity=%p",
+                        (void *)call, (void *)(intptr_t)vm, (void *)(intptr_t)activityClass,
+                        (void *)(intptr_t)activity);
+    if (call == NULL || vm == 0) {
+        return -100;
+    }
+    return call((JavaVM *)(intptr_t)vm, (jobject)(intptr_t)activityClass, (jobject)(intptr_t)activity);
+}
+
+JNIEXPORT jint JNICALL Java_com_movtery_zalithlauncher_game_sdl_SdlPointers_nativeInjectWindow(
+        JNIEnv *env, jobject thiz, jlong fn, jlong window) {
+    sindbad_inject_window_fn call = (sindbad_inject_window_fn)(intptr_t)fn;
+    __android_log_print(ANDROID_LOG_INFO, "SdlPointers", "nativeInjectWindow fn=%p window=%p",
+                        (void *)call, (void *)(intptr_t)window);
+    if (call == NULL || window == 0) {
+        return -100;
+    }
+    return call((void *)(intptr_t)window);
+}
