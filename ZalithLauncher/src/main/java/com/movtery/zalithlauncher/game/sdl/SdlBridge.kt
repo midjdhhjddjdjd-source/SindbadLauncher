@@ -115,9 +115,8 @@ object SdlBridge {
         if (vm == 0L || clazz == 0L) {
             return false
         }
-        val library = org.lwjgl.sdl.SDL.getLibrary()
-        val fnJni = library.getFunctionAddress("SDL_Android_InjectJNI")
-        val fnWin = library.getFunctionAddress("SDL_Android_InjectWindow")
+        val fnJni = sdlFunctionAddress("SDL_Android_InjectJNI")
+        val fnWin = sdlFunctionAddress("SDL_Android_InjectWindow")
         if (fnJni == 0L) {
             Logger.warning(TAG, "this libSDL3 does not export SDL_Android_InjectJNI, falling back to the Java host path")
             return false
@@ -134,6 +133,22 @@ object SdlBridge {
         }
         Logger.info(TAG, "injected into the game JVM's libSDL3: jni=$jniRc window=$winRc")
         return jniRc == 0
+    }
+
+    /**
+     * 按名字取游戏 JVM 这份 libSDL3 里的符号地址。用反射而不是直接引用 org.lwjgl.sdl.SDL：
+     * 合并后的 LWJGL jar 是资源，不在 app 模块的编译类路径上，直接写会在编译期报错。
+     */
+    private fun sdlFunctionAddress(name: String): Long {
+        return try {
+            val sdl = Class.forName("org.lwjgl.sdl.SDL")
+            val library = sdl.getMethod("getLibrary").invoke(null)
+            val lookup = library.javaClass.getMethod("getFunctionAddress", CharSequence::class.java)
+            lookup.invoke(library, name) as Long
+        } catch (t: Throwable) {
+            Logger.warning(TAG, "could not look up $name in the game JVM's libSDL3", t)
+            0L
+        }
     }
 
     /**
