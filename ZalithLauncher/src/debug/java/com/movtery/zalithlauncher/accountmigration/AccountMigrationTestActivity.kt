@@ -56,6 +56,9 @@ class AccountMigrationTestActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 直接启动的 Activity 不走 MainActivity，通知渠道也就没人建；:game 里的前台服务
+        // 拿不到渠道会抛 Bad notification for startForeground，进程在 JLI 之前就死了
+        runCatching { com.movtery.zalithlauncher.notification.NotificationManager.initManager(this) }
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) { runStages() }
             log(result)
