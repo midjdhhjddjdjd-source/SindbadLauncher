@@ -75,7 +75,8 @@ HS_DIR="/storage/emulated/0/Android/data/com.sindbad.launcher.app.debug/files/.m
 adb shell "cat $HS_DIR/hs_err_pid*.log" > hs_err.log 2>/dev/null || true
 if [ ! -s hs_err.log ]; then
   # 启动器现在把 -XX:ErrorFile 指到应用私有目录，run-as 能读到
-  adb shell run-as com.sindbad.launcher.app.debug "cat files/hs_err_*.log" > hs_err.log 2>/dev/null || true
+  # 通配符必须在 run-as 的 shell 里展开，外面那层展开不了（run-as 的工作目录也不是 data 目录）
+  adb shell "run-as com.sindbad.launcher.app.debug sh -c 'cat /data/data/com.sindbad.launcher.app.debug/files/hs_err_*.log'" > hs_err.log 2>/dev/null || true
 fi
 if [ -s hs_err.log ]; then
   cp hs_err.log "hs_err-$(date +%s).log" 2>/dev/null || true
