@@ -2,10 +2,11 @@ name: Fork Release
 
 # Fork-only workflow: builds the Release variant and attaches the per-architecture
 # APKs to a GitHub release, so they can be downloaded without signing in.
-# One build goes out on every release: the offline build with the Java runtimes
-# inside the APK. The light variant is retired: its on-demand Java download never
-# worked on a real device (the runtime was never offered for install), so releases
-# no longer ship it. Old releases keep their light APKs untouched.
+# Two builds go out on every release, five ABIs each: the offline build with the
+# Java runtimes inside the APK, and the light build that downloads the runtime on
+# first launch. Whether the light variant should keep shipping is a product
+# decision that belongs to Moza, not a side effect of a build change, so it stays
+# in the release until he decides otherwise.
 # Upstream's own release pipeline (release_ci.yml) is left untouched.
 
 on:
@@ -34,8 +35,21 @@ jobs:
       LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
 
 
+  build_light:
+    uses: ./.github/workflows/build.yml
+    with:
+      variant: Release
+      runtime_mode: download
+    secrets:
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      SINDBAD_KEYSTORE_B64: ${{ secrets.SINDBAD_KEYSTORE_B64 }}
+      OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+      LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
+
   publish:
-    needs: [build_offline]
+    needs: [build_offline, build_light]
     runs-on: ubuntu-latest
 
     steps:
