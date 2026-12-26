@@ -23,6 +23,10 @@ on:
         description: 'release = MojoLauncher justicia-h2 shipped libs, source = build MojoSDL ourselves'
         required: false
         default: 'source'
+      mojosdl_libs:
+        description: 'mojo = stage MojoSDL libSDL3/libmojoexec, stock = keep the AAR libSDL3 (JNI_OnLoad registers org.libsdl.app)'
+        required: false
+        default: 'mojo'
   push:
     branches:
       - 'sdl-harness'
@@ -83,16 +87,21 @@ jobs:
       - name: Stage MojoSDL libraries and host (release binary or our own build)
         env:
           MOJOSDL_SOURCE: ${{ github.event.inputs.mojosdl_source || 'source' }}
+          MOJOSDL_LIBS: ${{ github.event.inputs.mojosdl_libs || 'mojo' }}
         run: |
           set -euo pipefail
           mkdir -p ZalithLauncher/src/debug/jniLibs/x86_64 ZalithLauncher/src/debug/java
-          echo "mojosdl source: $MOJOSDL_SOURCE"
+          echo "mojosdl source: $MOJOSDL_SOURCE libs: $MOJOSDL_LIBS"
           if [ "$MOJOSDL_SOURCE" = "source" ]; then
             MOJOSDL_SHA=b997051f89c348168788730e732979e1af2aa995 \
             MOJOEXEC_SHA=9ec4b836e93900135bad823eaac16ebc81cf6b98 \
             bash ci/mojosdl-build.sh
-            cp mojosdl-out/libSDL3-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libSDL3.so
-            cp mojosdl-out/libmojoexec-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libmojoexec.so
+            if [ "$MOJOSDL_LIBS" = "mojo" ]; then
+              cp mojosdl-out/libSDL3-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libSDL3.so
+              cp mojosdl-out/libmojoexec-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libmojoexec.so
+            else
+              echo "keeping the AAR stock libSDL3 (JNI_OnLoad registers org.libsdl.app natives)"
+            fi
             cp -r MojoSDL/android-project/app/src/main/java/org ZalithLauncher/src/debug/java/
             # 探针的宿主不能停在 org.libsdl.app：libSDL3.so 把整张 JNI 表注册在
             # git/mojo/sdl/SDLActivity 上，只导出 nativeSetupJNI。这个脚本把模板 Java
@@ -110,8 +119,12 @@ jobs:
               https://github.com/MojoLauncher/MojoLauncher/releases/download/justicia-h2/MojoLauncher-release.apk
             rm -rf /tmp/mlx && mkdir -p /tmp/mlx
             unzip -o -q /tmp/mojolauncher.apk 'lib/x86_64/libSDL3.so' 'lib/x86_64/libmojoexec.so' -d /tmp/mlx
-            cp /tmp/mlx/lib/x86_64/libSDL3.so ZalithLauncher/src/debug/jniLibs/x86_64/libSDL3.so
-            cp /tmp/mlx/lib/x86_64/libmojoexec.so ZalithLauncher/src/debug/jniLibs/x86_64/libmojoexec.so
+            if [ "$MOJOSDL_LIBS" = "mojo" ]; then
+              cp /tmp/mlx/lib/x86_64/libSDL3.so ZalithLauncher/src/debug/jniLibs/x86_64/libSDL3.so
+              cp /tmp/mlx/lib/x86_64/libmojoexec.so ZalithLauncher/src/debug/jniLibs/x86_64/libmojoexec.so
+            else
+              echo "keeping the AAR stock libSDL3 (JNI_OnLoad registers org.libsdl.app natives)"
+            fi
             rm -rf /tmp/mojosdl-rel && git init -q /tmp/mojosdl-rel
             git -C /tmp/mojosdl-rel remote add origin https://github.com/MojoLauncher/MojoSDL.git
             git -C /tmp/mojosdl-rel fetch -q --depth 1 origin b997051f89c348168788730e732979e1af2aa995
@@ -126,7 +139,7 @@ jobs:
             echo "revision: $(git -C /tmp/mojosdl-rel rev-parse HEAD)"
           fi
           echo "=== native libs going into the debug APK"
-          sha256sum ZalithLauncher/src/debug/jniLibs/x86_64/*.so
+          sha256sum ZalithLauncher/src/debug/jniLibs/x86_64/*.so 2>/dev/null || echo '  (no MojoSDL libs staged)'
           ls -l ZalithLauncher/src/debug/jniLibs/x86_64/
           echo "=== host classes staged (git.mojo.sdl)"
           find ZalithLauncher/src/debug/java/git -name '*.java' | sort | sed 's/^/  /'
