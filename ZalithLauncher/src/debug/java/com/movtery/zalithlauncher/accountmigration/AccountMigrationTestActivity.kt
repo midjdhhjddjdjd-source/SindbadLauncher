@@ -4,6 +4,10 @@ import android.os.Bundle
 import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.movtery.zalithlauncher.BuildConfig
+import com.movtery.zalithlauncher.components.Components
+import com.movtery.zalithlauncher.components.InstallableItem
+import com.movtery.zalithlauncher.components.UnpackComponentsTask
 import com.movtery.zalithlauncher.database.AppDatabase
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
@@ -214,6 +218,15 @@ class AccountMigrationTestActivity : AppCompatActivity() {
                 version = findVersion()
             }
             if (version == null) return "RESULT FAIL stage=launch version $launchVersion not installed"
+            // 直接启动的 Activity 不会跑开机那一屏，组件从来没解包过；缺 cacio-agent 时 JVM 直接拒绝启动
+            Components.entries.forEach { component ->
+                if (component.onDemandInLight && !BuildConfig.BUNDLED_RUNTIMES) return@forEach
+                val task = UnpackComponentsTask(this, component)
+                if (task.checkState() != InstallableItem.State.FINISHED) {
+                    task.run()
+                    log("stage=component name=${component.component} unpacked=${task.checkState()}")
+                }
+            }
             GameLaunchFlow(lifecycleScope).launch(
                 context = this,
                 version = version,
