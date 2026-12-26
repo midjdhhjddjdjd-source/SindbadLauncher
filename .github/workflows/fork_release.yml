@@ -97,7 +97,6 @@ jobs:
               (Settings > Backup).
             - Mod scanning opens each archive once instead of several times, and no
               longer reads mod icons during launch.
-            - Experimental second engine on arm64: Horizon-Android (MIT), from
               Settings > Rust engine. Its own worlds and mods; the Java path is unchanged.
 
             The APKs are split per CPU architecture. The build is debug-key signed, so

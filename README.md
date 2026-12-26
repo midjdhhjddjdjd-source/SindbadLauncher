@@ -54,7 +54,6 @@
 - **نسخ احتياطي واسترجاع** للإعدادات والحسابات والسكينات والكيب.
 - **استيراد وتصدير باكدجات**: تثبيت ملف `.mrpack` كإصدار جديد، وتصدير أي إصدار كملف `.mrpack` يقرأه لانشر آخر أو كمجلد كامل.
 - **مسار Rust لبصمات المودات** (SHA-1 و MurmurHash2 الخاص بـ CurseForge) مع تنفيذ Kotlin كبديل واختبار تطابق في CI.
-- **Horizon**، محرّك ثانٍ تجريبي (رخصة MIT) على arm64 من الإعدادات. مسار جافا هو الافتراضي ولم يتغيّر.
 
 ### ما يعمل وما لا يعمل بعد
 
@@ -154,7 +153,6 @@ These come from the published 10.5.0 build running on an Android 11 emulator, no
 - **Backup and restore** of settings, accounts, skins and capes.
 - **Modpack import and export**: install a `.mrpack` as a new instance, and export any instance as a `.mrpack` another launcher can read or as a plain folder.
 - **A Rust fingerprint path** for mod hashing (SHA-1 and CurseForge's MurmurHash2) with the Kotlin implementation kept as a fallback and a parity test in CI.
-- **Horizon**, an experimental second engine (MIT), available on arm64 from Settings. The Java launch path is unchanged and remains the default.
 
 ### What works and what does not
 
@@ -208,4 +206,4 @@ GNU General Public License v3.0 — see [LICENSE](LICENSE). Sindbad Launcher is 
 
 Sindbad Launcher is not affiliated with, endorsed by or supported by the Zalith Launcher 2 project, Mojang Studios or Microsoft. Minecraft is a trademark of Mojang Synergies AB. You need to own a copy of Minecraft: Java Edition to play. This launcher does not download the game for you and does not include it.
 
-Upstream: [ZalithLauncher/ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2). Launch core: [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher). Second engine: [Horizon-Android](https://github.com/GoyDevv/Horizon-Android).
+Upstream: [ZalithLauncher/ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2). Launch core: [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher).

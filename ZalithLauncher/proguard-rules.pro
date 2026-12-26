@@ -63,11 +63,3 @@
 # JNI: 本地方法名与 Java_... 符号一一对应，混淆会让 libfmhash 找不到入口
 -keep class com.movtery.zalithlauncher.utils.file.NativeFmHash { *; }
 
-# Horizon 引擎：Rust 侧通过 JNI 按名字调用 HorizonActivity 的 firstFrame、versionName、
-# releaseBuild、restart，并动态注册 nativeDocumentResult。R8 一旦改名或删掉这些成员，
-# 发布版里引擎就拿不到版本号、请求不了原生模组权限、换构建后的重启也会静默失败，
-# 而 debug 版不混淆所以看不出来。整个包一起保留，最省事也最安全。
--keep class dev.horizon.android.** { *; }
--keepclassmembers class dev.horizon.android.** { *; }
--keep class horizon.** { *; }
--keepclassmembers class horizon.** { *; }

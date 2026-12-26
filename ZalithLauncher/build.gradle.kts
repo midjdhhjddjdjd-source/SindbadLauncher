@@ -274,9 +274,6 @@ android {
         versionCode = launcherVersionCode
         versionName = launcherVersionName
         manifestPlaceholders["launcher_name"] = launcherAPPName
-        // Horizon 引擎库只有 arm64 有；其它 ABI 的构建不能注册依赖它的 provider
-        manifestPlaceholders["horizonProviderEnabled"] =
-            (projectArch == "all" || projectArch == "arm64").toString()
         buildConfigField("boolean", "BUNDLED_RUNTIMES", bundledRuntimes.toString())
     }
 
@@ -580,59 +577,6 @@ tasks.named("preBuild") {
     dependsOn(verifyVendoredBinaries)
 }
 
-// ---- Horizon-Android 引擎（MIT，实验性第二引擎）----
-// 从上游固定版本的 APK 里取出 arm64 原生库和引擎资源，产物目录注册成 jniLibs / assets 源。
-// 只在实验分支上启用：Java 启动路径完全不受影响。
-val horizonEngineDir = layout.buildDirectory.dir("horizon-engine")
-val horizonEngineApkUrl =
-    "https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/download/horizon-engine-v1.0.2-48.0.11/Horizon-Android-v1.0.2-48.0.11-arm64-v8a.apk"
-val horizonEngineApkSha256 = "5be13e3787c802b7fc7b4e0c6208ca79cba2028253d1db7d722f3b031d5aee65"
-
-val fetchHorizonEngine = tasks.register("fetchHorizonEngine") {
-    group = "build"
-    description = "Downloads the pinned Horizon-Android (MIT) arm64 APK and extracts its engine library and data."
-    //引擎只有 arm64 库，其它架构的构建不需要下载这 39 MB
-    onlyIf { projectArch == "all" || projectArch == "arm64" }
-    outputs.dir(horizonEngineDir)
-    doLast {
-        val dir = horizonEngineDir.get().asFile.apply { mkdirs() }
-        val jniDir = File(dir, "jniLibs/arm64-v8a").apply { mkdirs() }
-        val assetDir = File(dir, "assets/horizon").apply { mkdirs() }
-        val apk = File(dir, "horizon-arm64-v1.0.2.apk")
-        if (!apk.isFile || apk.length() == 0L) {
-            val part = File(dir, "horizon-arm64-v1.0.2.apk.part")
-            println("Downloading $horizonEngineApkUrl")
-            URI(horizonEngineApkUrl).toURL().openStream().use { input ->
-                part.outputStream().use { output -> input.copyTo(output) }
-            }
-            if (!part.renameTo(apk)) throw GradleException("Could not move the downloaded Horizon APK")
-        }
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(apk.readBytes()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        if (digest != horizonEngineApkSha256) {
-            apk.delete()
-            throw GradleException("Horizon APK checksum mismatch: expected $horizonEngineApkSha256, got $digest")
-        }
-        ZipFile(apk).use { zip ->
-            fun extract(name: String, target: File) {
-                val entry = zip.getEntry(name)
-                    ?: throw GradleException("$name is missing from the Horizon APK")
-                zip.getInputStream(entry).use { input -> target.outputStream().use { input.copyTo(it) } }
-            }
-            extract("lib/arm64-v8a/libhorizon_android.so", File(jniDir, "libhorizon_android.so"))
-            extract("assets/engine-data.zip", File(assetDir, "engine-data.zip"))
-        }
-    }
-}
-
-android {
-    sourceSets["main"].jniLibs.srcDir(horizonEngineDir.get().dir("jniLibs").asFile.apply { mkdirs() })
-    sourceSets["main"].assets.srcDir(horizonEngineDir.get().dir("assets").asFile.apply { mkdirs() })
-}
-
-tasks.named("preBuild") {
-    dependsOn(fetchHorizonEngine)
-}
 
 // 单元测试结果直接打到 CI 日志里，方便确认对拍测试真的跑了
 tasks.withType<Test>().configureEach {

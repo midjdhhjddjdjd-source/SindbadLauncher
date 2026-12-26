@@ -1700,17 +1700,9 @@
     <string name="backup_unsupported">النسخة دي معمولة بإصدار أحدث من المشغّل</string>
     <string name="backup_not_a_backup">الملف ده مش نسخة احتياطية للمشغّل</string>
     <string name="backup_in_progress">جاري العمل…</string>
-    <string name="settings_tab_horizon">محرك Rust</string>
-    <string name="horizon_open_title">افتح محرك Rust (تجريبي)</string>
-    <string name="horizon_open_summary">بيفتح Horizon، محرك Vulkan تاني لماين كرافت. ده مش مسار الجافا: نسخك ومودات الجافا زي ما هي.</string>
-    <string name="horizon_unsupported_abi">المحرك ده مبني لأجهزة arm64 بس، فمش متاح على الموبايل ده.</string>
-    <string name="horizon_limits">اللي تتوقعه: المحرك بيشغّل ماين كرافت 26.3 لوحده، بعوالمه وموداته الخاصة (.hmod). مودات الجافا وFabric وForge والنسخ اللي عندك مش هتنتقل. وبيعمل فك لبياناته أول مرة تشغيل.</string>
-    <string name="horizon_credit_title">الحقوق والترخيص</string>
-    <string name="horizon_credit_body">المحرك ده Horizon-Android لـ GoyDevv وم contributors، مستخدم بترخيص MIT. الترخيص وإشعارات الأطراف التالتة موجودين جوه التطبيق في assets/horizon.</string>
     <string name="app_name">سندباد لانشر</string>
     <string name="unofficial_notice_title">نسخة معدّلة غير رسمية</string>
     <string name="unofficial_notice_body">%1$s نسخة معدّلة غير رسمية من Zalith Launcher 2، ومش تابعة للمشروع الأصلي ولا مدعومة منه.</string>
-    <string name="horizon_unsupported_android">المحرك ده محتاج أندرويد 9 أو أحدث، فمش متاح على الجهاز ده.</string>
     <string name="settings_tab_import">استيراد</string>
     <string name="import_title">استيراد من مشغّل تاني</string>
     <string name="import_pick_title">اختار مجلد المشغّل</string>

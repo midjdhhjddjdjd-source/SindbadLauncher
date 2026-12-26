@@ -109,10 +109,6 @@ sealed interface NormalNavKey : TitledNavKey {
         @Serializable data object Import : Settings {
             @Contextual override val title: AndroidStringText = androidText(R.string.settings_tab_import)
         }
-        /** Horizon 引擎屏幕（实验性第二引擎） */
-        @Serializable data object HorizonEngine : Settings {
-            @Contextual override val title: AndroidStringText = androidText(R.string.settings_tab_horizon)
-        }
         /** 关于屏幕 */
         @Serializable data object AboutInfo : Settings {
             @Contextual override val title: AndroidStringText = androidText(R.string.settings_tab_info_about)

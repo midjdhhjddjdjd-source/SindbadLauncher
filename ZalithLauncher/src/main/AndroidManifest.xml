@@ -253,30 +253,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/provider_paths" />
         </provider>
-        <!-- 只有带 arm64 引擎库的构建才注册这个 provider：其它 ABI 没有 libhorizon_android.so，
-             注册了就会在应用绑定阶段加载失败，整个进程直接挂掉 -->
-        <provider
-            android:name="dev.horizon.android.HorizonDocumentsProvider"
-            android:enabled="${horizonProviderEnabled}"
-            android:authorities="${applicationId}.documents"
-            android:exported="true"
-            android:grantUriPermissions="true"
-            android:permission="android.permission.MANAGE_DOCUMENTS">
-            <intent-filter>
-                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
-            </intent-filter>
-        </provider>
-        <!-- 实验性第二引擎：Horizon-Android（MIT）的原生 Vulkan 引擎，独立于 Java 启动路径 -->
-        <activity
-            android:name="dev.horizon.android.HorizonActivity"
-            android:exported="false"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|density|screenLayout"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/HorizonGameTheme">
-            <meta-data android:name="android.app.lib_name" android:value="horizon_android" />
-            <meta-data android:name="android.app.func_name" android:value="horizon_on_create" />
-        </activity>
         <!-- 决策层通知上的撤销按钮：在后台把旧值写回去 -->
         <receiver
             android:name=".game.diagnostics.DecisionUndoReceiver"

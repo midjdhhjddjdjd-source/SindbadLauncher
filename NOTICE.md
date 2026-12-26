@@ -21,7 +21,6 @@ or supported by the Zalith Launcher 2 project or its authors.
 - Backup and restore of settings, accounts, skins and capes (Settings > Backup).
 - Mod scanning opens each archive once instead of several times per scan and no
   longer reads mod icons on the launch path.
-- An experimental second engine, Horizon-Android (MIT, see below), available on
   arm64 devices from Settings > Rust engine. The Java launch path is unchanged.
 
 Changes are marked in the git history of this repository. The GPL-3.0 licence
@@ -30,8 +29,6 @@ were.
 
 ## Third-party components added by this fork
 
-- Horizon-Android (https://github.com/GoyDevv/Horizon-Android), MIT licence,
-  Copyright (c) 2026 Ludovic Marie and the Horizon contributors. Its licence and
   third-party notices ship inside the app under `assets/horizon/`. That engine
   bundles wgpu-hal and naga (MIT or Apache-2.0), and the Monocraft and Pixelify
   Sans fonts (SIL Open Font License 1.1).
