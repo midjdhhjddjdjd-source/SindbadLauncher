@@ -448,6 +448,20 @@ JNIEXPORT jint JNICALL Java_org_lwjgl_sdl_SdlInject_nativeCallSetupJni(
     if (call == NULL || activityClass == 0 || env == NULL) {
         return -100;
     }
-    call(env, (jclass)(intptr_t)activityClass);
+    /* 不能在调用者的 env 上跑：这次调用来自 SDLInit 的静态初始化块，那一刻线程是
+     * _thread_in_vm（hs_err 里写得很清楚：Current thread "Render thread" [_thread_in_vm]，
+     * 栈是 libjvm -> libjvm -> Java_git_mojo_sdl_SDLActivity_nativeSetupJNI）。
+     * RegisterNatives/FindClass 这类 JNI 函数在这个状态里调用会让 JVM 直接崩。
+     * 所以另起一个 native 线程挂上去，在 _thread_in_native 状态下做注册。 */
+    JavaVM *jvm = NULL;
+    if ((*env)->GetJavaVM(env, &jvm) != JNI_OK || jvm == NULL) {
+        return -101;
+    }
+    JNIEnv *attached = NULL;
+    if ((*jvm)->AttachCurrentThread(jvm, &attached, NULL) != JNI_OK || attached == NULL) {
+        return -102;
+    }
+    call(attached, (jclass)(intptr_t)activityClass);
+    (*jvm)->DetachCurrentThread(jvm);
     return 0;
 }
