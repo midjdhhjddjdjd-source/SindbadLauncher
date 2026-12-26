@@ -61,6 +61,17 @@ if [ -n "$LAUNCH_VERSION" ]; then
   adb shell dumpsys activity services "$PKG" > services.txt 2>/dev/null || true
   echo "=== launch log: $(wc -l < logcat-launch.txt) lines, services: $(wc -l < services.txt) lines"
   if ! grep -aq 'Setting user' jli-pulled.txt; then
+    # 卡住时要知道它卡在哪一行：给 :game 进程发 SIGQUIT，把 Java 线程栈抓下来。
+    # google_apis 镜像可以 adb root，ANR 的 traces 就能直接读。
+    if [ -n "${GAME_PID:-}" ]; then
+      adb root >/dev/null 2>&1 || true
+      sleep 2
+      adb shell kill -3 "$GAME_PID" >/dev/null 2>&1 || true
+      sleep 5
+      adb shell cat /data/anr/traces.txt > anr-traces.txt 2>/dev/null || true
+      adb shell "ls -l /data/anr/" > anr-listing.txt 2>/dev/null || true
+      echo "=== anr traces: $(wc -l < anr-traces.txt 2>/dev/null || echo 0) lines"
+    fi
     echo "RESULT FAIL the game never reached Setting user with the migrated account"
     exit 1
   fi

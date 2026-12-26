@@ -114,6 +114,8 @@ jobs:
           path: |
             logcat.txt
             logcat-launch.txt
+            anr-traces.txt
+            anr-listing.txt
             services.txt
             db-listing.txt
             jli-pulled.txt
