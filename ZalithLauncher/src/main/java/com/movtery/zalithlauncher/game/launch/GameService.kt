@@ -28,6 +28,7 @@ import androidx.core.app.NotificationCompat
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.notification.NOTIFICATION_ID_GAME_SERVICE
 import com.movtery.zalithlauncher.notification.NotificationChannelData
+import com.movtery.zalithlauncher.notification.NotificationManager
 import com.movtery.zalithlauncher.utils.logging.Logger
 
 private const val TAG = "GameService"
@@ -37,6 +38,9 @@ class GameService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        // 渠道由服务自己建，不等哪个 Activity 先跑过：拿不到渠道时 startForeground 会抛
+        // RemoteServiceException，:game 进程在 JVM 起来之前就死了（Migration 那次就是这样）
+        runCatching { NotificationManager.createNotificationChannel(this, NotificationChannelData.GAME_SERVICE_CHANNEL) }
         startForegroundNotification()
     }
 
