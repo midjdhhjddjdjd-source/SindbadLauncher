@@ -1,0 +1,88 @@
+name: Engine locked build (no publish)
+
+# 证明 engine/horizon 的 lockfile 与清单一致，并记录整棵工作区在 Linux 宿主上到底哪些
+# crate 编译不过、为什么。分类要说清楚："lockfile 不一致" 与 "这些 crate 只能在 Android
+# 上编译" 是两件事，不能混成一个红叉。
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'engine-lint'
+
+permissions:
+  contents: read
+
+jobs:
+  locked:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: cargo metadata --locked
+        working-directory: engine/horizon
+        run: |
+          set +e
+          cargo metadata --locked --format-version 1 > /tmp/meta.json 2> /tmp/meta.err
+          rc=$?
+          echo "cargo metadata --locked exit=$rc"
+          if [ "$rc" -ne 0 ]; then
+            echo "RESULT: the lockfile does not match the manifests" | tee metadata-verdict.txt
+            cat /tmp/meta.err
+            exit 1
+          fi
+          echo "RESULT: lockfile consistent with the manifests" | tee metadata-verdict.txt
+          echo "workspace members: $(jq '.workspace_members | length' /tmp/meta.json)" | tee -a metadata-verdict.txt
+          echo "packages resolved: $(jq '.packages | length' /tmp/meta.json)" | tee -a metadata-verdict.txt
+
+      - name: Host build of the whole workspace, recorded per crate
+        continue-on-error: true
+        working-directory: engine/horizon
+        run: |
+          set +e
+          cargo build --workspace --locked > /tmp/build.txt 2>&1
+          rc=$?
+          echo "cargo build --workspace --locked exit=$rc" | tee build-summary.txt
+          grep -oE 'could not compile `[^`]+`' /tmp/build.txt | sort -u | tee failed-crates.txt
+          echo "--- reasons (first error block per crate)" | tee -a build-summary.txt
+          grep -E '^error(\[|:)' /tmp/build.txt | sort | uniq -c | sort -rn | head -40 | tee -a build-summary.txt
+          echo "--- android-only signals" | tee -a build-summary.txt
+          grep -icE 'android|jni|ndk|aarch64-linux-android' /tmp/build.txt | tee -a build-summary.txt
+          exit 0
+
+      - name: Classify the result
+        if: always()
+        run: |
+          {
+            echo "## Engine locked build"
+            echo
+            cat metadata-verdict.txt 2>/dev/null || echo "(metadata step produced no verdict)"
+            echo
+            echo '### host build'
+            cat build-summary.txt 2>/dev/null || echo "(build step produced no summary)"
+            echo
+            if [ -s failed-crates.txt ]; then
+              echo 'Crates that did not build on this host:'
+              sed 's/^/  /' failed-crates.txt
+              echo
+              echo 'Read the reasons above: a lockfile error and an Android-only crate are different'
+              echo 'findings. This job does not decide which it is for you.'
+            else
+              echo 'Every workspace member built on this host.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-locked-logs
+          path: |
+            metadata-verdict.txt
+            build-summary.txt
+            failed-crates.txt
+          if-no-files-found: warn
