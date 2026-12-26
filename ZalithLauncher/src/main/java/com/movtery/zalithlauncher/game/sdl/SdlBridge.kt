@@ -79,6 +79,12 @@ object SdlBridge {
         if (jniReady) {
             return true
         }
+        // 诊断：确认这段代码跑在哪个 JVM 里，以及它到底看得见哪些 -D 属性
+        Logger.info(
+            TAG,
+            "setupJNI in vm=${System.getProperty("java.vm.name")} home=${System.getProperty("java.home")} " +
+                "libname=${System.getProperty("org.lwjgl.sdl.libname")} injectVm=${System.getProperty("sindbad.inject.vm")}"
+        )
         if (injectIntoGameSdl()) {
             jniReady = true
             return true
