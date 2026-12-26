@@ -25,6 +25,9 @@
 #include <string.h>
 #include <android/log.h>
 
+typedef jint (*jni_on_load_func_t)(JavaVM *, void *);
+jni_on_load_func_t sdlResolveRealJniOnLoad(void);
+
 // 仅声明 hook 所需的 SDL3 类型和函数
 typedef uint32_t SDL_InitFlags;
 typedef struct SDL_Window SDL_Window;
@@ -389,6 +392,24 @@ static bool sdlInitSubSystemPrepare(SDL_InitFlags flags) {
             if (SDL_SetError_p) SDL_SetError_p("Failed to load SDL launcher integration android-side. This is not an SDL bug, please contact the launcher developer.");
             return false;
             );
+
+    // 游戏 JVM 自己 dlopen 的那份 libSDL3 没有走过 JNI_OnLoad（LWJGL 只 dlopen 不调它），
+    // 它里面的 Android 层会报 "Failed, there is no JavaVM" 再在 libSDL3 里崩掉。
+    // 把 Dalvik 的 VM 交给它一次，让那份拷贝也能用 Android 层。
+    static bool vmHandedOver = false;
+    if (!vmHandedOver) {
+        vmHandedOver = true;
+        jni_on_load_func_t jol = sdlResolveRealJniOnLoad();
+        if (jol != NULL && pojav_environ->dalvikJavaVMPtr != NULL) {
+            jint ver = jol(pojav_environ->dalvikJavaVMPtr, NULL);
+            __android_log_print(ANDROID_LOG_INFO, "SDL_Hook",
+                                "handed the Dalvik VM to libSDL3, JNI_OnLoad returned 0x%x", ver);
+        } else {
+            __android_log_print(ANDROID_LOG_ERROR, "SDL_Hook",
+                                "could not hand the Dalvik VM to libSDL3 (jol=%p vm=%p)",
+                                (void *) jol, (void *) pojav_environ->dalvikJavaVMPtr);
+        }
+    }
 
     // 避免 SDL_InitFlags 转为 jint 时溢出
     jint safeFlags;
