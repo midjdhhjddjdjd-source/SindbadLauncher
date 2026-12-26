@@ -1,5 +1,19 @@
 [workspace]
-exclude = ["launcher", "crates/horizon-telemetry-server", "crates/horizon-mod-registry", "third_party/wgpu-hal", "third_party/winit", "third_party/naga"]
+# launcher 自己是一个 workspace（有自己的 lockfile），horizon-hooks / polytone / mod-deps /
+# mod-api-gen 只被它用；它们放在 crates/ 下面但既不是成员也没被排除时，单独进目录 cargo build
+# 会报 "believes it's in a workspace when it's not"，所以在这里写清楚归属。
+exclude = [
+    "launcher",
+    "crates/horizon-telemetry-server",
+    "crates/horizon-mod-registry",
+    "crates/horizon-hooks",
+    "crates/horizon-polytone",
+    "crates/horizon-mod-deps",
+    "crates/horizon-mod-api-gen",
+    "third_party/wgpu-hal",
+    "third_party/winit",
+    "third_party/naga",
+]
 members = [
     "crates/horizon-android",
     "crates/horizon-core",
