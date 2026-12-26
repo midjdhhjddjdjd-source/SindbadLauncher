@@ -35,6 +35,7 @@ adb shell run-as com.sindbad.launcher.app.debug rm -f cache/jli.log >/dev/null 2
 adb logcat -c
 adb shell am start -n "com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.sdlversion.SdlVersionTestActivity" \
   --es version "$VERSION" --es renderer "$RENDERER" \
+  --ez no_lwjgl_librarypath "${NO_LWJGL_LIBRARYPATH:-false}" \
   || { echo "RESULT FAIL activity did not start"; exit 1; }
 
 echo "waiting up to ${WAIT_SECONDS}s for install and launch"
@@ -95,11 +96,13 @@ fi
 GAME_PID_MAPS=$(adb shell pidof com.sindbad.launcher.app.debug:game 2>/dev/null | tr -d '\r')
 if [ -n "$GAME_PID_MAPS" ]; then
   adb shell run-as com.sindbad.launcher.app.debug cat "/proc/$GAME_PID_MAPS/maps" 2>/dev/null \
-    | grep -a 'libSDL3' > sdl-maps.txt || true
+    | grep -aE 'libSDL3|liblwjgl' > sdl-maps.txt || true
   echo "=== libSDL3 mappings in the :game process (pid $GAME_PID_MAPS)"
   if [ -s sdl-maps.txt ]; then
     awk '{print $6}' sdl-maps.txt | sort -u
     echo "distinct inodes: $(awk '{print $5}' sdl-maps.txt | sort -u | wc -l)"
+    echo "liblwjgl paths loaded by the game:"
+    grep -a 'liblwjgl' sdl-maps.txt | awk '{print $6}' | sort -u || echo "  (none)"
   else
     echo "(no libSDL3 mapping found, or maps unreadable)"
   fi

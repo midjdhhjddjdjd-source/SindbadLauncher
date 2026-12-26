@@ -23,6 +23,10 @@ on:
         description: 'release = MojoLauncher justicia-h2 shipped libs, source = build MojoSDL ourselves'
         required: false
         default: 'source'
+      no_lwjgl_librarypath:
+        description: 'true = do not pass -Dorg.lwjgl.librarypath, to test whether LWJGL then loads SDL through System.loadLibrary'
+        required: false
+        default: 'false'
       mojosdl_libs:
         description: 'mojo = stage MojoSDL libSDL3/libmojoexec, stock = keep the AAR libSDL3 (JNI_OnLoad registers org.libsdl.app)'
         required: false
@@ -178,6 +182,7 @@ jobs:
     timeout-minutes: 70
     env:
       SDL_TEST_VERSION: ${{ github.event.inputs.version || '26.4.1' }}
+      NO_LWJGL_LIBRARYPATH: ${{ github.event.inputs.no_lwjgl_librarypath || 'false' }}
       SDL_TEST_RENDERER: ${{ github.event.inputs.renderer || 'opengles3' }}
     steps:
       - uses: actions/checkout@v6

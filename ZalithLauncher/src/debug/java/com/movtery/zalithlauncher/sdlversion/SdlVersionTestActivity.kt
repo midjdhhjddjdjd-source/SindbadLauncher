@@ -38,6 +38,10 @@ class SdlVersionTestActivity : AppCompatActivity() {
             .onFailure { log("RESULT FAIL notification channels: ${it.message}") }
         val versionId = intent?.getStringExtra(EXTRA_VERSION) ?: DEFAULT_VERSION
         val renderer = intent?.getStringExtra(EXTRA_RENDERER) ?: DEFAULT_RENDERER
+        // 实验开关：跳过 org.lwjgl.librarypath，看 LWJGL 会不会改用 System.loadLibrary 加载 SDL
+        com.movtery.zalithlauncher.game.launch.harnessSkipLwjglLibraryPath =
+            intent?.getBooleanExtra(EXTRA_NO_LWJGL_LIBRARYPATH, false) ?: false
+        log("stage=lwjgl-librarypath skipped=${com.movtery.zalithlauncher.game.launch.harnessSkipLwjglLibraryPath}")
         log("stage=start version=$versionId renderer=$renderer")
         // jli.log 是追加写的，AVD 的 userdata 会被缓存带走，上一轮的报错会留在里面。
         // 从应用里删最可靠：脚本那边的 run-as 删过一次，但仍然读到了旧内容。
@@ -161,6 +165,7 @@ class SdlVersionTestActivity : AppCompatActivity() {
         const val TAG = "SDLHARNESS"
         const val EXTRA_VERSION = "version"
         const val EXTRA_RENDERER = "renderer"
+        const val EXTRA_NO_LWJGL_LIBRARYPATH = "no_lwjgl_librarypath"
         private const val DEFAULT_VERSION = "26.4.1"
         private const val DEFAULT_RENDERER = "opengles3"
     }
