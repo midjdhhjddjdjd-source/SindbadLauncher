@@ -122,6 +122,10 @@ object AccountsManager {
         }
         if (migrated > 0) {
             Logger.info(TAG, "Sealed $migrated account row(s)")
+            // 待办（Moza 已同意单独做，不并进加密开关这一版）：这里密封成功后应该做一次
+            // wal_checkpoint(TRUNCATE)。迁移后的旧明文页还留在 WAL 里，谁在这时拷走
+            // databases/ 目录仍然能读到旧令牌；密封保护的是行，不是文件历史。
+            // 只在真的密封了行之后做，不要每次启动都 checkpoint——那是没必要的写。
             suspendReloadAccounts()
         }
     }
