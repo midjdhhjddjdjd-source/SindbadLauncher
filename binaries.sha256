@@ -133,7 +133,7 @@ c05382c17c2e107eecd2b11f65d84b7cd7061ed89f33226d7223db66785f3ced  LWJGL/3.4.3/li
 254162ef94bd213663a417368902ea916d51e0e0fa3054d07ea0ce9a8b7ac9e6  LWJGL/3.4.3/libs/3.4.3/lwjgl-vma.jar
 acdb40767775ed1223dc3b2a8c9d3ce740c9e3c4af074444ce2dfe2ea9ba62e0  LWJGL/3.4.3/libs/3.4.3/lwjgl-vulkan.jar
 46eeca5471833c3cf5da3c1da015b41e3bb3eb16dd3da03f366886da10096751  LWJGL/3.4.3/libs/3.4.3/lwjgl.jar
-4a1f9ae7d8478fe0a80f1da6aac904dffaffe064c10321742b1b64eed7b5cca0  ZalithLauncher/src/main/assets/app_runtime/lwjgl/3.4.3/lwjgl-3.4.3-merged-modules.jar
+5b4ec37e0c5015f12c33a1d216725191e233ae43f6e89b58f72a14c7cf8ad041  ZalithLauncher/src/main/assets/app_runtime/lwjgl/3.4.3/lwjgl-3.4.3-merged-modules.jar
 b331b9d2a29c1b330c3887d33c14dab9d7eed3f763bb8f5ca559eec02d73f075  ZalithLauncher/src/main/assets/app_runtime/lwjgl/3.4.3/lwjgl-freetype.jar
 ee560986daef10003c6e2b01738f1489c033897d47949aabf39802a0ecf87c9a  ZalithLauncher/src/main/assets/app_runtime/lwjgl/3.4.3/lwjgl-nanovg.jar
 4a0049c8554d6890718fee76507572f2f9f8f3f6144d25d7d2ea76bccc2d9605  ZalithLauncher/src/main/assets/app_runtime/lwjgl/3.4.3/lwjgl-openal.jar
