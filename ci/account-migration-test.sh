@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# 账号库加密迁移的镜像验证：装 debug APK，跑 AccountMigrationTestActivity，
+# 只看它自己打的 stage 行和最后的 RESULT。判据在 Activity 里，这里只负责跑和收集证据。
+set -uo pipefail
+APK="${APK:-ZalithLauncher/build/outputs/apk/debug/ZalithLauncher-debug.apk}"
+PKG=com.sindbad.launcher.app.debug
+ACT=$PKG/com.movtery.zalithlauncher.accountmigration.AccountMigrationTestActivity
+
+[ -f "$APK" ] || { echo "RESULT FAIL no debug apk at $APK"; exit 1; }
+adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
+adb logcat -c
+adb shell am start -n "$ACT" || { echo "RESULT FAIL activity did not start"; exit 1; }
+
+waited=0
+while [ "$waited" -lt 180 ]; do
+  sleep 10
+  waited=$((waited + 10))
+  adb logcat -d > logcat.txt 2>/dev/null || true
+  if grep -aq 'RESULT OK\|RESULT FAIL' logcat.txt; then break; fi
+done
+
+adb logcat -d > logcat.txt 2>/dev/null || true
+echo "=== migration stages"
+grep -a 'ACCOUNTMIGRATION' logcat.txt || echo "(no migration lines)"
+echo "=== crash signatures"
+grep -aE 'FATAL EXCEPTION|SIGSEGV|SIGABRT|Problematic frame' logcat.txt | tail -5 || true
+# 数据库文件本身：迁移之后文件里不该再有秘密字符串
+adb shell run-as "$PKG" ls -l databases > db-listing.txt 2>&1 || true
+cat db-listing.txt
+
+if grep -aq 'RESULT FAIL' logcat.txt; then
+  echo "RESULT FAIL $(grep -a 'RESULT FAIL' logcat.txt | tail -1)"
+  exit 1
+fi
+if ! grep -aq 'RESULT OK' logcat.txt; then
+  echo "RESULT FAIL the migration test never reported a verdict"
+  exit 1
+fi
+echo "RESULT OK account database migration stages all passed"

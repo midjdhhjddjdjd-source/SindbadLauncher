@@ -1,0 +1,117 @@
+name: Account DB migration (debug, no publish)
+
+# 账号库加密迁移的镜像验证：只在 debug 构建里装一个入口，跑迁移的五个阶段。
+# 只上传证据，不发布任何东西。
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'account-migration-proof'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Fetch the vendored binaries
+        run: |
+          if [ -n "${{ vars.BINARIES_BASE_URL }}" ]; then
+            scripts/fetch-binaries.sh "${{ vars.BINARIES_BASE_URL }}"
+          else
+            scripts/fetch-binaries.sh --check
+          fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Setup Android NDK
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r29
+          add-to-path: false
+
+      - name: Build debug APK (x86_64, runtimes bundled)
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          chmod +x gradlew
+          ./gradlew ZalithLauncher:assembleDebug -Darch=x86_64 -Pruntime_mode=bundled --stacktrace
+          ls -l ZalithLauncher/build/outputs/apk/debug/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: debug-apk
+          path: ZalithLauncher/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  run:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Take the APK from the build job
+        uses: actions/download-artifact@v5
+        with:
+          name: debug-apk
+          path: ZalithLauncher/build/outputs/apk/debug
+
+      - name: Cache the emulator AVD
+        id: avd-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/avd
+          key: avd-api30-x86_64-google_apis-v1
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Boot the emulator and run the migration
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          force-avd-creation: ${{ steps.avd-cache.outputs.cache-hit != 'true' }}
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -delay-adb
+          script: |
+            APK=$(ls ZalithLauncher/build/outputs/apk/debug/*.apk | head -1) bash ci/account-migration-test.sh
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: account-migration-evidence
+          path: |
+            logcat.txt
+            db-listing.txt
+          if-no-files-found: warn
