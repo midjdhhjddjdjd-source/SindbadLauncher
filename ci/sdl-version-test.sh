@@ -71,12 +71,15 @@ GAME_LOG="/storage/emulated/0/Android/data/com.sindbad.launcher.app.debug/files/
 adb shell run-as com.sindbad.launcher.app.debug cat "$GAME_LOG" > game-latest.log 2>/dev/null || true
 # JVM 崩溃时自己写的那份报告（含崩溃线程和 Java 栈）比 jli.log 的摘要有用得多
 HS_DIR="/storage/emulated/0/Android/data/com.sindbad.launcher.app.debug/files/.minecraft/versions/$VERSION"
-hs=$(adb shell run-as com.sindbad.launcher.app.debug ls "$HS_DIR" 2>/dev/null | tr -d '\r' | grep -m1 '^hs_err_pid' || true)
-if [ -n "$hs" ]; then
-  adb shell run-as com.sindbad.launcher.app.debug cat "$HS_DIR/$hs" > hs_err.log 2>/dev/null || true
-  echo "=== hs_err ($hs): $(wc -c < hs_err.log 2>/dev/null || echo 0) bytes"
-  head -40 hs_err.log 2>/dev/null || true
-  grep -aA 12 "Java frames" hs_err.log 2>/dev/null | head -20 || true
+# 直接让远端 shell 展开通配符：先 ls 再 cat 的那套在 run-as 下拿不到文件
+adb shell "cat $HS_DIR/hs_err_pid*.log" > hs_err.log 2>/dev/null || true
+if [ -s hs_err.log ]; then
+  cp hs_err.log "hs_err-$(date +%s).log" 2>/dev/null || true
+  echo "=== hs_err: $(wc -c < hs_err.log) bytes"
+  head -40 hs_err.log || true
+  grep -aA 12 "Java frames" hs_err.log | head -24 || true
+else
+  echo "=== hs_err: none pulled"
 fi
 echo "=== game log: $(wc -c < game-latest.log 2>/dev/null || echo 0) bytes"
 tail -40 game-latest.log 2>/dev/null || echo "(no game log)"
