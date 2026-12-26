@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.security.MessageDigest
 import java.util.UUID
 
 /**
@@ -49,16 +48,25 @@ class AccountMigrationTestActivity : AppCompatActivity() {
 
     private fun dbFile(): File = getDatabasePath("launcher_data.db")
 
+    /**
+     * 数据库目录里所有文件的内容。WAL 模式下新写入的行还在 launcher_data.db-wal 里，
+     * 只看主文件会得出“秘密不在文件里”的错误结论（第一次跑就踩到了）。
+     */
     private fun dbText(): String {
-        val file = dbFile()
-        if (!file.exists()) return ""
-        return String(file.readBytes(), Charsets.ISO_8859_1)
+        val dir = dbFile().parentFile ?: return ""
+        return dir.listFiles { f -> f.name.startsWith("launcher_data.db") }
+            ?.sortedBy { it.name }
+            ?.joinToString("") { String(it.readBytes(), Charsets.ISO_8859_1) }
+            ?: ""
     }
 
-    private fun dbDigest(): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        return md.digest(dbFile().readBytes()).joinToString("") { "%02x".format(it) }
-    }
+    /** 行里真正存的值：直接问 SQLite，不看文件布局 */
+    private fun storedTokens(db: AppDatabase): Map<String, String> =
+        db.openHelper.readableDatabase
+            .query("SELECT uniqueUUID, accessToken FROM accounts")
+            .use { c ->
+                buildMap { while (c.moveToNext()) put(c.getString(0), c.getString(1)) }
+            }
 
     private suspend fun runStages(): String {
         AccountsManager.initialize(this)
@@ -72,22 +80,29 @@ class AccountMigrationTestActivity : AppCompatActivity() {
         dao.saveAccount(one)
         dao.saveAccount(two)
         log("stage=seed rows=${dao.getAllAccounts().size}")
-        val plain = dbText()
-        if (!plain.contains(secretOne) || !plain.contains(secretTwo)) {
-            return "RESULT FAIL stage=seed the plaintext secrets are not in the database file"
+        val db = AppDatabase.getInstance(this)
+        val plainStored = storedTokens(db)
+        if (plainStored[one.uniqueUUID] != secretOne || plainStored[two.uniqueUUID] != secretTwo) {
+            return "RESULT FAIL stage=seed the stored values are not the plaintext secrets"
         }
-        log("stage=plaintext both secrets readable in the database file")
+        if (!dbText().contains(secretOne) || !dbText().contains(secretTwo)) {
+            return "RESULT FAIL stage=seed the plaintext secrets are not in the database files"
+        }
+        log("stage=plaintext both secrets stored and readable in the database files")
 
         // 2. 打开开关，跑迁移
         AccountSecretStorage.enabled = true
         val codec = AccountSecretStorage.codec()
             ?: return "RESULT FAIL stage=codec no codec (keystore unavailable on this image)"
         AccountsManager.migrateAccountSecretsNow()
-        val sealed = dbText()
-        if (sealed.contains(secretOne) || sealed.contains(secretTwo)) {
-            return "RESULT FAIL stage=sealed a secret is still readable in the database file"
+        val sealedStored = storedTokens(db)
+        if (sealedStored[one.uniqueUUID] == secretOne || sealedStored[two.uniqueUUID] == secretTwo) {
+            return "RESULT FAIL stage=sealed a stored value is still the plaintext secret"
         }
-        log("stage=sealed neither secret is readable in the database file")
+        if (dbText().contains(secretOne) || dbText().contains(secretTwo)) {
+            return "RESULT FAIL stage=sealed a secret is still readable in the database files"
+        }
+        log("stage=sealed stored values are sealed and neither secret is in the database files")
 
         // 3. 走 codec 读回来，值必须和原来一致
         val readBack = dao.getAllAccounts().associateBy { it.uniqueUUID }
@@ -106,11 +121,11 @@ class AccountMigrationTestActivity : AppCompatActivity() {
         AccountSecretFaultInjector.install(three.uniqueUUID)
         AccountsManager.migrateAccountSecretsNow()
         AccountSecretFaultInjector.install(null)
-        val afterFailure = dbText()
-        if (!afterFailure.contains(secretThree)) {
+        val afterFailure = storedTokens(db)
+        if (afterFailure[three.uniqueUUID] != secretThree) {
             return "RESULT FAIL stage=failure the unsealable row did not stay plaintext"
         }
-        if (afterFailure.contains(secretOne) || afterFailure.contains(secretTwo)) {
+        if (afterFailure[one.uniqueUUID] == secretOne || afterFailure[two.uniqueUUID] == secretTwo) {
             return "RESULT FAIL stage=failure a sealed row came back to plaintext"
         }
         val threeBack = dao.getAccount(three.uniqueUUID)?.let { codec.readFromStorage(it) }
@@ -120,11 +135,11 @@ class AccountMigrationTestActivity : AppCompatActivity() {
         log("stage=failure the refused row stayed plaintext and is still readable")
 
         // 5. 幂等：再跑一次，数据库文件必须一模一样
-        val before = dbDigest()
+        val before = storedTokens(db)
         AccountsManager.migrateAccountSecretsNow()
-        val after = dbDigest()
+        val after = storedTokens(db)
         if (before != after) {
-            return "RESULT FAIL stage=idempotent a second migration changed the database ($before -> $after)"
+            return "RESULT FAIL stage=idempotent a second migration changed the stored rows"
         }
         log("stage=idempotent a second migration changed nothing")
 
