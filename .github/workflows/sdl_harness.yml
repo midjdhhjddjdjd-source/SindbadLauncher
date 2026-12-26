@@ -31,6 +31,14 @@ on:
         description: 'mojo = stage MojoSDL libSDL3/libmojoexec, stock = keep the AAR libSDL3 (JNI_OnLoad registers org.libsdl.app)'
         required: false
         default: 'mojo'
+      api_level:
+        description: 'emulator API level; 34 reports a newer software Vulkan than 30'
+        required: false
+        default: '30'
+      gpu_mode:
+        description: 'emulator -gpu mode: software (Lavapipe) or swiftshader_indirect'
+        required: false
+        default: 'swiftshader_indirect'
   push:
     branches:
       - 'sdl-harness'
@@ -206,7 +214,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.android/avd
-          key: avd-api30-x86_64-google_apis-v1
+          key: avd-api${{ github.event.inputs.api_level || '30' }}-x86_64-google_apis-v1
 
       - name: Enable KVM for the emulator
         run: |
@@ -219,7 +227,7 @@ jobs:
       - name: Boot the emulator and run the harness
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ github.event.inputs.api_level || '30' }}
           arch: x86_64
           target: google_apis
           disable-animations: true
@@ -227,7 +235,7 @@ jobs:
           # 缓存里的 AVD 快照恢复得太快：sys.boot_completed 已经是 1，system 服务还没起来，
           # 动作紧接着的 input keyevent 会报 "No service published for: input"，整个 job 直接失败。
           # 不用快照冷启动，并且用 -delay-adb 让 adb 等系统真的起来。
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -delay-adb
+          emulator-options: -no-window -gpu ${{ github.event.inputs.gpu_mode || 'swiftshader_indirect' }} -noaudio -no-boot-anim -no-snapshot -delay-adb
           script: |
             echo "=== vulkan ICD probe" | tee vulkan-icd.txt
             adb shell pm list features | grep -i vulkan >> vulkan-icd.txt 2>&1 || echo "(no vulkan feature reported)" >> vulkan-icd.txt
