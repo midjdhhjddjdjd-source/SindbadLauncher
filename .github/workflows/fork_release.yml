@@ -105,6 +105,15 @@ jobs:
               and never had a folder of its own, so everything still opens through the
               Java path, which was always the default.
 
+            بالعربية:
+            - اختيار الرسوميات تلقائياً عند كل تشغيل: المعالج الرسومي ونمط التشغيل ودقة
+              العرض تُختار حسب الجهاز، والأجهزة التي لا نستطيع التعرف على معالجها الرسومي
+              لا يُغيَّر لها شيء.
+            - أُزيل محرّك Horizon (المحرّك الثاني التجريبي، arm64 فقط)، لذلك لم يبقَ
+              خيار Settings > Rust engine. عوالمك وموداتك لم تتأثر: المحرّك كان يستخدم
+              نفس مجلد اللعبة ولم يكن له مجلد خاص، وكل شيء ما زال يعمل عبر مسار جافا
+              وهو الافتراضي دائماً.
+
             The APKs are split per CPU architecture. The build is debug-key signed, so
             uninstall any previous build with the same package id before installing.
           files: ./apks/*.apk
