@@ -67,6 +67,18 @@ from source at a pinned revision and apply one patch of our own,
 The patch changes no behaviour when the entry points are not called: the
 injected window is `NULL` by default, which is the upstream path.
 
+
+## SDL hook layer
+
+The game JVM cannot host SDL's Java layer: `git/mojo/sdl` and `org/libsdl/app`
+are not on its classpath, and the `libSDL3` it opens exports no `JNI_OnLoad`.
+`sdl_hook.c`, `sdl_hook.h` and `sdl_dlopen_hook.c` (module `exithook`) come from
+Zalith Launcher 2 at commit a82ffd63, GPL-3.0, the upstream of this fork: they
+isolate `JNI_OnLoad` so only the Dalvik VM runs it, and proxy the SDL entry
+points the game JVM calls into the launcher-side SDL, where `SDLActivity` and
+`nativeSetupJNI` work normally. Their reference upstream is AAMC
+Amethyst-Android 360d708. Local changes are marked in the files.
+
 ## Source
 
 The source for this build is this repository, at the commit the release was built

@@ -1,3 +1,11 @@
+/*
+ * SDL hook layer for the embedded game JVM.
+ *
+ * Taken from Zalith Launcher 2, commit a82ffd63 (GPL-3.0, the upstream of this
+ * fork) and kept close to it so a future diff against upstream stays readable.
+ * Upstream's own reference for this file: AAMC Amethyst-Android 360d708.
+ * Local changes, where any, are marked with a comment saying why.
+ */
 #ifndef ZALITH_SDL_HOOK_H
 #define ZALITH_SDL_HOOK_H
 
