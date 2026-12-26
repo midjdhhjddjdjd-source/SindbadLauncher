@@ -9,7 +9,12 @@ ACT=$PKG/com.movtery.zalithlauncher.accountmigration.AccountMigrationTestActivit
 [ -f "$APK" ] || { echo "RESULT FAIL no debug apk at $APK"; exit 1; }
 adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
 adb logcat -c
-adb shell am start -n "$ACT" || { echo "RESULT FAIL activity did not start"; exit 1; }
+LAUNCH_VERSION="${LAUNCH_VERSION:-}"
+if [ -n "$LAUNCH_VERSION" ]; then
+  adb shell am start -n "$ACT" --es launch_version "$LAUNCH_VERSION" || { echo "RESULT FAIL activity did not start"; exit 1; }
+else
+  adb shell am start -n "$ACT" || { echo "RESULT FAIL activity did not start"; exit 1; }
+fi
 
 waited=0
 while [ "$waited" -lt 180 ]; do
@@ -35,5 +40,30 @@ fi
 if ! grep -aq 'RESULT OK' logcat.txt; then
   echo "RESULT FAIL the migration test never reported a verdict"
   exit 1
+fi
+# 最后一段：迁移过的账号要能真的把游戏启动到主菜单
+if [ -n "$LAUNCH_VERSION" ]; then
+  echo "waiting for the game to reach the menu"
+  waited=0
+  while [ "$waited" -lt 180 ]; do
+    sleep 15
+    waited=$((waited + 15))
+    adb shell run-as "$PKG" cat cache/jli.log > jli-pulled.txt 2>/dev/null || true
+    if grep -aq 'Setting user' jli-pulled.txt; then break; fi
+  done
+  sleep 45
+  adb exec-out screencap -p > account-migration-screen.png 2>/dev/null || true
+  GAME_PID=$(adb shell pidof "$PKG:game" 2>/dev/null | tr -d '\r')
+  echo "=== game process: ${GAME_PID:-gone}"
+  if ! grep -aq 'Setting user' jli-pulled.txt; then
+    echo "RESULT FAIL the game never reached Setting user with the migrated account"
+    exit 1
+  fi
+  if [ -z "$GAME_PID" ]; then
+    echo "RESULT FAIL the game process is gone after the launch"
+    exit 1
+  fi
+  echo "RESULT OK migration stages passed and the migrated account launched the game"
+  exit 0
 fi
 echo "RESULT OK account database migration stages all passed"

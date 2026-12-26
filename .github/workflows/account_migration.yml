@@ -104,7 +104,7 @@ jobs:
           force-avd-creation: ${{ steps.avd-cache.outputs.cache-hit != 'true' }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -delay-adb
           script: |
-            APK=$(ls ZalithLauncher/build/outputs/apk/debug/*.apk | head -1) bash ci/account-migration-test.sh
+            APK=$(ls ZalithLauncher/build/outputs/apk/debug/*.apk | head -1) LAUNCH_VERSION=1.21.1 bash ci/account-migration-test.sh
 
       - name: Upload evidence
         if: always()
@@ -114,4 +114,6 @@ jobs:
           path: |
             logcat.txt
             db-listing.txt
+            jli-pulled.txt
+            account-migration-screen.png
           if-no-files-found: warn
