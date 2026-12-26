@@ -66,13 +66,27 @@ public class SDLInit {
                 // 而这份库是被 dlopen 打开的，JNI_OnLoad 从来没跑过，所以那些方法一个都没有实现
                 // （26.4.1 实测：SDLActivity.initTouch -> UnsatisfiedLinkError）。
                 // 这个库真正导出的 JNI 符号只有 nativeSetupJNI，它做的就是那批注册，这里主动调一次。
+                // 这段代码跑在 SDLInit 的静态初始化块里，当前线程是 _thread_in_vm；
+                // RegisterNatives/FindClass 在那个状态里会让 JVM 直接 SIGSEGV
+                // （hs_err 实测：Render thread [_thread_in_vm] -> libjvm -> libjvm ->
+                //  Java_git_mojo_sdl_SDLActivity_nativeSetupJNI）。换一个线程做注册：
+                // 新线程进入 native 方法时是 _thread_in_native，这才是 JNI 要求的状态。
                 try {
-                    // 游戏 JVM 的类路径里没有 git.mojo.sdl.SDLActivity（ClassNotFoundException 实测），
-                    // 但注入进去的那个 class 全局引用是可用的，而这份库里正好导出 nativeSetupJNI。
-                    long fnSetup = SDL.getLibrary().getFunctionAddress(
+                    final long fnSetup = SDL.getLibrary().getFunctionAddress(
                             "Java_git_mojo_sdl_SDLActivity_nativeSetupJNI");
-                    int setupRc = SdlInject.nativeCallSetupJni(fnSetup, Long.parseLong(clazz));
-                    System.err.println("[Sindbad] SDL host nativeSetupJNI rc=" + setupRc);
+                    final long classRef = Long.parseLong(clazz);
+                    final int[] rc = {-1};
+                    Thread setup = new Thread(() -> {
+                        try {
+                            rc[0] = SdlInject.nativeCallSetupJni(fnSetup, classRef);
+                        } catch (Throwable t) {
+                            System.err.println("[Sindbad] SDL host nativeSetupJNI threw: " + t);
+                        }
+                    }, "sindbad-sdl-setup");
+                    setup.setDaemon(true);
+                    setup.start();
+                    setup.join(3000L);
+                    System.err.println("[Sindbad] SDL host nativeSetupJNI rc=" + rc[0]);
                 } catch (Throwable t) {
                     System.err.println("[Sindbad] SDL host nativeSetupJNI failed: " + t);
                 }
