@@ -29,6 +29,17 @@ public class SDLInit {
             System.loadLibrary("pojavexec");
         } catch (Throwable ignored) {
         }
+        // SDL3 的 SDL_Init 会先检查"主函数是否就绪"，没有就报
+        // "Application didn't initialize properly, did you include SDL_main.h"。
+        // 我们从 JVM 里驱动 SDL，没有 SDL_main，所以先自己声明就绪。
+        // 我们的绑定没有包 SDL_SetMainReady，按符号地址调用（和 harness 里做法一致）。
+        try {
+            long mainReady = SDL.getLibrary().getFunctionAddress("SDL_SetMainReady");
+            if (mainReady != 0L) {
+                invokeV(mainReady);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Contains the function pointers loaded from {@code SDL.getLibrary()}. */
