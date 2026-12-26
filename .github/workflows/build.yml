@@ -1,7 +1,28 @@
 name: Build APK
 
 on:
+  # 手动触发只为开发和排查：Debug 变体、单个架构，不签名也不发布。
+  # 发布仍然只走 fork_release.yml / release_ci.yml 那条路。
   workflow_dispatch:
+    inputs:
+      variant:
+        description: "Debug or Release"
+        required: false
+        type: choice
+        options: [Debug, Release]
+        default: Debug
+      runtime_mode:
+        required: false
+        type: string
+        default: "bundled"
+      archs:
+        required: false
+        type: string
+        default: '["arm64"]'
+      test_on:
+        required: false
+        type: string
+        default: "all"
   workflow_call:
     inputs:
       variant:
