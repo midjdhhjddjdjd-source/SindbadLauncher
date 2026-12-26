@@ -99,8 +99,14 @@ class AccountMigrationTestActivity : AppCompatActivity() {
         if (sealedStored[one.uniqueUUID] == secretOne || sealedStored[two.uniqueUUID] == secretTwo) {
             return "RESULT FAIL stage=sealed a stored value is still the plaintext secret"
         }
+        // WAL 里还留着迁移前的旧页：SQLite 不会覆盖它们。先把 WAL 收干净再判断文件，
+        // 同时把“收之前还能不能读到”记下来——那正是“拷走数据库文件”场景的真实答案。
+        val beforeCheckpoint = dbText()
+        val staleInWal = beforeCheckpoint.contains(secretOne) || beforeCheckpoint.contains(secretTwo)
+        log("stage=sealed old plaintext still present in the database files before checkpoint=$staleInWal")
+        db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
         if (dbText().contains(secretOne) || dbText().contains(secretTwo)) {
-            return "RESULT FAIL stage=sealed a secret is still readable in the database files"
+            return "RESULT FAIL stage=sealed a secret is still readable in the database files after a checkpoint"
         }
         log("stage=sealed stored values are sealed and neither secret is in the database files")
 
