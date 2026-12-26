@@ -793,6 +793,7 @@ typedef void *(*sdlLoadFunction_t)(void *, const char *);
 typedef void (*sdlUnloadObject_t)(void *);
 typedef bool (*sdlGetWindowSize_t)(SDL_Window *, int *, int *);
 
+static bool (*realSdlInit)(SDL_InitFlags) = NULL;
 static sdlInitSubSystem_t realSdlInitSubSystem = NULL;
 static sdlCreateWindow_t realSdlCreateWindow = NULL;
 static sdlCreateWindowWithProperties_t realSdlCreateWindowWithProperties = NULL;
@@ -804,6 +805,14 @@ static sdlGetWindowFromID_t realSdlGetWindowFromID = NULL;
 static sdlLoadObject_t realSdlLoadObject = NULL;
 static sdlLoadFunction_t realSdlLoadFunction = NULL;
 static sdlUnloadObject_t realSdlUnloadObject = NULL;
+
+// 本地改动：26.4 走的是 SDL_Init 而不是 SDL_InitSubSystem，bytehook 的
+// InitSubSystem stub 因此从未触发（内部调用不过 PLT），准备步骤也从未跑。
+// 这里在 dlsym 出口给 SDL_Init 也加一层，先做同样的准备再调原始实现。
+static bool proxy_SDL_Init(SDL_InitFlags flags) {
+    if (!sdlInitSubSystemPrepare(flags)) return false;
+    return realSdlInit(flags);
+}
 
 static bool proxy_SDL_InitSubSystem(SDL_InitFlags flags) {
     if (!sdlInitSubSystemPrepare(flags)) return false;
@@ -930,6 +939,10 @@ void create_sdl_hooks(bytehook_stub_t (*bytehook_hook_all_p)(const char *callee_
 
 // 将 dlsym 解析出的 SDL 符号替换为代理；NULL 表示不拦截
 void *sdlDlsymProxy(const char *symbol, void *real) {
+    if (strcmp(symbol, "SDL_Init") == 0) {
+        if (realSdlInit == NULL) realSdlInit = (bool (*)(SDL_InitFlags)) real;
+        return (void *) proxy_SDL_Init;
+    }
     if (strcmp(symbol, "SDL_InitSubSystem") == 0) {
         if (realSdlInitSubSystem == NULL) realSdlInitSubSystem = (sdlInitSubSystem_t) real;
         return (void *) proxy_SDL_InitSubSystem;
