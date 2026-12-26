@@ -97,12 +97,11 @@ object GraphicsPolicy {
             listOf(GraphicsRendererIds.MOBILEGLUES)
         }
 
-        //OTHER 和 UNKNOWN 一样保守：没有 Vulkan 就不猜
-        GpuFamily.OTHER, GpuFamily.UNKNOWN -> if (vulkan) {
-            listOf(GraphicsRendererIds.KOPPER_ZINK, GraphicsRendererIds.MOBILEGLUES)
-        } else {
-            emptyList()
-        }
+        //OTHER 和 UNKNOWN 一样保守：认不出显卡就完全不猜，有没有 Vulkan 都一样。
+        //证据：模拟器上 family=UNKNOWN、vulkan=true 时这条规则选了 Zink，JVM 直接退出
+        //（run 51933219689），而同一个版本不开策略能正常进主菜单（run 51937422101）。
+        //认不出来的时候保持用户当前的渲染器，比换到一个翻译层上安全。
+        GpuFamily.OTHER, GpuFamily.UNKNOWN -> emptyList()
     }
 
     /**
