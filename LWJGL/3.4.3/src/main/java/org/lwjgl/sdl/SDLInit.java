@@ -67,9 +67,12 @@ public class SDLInit {
                 // （26.4.1 实测：SDLActivity.initTouch -> UnsatisfiedLinkError）。
                 // 这个库真正导出的 JNI 符号只有 nativeSetupJNI，它做的就是那批注册，这里主动调一次。
                 try {
-                    Class<?> host = Class.forName("git.mojo.sdl.SDLActivity");
-                    host.getMethod("nativeSetupJNI").invoke(null);
-                    System.err.println("[Sindbad] SDL host nativeSetupJNI called");
+                    // 游戏 JVM 的类路径里没有 git.mojo.sdl.SDLActivity（ClassNotFoundException 实测），
+                    // 但注入进去的那个 class 全局引用是可用的，而这份库里正好导出 nativeSetupJNI。
+                    long fnSetup = SDL.getLibrary().getFunctionAddress(
+                            "Java_git_mojo_sdl_SDLActivity_nativeSetupJNI");
+                    int setupRc = SdlInject.nativeCallSetupJni(fnSetup, Long.parseLong(clazz));
+                    System.err.println("[Sindbad] SDL host nativeSetupJNI rc=" + setupRc);
                 } catch (Throwable t) {
                     System.err.println("[Sindbad] SDL host nativeSetupJNI failed: " + t);
                 }

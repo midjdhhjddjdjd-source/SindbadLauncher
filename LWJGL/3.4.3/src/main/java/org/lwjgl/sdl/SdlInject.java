@@ -19,4 +19,11 @@ public final class SdlInject {
 
     /** SDL_Android_InjectWindow(ANativeWindow *). */
     public static native int nativeInjectWindow(long fn, long window);
+
+    /**
+     * Calls this copy of libSDL3's Java_git_mojo_sdl_SDLActivity_nativeSetupJNI, which is where
+     * MojoSDL registers nativeAddTouch and the rest. JNI_OnLoad would normally do it, but a
+     * dlopen-ed library never runs JNI_OnLoad.
+     */
+    public static native int nativeCallSetupJni(long fn, long clazz);
 }
