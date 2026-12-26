@@ -118,10 +118,14 @@ class GraphicsPolicyTest {
     }
 
     @Test
-    fun `unknown family with vulkan prefers kopper zink`() {
+    fun `unknown family never guesses, with or without vulkan`() {
+        // 真机证据：模拟器 family=UNKNOWN + vulkan=true 时旧规则选了 Zink，JVM 退出 -1；
+        // 同一版本不开策略能进主菜单。认不出显卡就保持用户当前渲染器。
         for (family in arrayOf(GpuFamily.UNKNOWN, GpuFamily.OTHER)) {
-            val decision = GraphicsPolicy.decide(profile(family = family, vulkan = true))
-            assertEquals(GraphicsRendererIds.KOPPER_ZINK, decision.rendererId)
+            for (vulkan in arrayOf(true, false)) {
+                val decision = GraphicsPolicy.decide(profile(family = family, vulkan = vulkan))
+                assertNull(decision.rendererId)
+            }
         }
     }
 
