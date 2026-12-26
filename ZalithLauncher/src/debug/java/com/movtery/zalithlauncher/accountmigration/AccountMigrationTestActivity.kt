@@ -119,7 +119,18 @@ class AccountMigrationTestActivity : AppCompatActivity() {
         }
         log("stage=readback both accounts return their original values through the codec")
 
-        // 4. 失败路径：一行密封不了，必须留在明文，而且不能崩
+        // 4. 幂等：此时所有行都已密封，再跑一次迁移不该改动任何一行。
+        // 注意顺序：这一步必须在“失败路径”之前，否则被拒绝的那一行还是明文，
+        // 第二次迁移会把它密封掉——那是正确行为，不是幂等性失败。
+        val before = storedTokens(db)
+        AccountsManager.migrateAccountSecretsNow()
+        val after = storedTokens(db)
+        if (before != after) {
+            return "RESULT FAIL stage=idempotent a second migration changed the stored rows"
+        }
+        log("stage=idempotent a second migration changed nothing")
+
+        // 5. 失败路径：一行密封不了，必须留在明文，而且不能崩
         AccountSecretStorage.enabled = false
         val three = Account(username = "PlainThree", accessToken = secretThree)
         dao.saveAccount(three)
@@ -139,15 +150,6 @@ class AccountMigrationTestActivity : AppCompatActivity() {
             return "RESULT FAIL stage=failure the plaintext row is not readable through the codec"
         }
         log("stage=failure the refused row stayed plaintext and is still readable")
-
-        // 5. 幂等：再跑一次，数据库文件必须一模一样
-        val before = storedTokens(db)
-        AccountsManager.migrateAccountSecretsNow()
-        val after = storedTokens(db)
-        if (before != after) {
-            return "RESULT FAIL stage=idempotent a second migration changed the stored rows"
-        }
-        log("stage=idempotent a second migration changed nothing")
 
         log("stage=done accounts=${dao.getAllAccounts().size} migrated=${one.uniqueUUID},${two.uniqueUUID} failed=${three.uniqueUUID}")
         return "RESULT OK migration stages all passed"
