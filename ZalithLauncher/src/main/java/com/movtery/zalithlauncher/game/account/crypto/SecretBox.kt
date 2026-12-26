@@ -46,9 +46,23 @@ internal class SecretBox(
     }
 
     fun seal(plaintext: String): String {
-        val iv = ByteArray(IV_BYTES).also { random.nextBytes(it) }
+        val key = keyProvider()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, keyProvider(), GCMParameterSpec(TAG_BITS, iv))
+        // AndroidKeyStore 默认拒绝调用方提供的 IV
+        // (InvalidAlgorithmParameterException: Caller-provided IV not permitted)，
+        // 所以让 cipher 自己生成 IV 再读回来；普通 JVM 密钥同样支持这种用法，
+        // 单元测试因此和真机走同一条路径。
+        val iv = try {
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            cipher.iv
+        } catch (e: java.security.InvalidKeyException) {
+            throw e
+        } catch (e: java.security.InvalidAlgorithmParameterException) {
+            // 极少数 provider 不接受无参数初始化：退回自己生成 IV
+            val own = ByteArray(IV_BYTES).also { random.nextBytes(it) }
+            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, own))
+            own
+        }
         val sealed = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
         return PREFIX + encode(iv) + ":" + encode(sealed)
     }
