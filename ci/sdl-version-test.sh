@@ -28,6 +28,10 @@ for d in /tmp/apkdex/classes*.dex; do
 done
 
 adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
+# A jli.log left over from an earlier run reads as evidence for this one. The gate
+# below looks for "Setting user" in it, and a stale file once passed a run whose
+# game process was already dead. Delete it before the launch.
+adb shell run-as com.sindbad.launcher.app.debug rm -f cache/jli.log >/dev/null 2>&1 || true
 adb logcat -c
 adb shell am start -n "com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.sdlversion.SdlVersionTestActivity" \
   --es version "$VERSION" --es renderer "$RENDERER" \
@@ -127,9 +131,16 @@ if grep -aqE 'FATAL EXCEPTION' logcat.txt; then
 fi
 # 上一轮这里报 OK，而屏幕上是 "JVM aborted due to fatal signal 6"：只查 Java 层的
 # FATAL EXCEPTION 抓不到 native 崩溃。任何信号崩溃、JVM 致命错误或 SDL 初始化失败都算失败。
-if grep -aqE 'SIGSEGV|SIGABRT|SIGBUS|SIGILL|Problematic frame|JVM aborted|fatal signal|there is no JavaVM' logcat.txt jli-pulled.txt; then
+if grep -aqE 'SIGSEGV|SIGABRT|SIGBUS|SIGILL|Problematic frame|JVM aborted|JVM exited with code|fatal signal|there is no JavaVM|Failed to register methods|ClassNotFoundException' logcat.txt jli-pulled.txt; then
   echo "RESULT FAIL native crash during the run"
   grep -ahE 'SIGSEGV|SIGABRT|SIGBUS|Problematic frame|libSDL3|there is no JavaVM|JVM aborted' logcat.txt jli-pulled.txt | tail -6 || true
   exit 1
 fi
+# 上面每一条都能通过，而游戏进程其实已经死了：真的判据是它现在还活着。
+GAME_PID=$(adb shell pidof com.sindbad.launcher.app.debug:game 2>/dev/null | tr -d '\r')
+if [ -z "$GAME_PID" ]; then
+  echo "RESULT FAIL the game process (:game) is gone at the end of the run"
+  exit 1
+fi
+echo "game process alive at the end: pid $GAME_PID"
 echo "RESULT OK version $VERSION launched with renderer $RENDERER"
