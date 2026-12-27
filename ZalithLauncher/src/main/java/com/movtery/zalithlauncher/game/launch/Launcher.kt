@@ -233,8 +233,16 @@ abstract class Launcher(
         ZLBridge.initializeGameExitHook()
         ZLBridge.chdir(chdir())
 
-        //debug 构建里问一次 CDS：这个运行时能不能 dump 出归档（真正可靠的位置就是这里）
-        runCatching { com.movtery.zalithlauncher.components.jre.CdsDumpProbe.runOnce(runtime.name) }
+        //debug 构建里问一次 CDS：dump 参数直接交给真正的启动命令行，VM 写完归档就退出这个进程。
+        //同一个运行时只问一次（探针里落标记文件），之后的启动不带这些参数。
+        runCatching {
+            val cdsArgs = com.movtery.zalithlauncher.components.jre.CdsDumpProbe
+                .dumpArgsOnce(runtime.name, File(runtimeHome))
+            if (cdsArgs.isNotEmpty()) {
+                args.addAll(1, cdsArgs)
+                LoggerBridge.appendInfo("CDS-PROBE launch args: " + cdsArgs.joinToString(" "))
+            }
+        }
         val exitCode = VMLauncher.launchJVM(args.toTypedArray())
         LoggerBridge.append("Java Exit code: $exitCode")
         return exitCode
