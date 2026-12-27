@@ -15,6 +15,7 @@ void mojoexec_bridge_prepare(void);
 int mojoexec_bridge_is_wrapping(void);
 #include "egl_loader.h"
 #include "logger/logger.h"
+#include "../frame_marker.h"
 
 //
 // Created by maks on 17.09.2022.
@@ -261,6 +262,7 @@ gl_render_window_t* gl_init_context(gl_render_window_t *share) {
         free(bundle);
         return NULL;
     }
+    frame_marker_touch("context-created");
     return bundle;
 }
 
@@ -364,6 +366,11 @@ void gl_make_current(gl_render_window_t* bundle) {
 }
 
 void gl_swap_buffers() {
+    /* The launcher cannot see these frames, so judge them here (see
+     * frame_marker.c) and leave the verdict where it can read it. */
+    if (currentBundle != NULL && currentBundle->surface != NULL)
+        frame_marker_on_swap(pojav_environ->savedWidth, pojav_environ->savedHeight);
+
     if (currentBundle->state == STATE_RENDERER_NEW_WINDOW)
     {
         bridge_eglMakeCurrent(g_EglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
