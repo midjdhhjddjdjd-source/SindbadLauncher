@@ -60,8 +60,8 @@ jobs:
 
       - name: Build the host fmhash library for the parity test
         run: |
-          cargo build --release --manifest-path rust/fmhash/Cargo.toml
-          cargo test --manifest-path rust/fmhash/Cargo.toml
+          cargo build --locked --release --manifest-path rust/fmhash/Cargo.toml
+          cargo test --locked --manifest-path rust/fmhash/Cargo.toml
 
       - name: Compile debug sources and run the JVM unit tests
         run: |
