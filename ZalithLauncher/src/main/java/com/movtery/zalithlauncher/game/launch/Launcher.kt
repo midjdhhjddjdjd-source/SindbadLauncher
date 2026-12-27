@@ -20,6 +20,7 @@ package com.movtery.zalithlauncher.game.launch
 
 import android.content.Context
 import android.os.Build
+import android.view.WindowManager
 import android.os.LocaleList
 import android.system.Os
 import android.util.ArrayMap
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.IntSize
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.bridge.LoggerBridge
+import com.movtery.zalithlauncher.game.performance.AdpfHints
 import com.movtery.zalithlauncher.bridge.ZLBridge
 import com.movtery.zalithlauncher.bridge.ZLNativeInvoker
 import com.movtery.zalithlauncher.components.Components
@@ -233,7 +235,12 @@ abstract class Launcher(
         ZLBridge.initializeGameExitHook()
         ZLBridge.chdir(chdir())
 
-        val exitCode = VMLauncher.launchJVM(args.toTypedArray())
+        AdpfHints.start(context, targetFrameNanos = (1_000_000_000L / refreshRateOf(context)).toLong())
+        val exitCode = try {
+            VMLauncher.launchJVM(args.toTypedArray())
+        } finally {
+            AdpfHints.stop()
+        }
         LoggerBridge.append("Java Exit code: $exitCode")
         return exitCode
     }
@@ -506,6 +513,16 @@ abstract class Launcher(
             }
         }
     }
+
+    /** 当前屏幕的刷新率；读不到就按 60 Hz 算 */
+    private fun refreshRateOf(context: Context): Float = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.display?.refreshRate
+        } else {
+            @Suppress("DEPRECATION")
+            (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.refreshRate
+        } ?: 60f
+    }.getOrDefault(60f)
 
     private fun setEnv(context: Context, screenSize: IntSize) {
         val envMap = runCatching {
