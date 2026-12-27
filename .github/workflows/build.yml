@@ -150,7 +150,7 @@ jobs:
         if: matrix.arch == inputs.test_on && inputs.runtime_mode == 'bundled'
         timeout-minutes: 25
         run: |
-          cargo build --release --manifest-path rust/fmhash/Cargo.toml
+          cargo build --locked --release --manifest-path rust/fmhash/Cargo.toml
           chmod +x gradlew
           # 整个单元测试集，不再挑着跑：一个没人跑的测试集比没有更糟，
           # 因为它看起来像覆盖率。跑挂了也要把结果留下来，供下一次核对
