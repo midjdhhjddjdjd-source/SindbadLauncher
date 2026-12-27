@@ -16,6 +16,7 @@ int mojoexec_bridge_is_wrapping(void);
 #include "egl_loader.h"
 #include "logger/logger.h"
 #include "../frame_marker.h"
+#include "../frame_times.h"
 
 /* EGL 1.5 core plus the KHR spellings LTW parses. egl.h on the NDK does not
  * always carry these, and the values are fixed by the specification. */
@@ -412,6 +413,8 @@ void gl_swap_buffers() {
      * frame_marker.c) and leave the verdict where it can read it. */
     if (currentBundle != NULL && currentBundle->surface != NULL)
         frame_marker_on_swap(pojav_environ->savedWidth, pojav_environ->savedHeight);
+    /* 量帧间隔用；SINDBAD_FRAME_TIMES 没设就什么都不做 */
+    frame_times_on_swap();
 
     if (currentBundle->state == STATE_RENDERER_NEW_WINDOW)
     {
