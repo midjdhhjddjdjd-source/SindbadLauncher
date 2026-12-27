@@ -75,7 +75,7 @@ object CdsDumpProbe {
                 report.append("\nCDS-PROBE archive=" + if (candidates.isEmpty()) {
                     "none"
                 } else {
-                    candidates.joinToString(",") { "${it.absolutePath}:${it.length}" }
+                    candidates.joinToString(",") { "${it.absolutePath}:${it.length()}" }
                 })
                 report.append("\nCDS-PROBE result=" + if (candidates.isNotEmpty()) "dumped" else "no-archive")
             } catch (t: Throwable) {
