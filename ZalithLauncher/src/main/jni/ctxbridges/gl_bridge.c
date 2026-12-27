@@ -14,6 +14,7 @@
 void mojoexec_bridge_prepare(void);
 int mojoexec_bridge_is_wrapping(void);
 #include "egl_loader.h"
+#include "logger/logger.h"
 
 //
 // Created by maks on 17.09.2022.
@@ -212,8 +213,35 @@ gl_render_window_t* gl_init_context(gl_render_window_t *share) {
 
     if (bundle->context == EGL_NO_CONTEXT)
     {
+        EGLint egl_err = eglGetError_p();
+        const char *renderer = getenv("POJAV_RENDERER");
         __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "bridge_eglCreateContext() finished with error: %04x",
-                            eglGetError_p());
+                            egl_err);
+
+        /* A renderer that cannot get a context used to end as a black frame with
+         * the reason buried in a driver error code. Say what happened, in the
+         * log the user copies, and name what they can do about it. */
+        LOG_TO_E("RENDERER-CONTEXT-FAILED %s eglCreateContext error=0x%04x (GLES %d)",
+                 renderer != NULL ? renderer : "(none)", egl_err, libgl_es);
+        if (egl_err == 0x3005) /* EGL_BAD_ATTRIBUTE */
+        {
+            LOG_TO_E("This renderer asked for an OpenGL ES context with an explicit "
+                     "major/minor version (EGL_CONTEXT_MAJOR_VERSION/MINOR_VERSION) and "
+                     "this device's EGL refused those attributes. The renderer cannot "
+                     "start here. Choose another renderer in the launcher settings.");
+        }
+        else if (egl_err == 0x3000) /* EGL_NOT_INITIALIZED */
+        {
+            LOG_TO_E("The EGL display was not initialised when this renderer asked for "
+                     "a context. The renderer cannot start here. Choose another renderer "
+                     "in the launcher settings.");
+        }
+        else
+        {
+            LOG_TO_E("The renderer could not create a graphics context (EGL error "
+                     "0x%04x). Choose another renderer in the launcher settings.",
+                     egl_err);
+        }
         free(bundle);
         return NULL;
     }
