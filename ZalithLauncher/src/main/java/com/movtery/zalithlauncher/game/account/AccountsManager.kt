@@ -103,6 +103,11 @@ object AccountsManager {
         suspendReloadAccounts()
     }
 
+    /** 镜像测试用：不等后台协程，直接跑一次迁移（和启动流程走的是同一个入口） */
+    suspend fun migrateAccountSecretsNow() {
+        migrateAccountSecretsIfEnabled()
+    }
+
     /**
      * 逐行迁移：把还是明文的秘密字段封装起来，一次一行、失败一行不影响其余。
      *
