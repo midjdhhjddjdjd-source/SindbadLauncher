@@ -68,6 +68,16 @@ jobs:
 
   run:
     needs: build
+    # Two facts about this rig, so the next person does not re-learn them:
+    # 1. adb root DOES work on this image (the run records `adb shell id` as
+    #    root-identity.txt and it reports uid=0). An earlier "anr traces: 0 lines"
+    #    was the dump running before root, not a missing capability.
+    # 2. debuggerd answers "failed to dump process" even as root on this image, so
+    #    it cannot be the stall route. A real stall is diagnosed with SIGQUIT
+    #    (`kill -3`) plus /proc/<pid>/task (comm/wchan/stack).
+    # Also: cache/jli.log can stay at 0 bytes on a launch that reached the menu,
+    # so the launch verdict is a drawn frame (two frames, differing, not uniform
+    # black), with jli.log as corroboration rather than as the gate.
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
