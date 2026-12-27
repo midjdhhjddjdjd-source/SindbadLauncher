@@ -39,6 +39,10 @@ on:
         description: 'emulator -gpu mode: software (Lavapipe) or swiftshader_indirect'
         required: false
         default: 'swiftshader_indirect'
+      ltw_debug:
+        description: 'true = build LTW with the debug instrumentation in ci/ltw-debug (never in a release)'
+        required: false
+        default: 'false'
   push:
     branches:
       - 'sdl-harness'
@@ -165,8 +169,11 @@ jobs:
       - name: Build the LTW renderer (libltw.so, x86_64)
         # LTW 的桌面 GL → GLES 转换层，源码固定在 MojoLauncher/LTW 的提交上（ci/build-ltw.sh）。
         # 模拟器上它撞的是同一个 ES 3.0 墙，这里要的是"装得上、跑得起来、画不出也说实话"。
+        env:
+          LTW_DEBUG_PATCHES: ${{ github.event.inputs.ltw_debug || 'false' }}
         run: |
           chmod +x ci/build-ltw.sh
+          if [ "$LTW_DEBUG_PATCHES" = "true" ]; then export LTW_DEBUG_PATCHES=1; fi
           ci/build-ltw.sh x86_64
           ls -l ZalithLauncher/src/main/jniLibs/x86_64/libltw.so
 

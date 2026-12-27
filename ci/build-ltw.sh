@@ -53,6 +53,19 @@ if [ "$HEAD_SHA" != "$LTW_COMMIT" ]; then
 fi
 echo "Building LTW at $HEAD_SHA with $NDK"
 
+# Debug-only instrumentation. The patches under ci/ltw-debug/ print what LTW
+# otherwise hides (fragment compile results, base-vertex draw counts). They are
+# applied only when LTW_DEBUG_PATCHES=1, which only the harness workflow sets, so a
+# release build never carries them.
+if [ "${LTW_DEBUG_PATCHES:-0}" = "1" ]; then
+  shopt -s nullglob
+  for patch_file in "$ROOT"/ci/ltw-debug/*.patch; do
+    echo "applying debug patch $(basename "$patch_file")"
+    git -C "$SRC" apply --verbose "$patch_file"
+  done
+  shopt -u nullglob
+fi
+
 for ABI in $ABIS; do
   BDIR="$BUILD_ROOT/$ABI"
   rm -rf "$BDIR"
