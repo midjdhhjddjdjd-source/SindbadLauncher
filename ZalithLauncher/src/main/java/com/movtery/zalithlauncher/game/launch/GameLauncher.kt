@@ -23,6 +23,7 @@ import android.os.Build
 import android.os.Parcelable
 import android.widget.Toast
 import androidx.annotation.Keep
+import androidx.appcompat.app.AlertDialog
 import androidx.compose.ui.unit.IntSize
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.R
@@ -66,6 +67,7 @@ import com.movtery.zalithlauncher.game.versioninfo.models.GameManifest
 import com.movtery.zalithlauncher.path.LibPath
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.GameSettings
+import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.device.Architecture
 import com.movtery.zalithlauncher.utils.file.child
@@ -102,6 +104,8 @@ class GameLauncher(
     private lateinit var gameManifest: GameManifest
     private var jnaDir: File? = null
     private var configuredRenderer: RendererLaunchConfig? = null
+    private var launchWatch: LaunchWatch? = null
+    private var noFrameDialog: AlertDialog? = null
     private val offlineServer = OfflineYggdrasilServer(0)
 
     private val version = config.version
@@ -132,6 +136,7 @@ class GameLauncher(
 
     override fun exit() {
         offlineServer.stop()
+        stopLaunchWatch()
     }
 
     override suspend fun launch(screenSize: IntSize): Int {
@@ -268,6 +273,10 @@ class GameLauncher(
         }
         envMap["ZALITH_VERSION_CODE"] = BuildConfig.VERSION_CODE.toString()
 
+        // 让游戏进程把"窗口建好/上下文建好/第一帧画出来"三块路标写在这个目录里，
+        // 启动器在另一边等。见 LaunchWatch 与 jni/frame_marker.c。
+        envMap["SINDBAD_LAUNCH_MARKERS"] = LaunchWatch.prepare().absolutePath
+
         //lwjgl3ify 实例：注入 XDG 数据目录兜底，避免其向不存在的 ~/.local/share
         //写桌面快捷方式时抛出异常杀死 RFB 主线程，导致游戏静默退出
         if (File(version.getGameDir(), "config/lwjgl3ify.cfg").isFile()) {
@@ -362,13 +371,134 @@ class GameLauncher(
 
         tryStartTouchProxy()
 
-        return launchJvm(
-            context = activity,
-            jvmArgs = launchArgs,
-            userHome = version.getGameHome(),
-            userArgs = customArgs,
-            screenSize = screenSize
-        )
+        startLaunchWatch()
+        return try {
+            launchJvm(
+                context = activity,
+                jvmArgs = launchArgs,
+                userHome = version.getGameHome(),
+                userArgs = customArgs,
+                screenSize = screenSize
+            )
+        } finally {
+            // JVM 已经退出：崩溃或正常退出都是 VMActivity 的事，这里不再说话
+            stopLaunchWatch()
+        }
+    }
+
+    /**
+     * 启动之后盯着"窗口/上下文/第一帧"三块路标。
+     *
+     * 只在 [LaunchWatch] 判定"窗口和上下文都有、却一直没画出帧"时才会叫我们，
+     * 崩溃与上下文失败都不弹任何东西。
+     */
+    private fun startLaunchWatch() {
+        val rendererName = if (Renderers.isCurrentRendererValid()) {
+            Renderers.getCurrentRenderer().getRendererName()
+        } else {
+            version.getRenderer()
+        }
+        val watch = LaunchWatch(
+            markerDir = LaunchWatch.directory(),
+            rendererName = rendererName
+        ) { waitedSeconds ->
+            showNoFrameDialog(rendererName, waitedSeconds)
+        }
+        launchWatch = watch
+        watch.start()
+    }
+
+    private fun stopLaunchWatch() {
+        launchWatch?.stop()
+        launchWatch = null
+        dismissNoFrameDialog()
+    }
+
+    private fun dismissNoFrameDialog() {
+        val dialog = noFrameDialog ?: return
+        noFrameDialog = null
+        runCatching {
+            activity.runOnUiThread {
+                if (dialog.isShowing) dialog.dismiss()
+            }
+        }
+    }
+
+    /**
+     * 有窗口、有上下文，但一直没有画出帧：说清楚是哪个渲染器，给两条路走。
+     *
+     * 不自动换渲染器，也不重启游戏 —— 换不换、等不等，用户按了算。
+     */
+    private fun showNoFrameDialog(rendererName: String, waitedSeconds: Int) {
+        if (activity.isFinishing || activity.isDestroyed) {
+            launchWatch?.submitAnswer(true)
+            return
+        }
+        runCatching {
+            activity.runOnUiThread {
+                dismissNoFrameDialog()
+                noFrameDialog = MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.renderer_no_frame_title)
+                    .setMessage(
+                        activity.getString(
+                            R.string.renderer_no_frame_message,
+                            rendererName,
+                            waitedSeconds
+                        )
+                    )
+                    .setPositiveButton(R.string.renderer_no_frame_pick) { dialog, _ ->
+                        dialog.dismiss()
+                        launchWatch?.submitAnswer(false)
+                        showRendererPicker()
+                    }
+                    .setNegativeButton(R.string.renderer_no_frame_wait) { dialog, _ ->
+                        dialog.dismiss()
+                        launchWatch?.submitAnswer(true)
+                    }
+                    .setCancelable(false)
+                    .showThemed()
+            }
+        }.onFailure {
+            Logger.warning(TAG, "Could not show the no-frame dialog", it)
+            launchWatch?.submitAnswer(true)
+        }
+    }
+
+    /**
+     * 换渲染器：写进这个版本的配置，下次启动生效。当前这次不重启、不换。
+     */
+    private fun showRendererPicker() {
+        runCatching {
+            activity.runOnUiThread {
+                val renderers = Renderers.getRenderers()
+                if (renderers.isEmpty()) return@runOnUiThread
+                val names = renderers.map { it.getRendererName() }.toTypedArray()
+                MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.versions_config_renderer)
+                    .setItems(names) { _, index ->
+                        val picked = renderers[index]
+                        val pickedId = picked.getUniqueIdentifier()
+                        RendererSettings.renderer.save(pickedId)
+                        version.getVersionConfig().apply {
+                            renderer = pickedId
+                            save()
+                        }
+                        appendTitle("RENDERER-NO-FRAME-RENDERER-CHANGED to=$pickedId")
+                        Toast.makeText(
+                            activity,
+                            activity.getString(
+                                R.string.renderer_no_frame_picked,
+                                picked.getRendererName()
+                            ),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    .setNegativeButton(R.string.generic_cancel, null)
+                    .showThemed()
+            }
+        }.onFailure {
+            Logger.warning(TAG, "Could not show the renderer picker", it)
+        }
     }
 
     override fun getRuntimeLibraryPath(): String {

@@ -778,6 +778,17 @@
     <string name="versions_config_isolation_title">版本隔离</string>
     <string name="versions_config_isolation_summary">隔离当前的版本，与所有版本之间的数据互不干扰</string>
     <string name="versions_config_renderer">渲染器</string>
+
+    <!-- Title of the dialog shown when the game made a window and a GL context but drew no frame -->
+    <string name="renderer_no_frame_title">游戏没有画出画面</string>
+    <!-- Same dialog; %1$s is the renderer name, %2$d is how many seconds it waited for a frame -->
+    <string name="renderer_no_frame_message">%1$s 已经创建了窗口和 GL 上下文，但游戏在 %2$d 秒内没有画出一帧。你可以换一个渲染器（下次启动游戏时生效），或者继续等待。</string>
+    <!-- Button on the no-frame dialog that opens the renderer list -->
+    <string name="renderer_no_frame_pick">换一个渲染器</string>
+    <!-- Button on the no-frame dialog that keeps waiting for a frame -->
+    <string name="renderer_no_frame_wait">继续等待</string>
+    <!-- Shown after picking a renderer from the no-frame dialog; %1$s is the renderer name -->
+    <string name="renderer_no_frame_picked">下次启动这个游戏时会使用 %1$s。</string>
     <string name="versions_config_renderer_reset_global">重置为全局</string>
     <string name="versions_config_renderer_reset_global_message">启动器将放弃当前版本对于 %s 的配置，重置为使用全局的配置，此操作无法撤销</string>
     <string name="versions_config_vulkan_driver">Vulkan 驱动器</string>
