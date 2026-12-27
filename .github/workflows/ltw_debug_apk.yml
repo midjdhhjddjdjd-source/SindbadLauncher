@@ -75,6 +75,7 @@ jobs:
 
       - name: Assemble the debug APK
         run: |
+          chmod +x gradlew
           ./gradlew --no-daemon ZalithLauncher:assembleDebug \
             -Darch="${{ github.event.inputs.abi || 'arm64' }}" -Pruntime_mode=bundled
 
