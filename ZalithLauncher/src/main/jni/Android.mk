@@ -15,9 +15,9 @@ LOCAL_PATH := $(HERE_PATH)
 include $(CLEAR_VARS)
 LOCAL_LDLIBS := -ldl -llog -landroid
 LOCAL_MODULE := pojavexec
-LOCAL_SHARED_LIBRARIES := driver_helper
+LOCAL_SHARED_LIBRARIES := driver_helper mojoexec
 LOCAL_CFLAGS += -rdynamic
-LOCAL_C_INCLUDES := $(LOCAL_PATH)
+LOCAL_C_INCLUDES := $(LOCAL_PATH) $(HERE_PATH)/mojoexec/include
 LOCAL_SRC_FILES := \
     bigcoreaffinity.c \
     egl_bridge.c \
@@ -42,6 +42,30 @@ LOCAL_SRC_FILES := \
 ifeq ($(TARGET_ARCH_ABI),arm64-v8a)
 LOCAL_CFLAGS += -DCUSTOM_VKDRIVER_POSSIBLE
 LOCAL_LDLIBS += -lEGL -lGLESv2
+endif
+include $(BUILD_SHARED_LIBRARY)
+
+# --- vendored third-party source -------------------------------------------
+# MojoLauncher/mojoexec, commit 9ec4b836e93900135bad823eaac16ebc81cf6b98 (MIT).
+# Unmodified copy in jni/mojoexec/; this module mirrors their CMake target.
+LOCAL_PATH := $(HERE_PATH)
+include $(CLEAR_VARS)
+LOCAL_MODULE := mojoexec
+LOCAL_SRC_FILES := \
+    mojoexec/mojoexec.c \
+    mojoexec/utils.c \
+    mojoexec/affinity.c \
+    mojoexec/vulkan_loader.c \
+    mojoexec/driver_helper/nsbypass.c \
+    mojoexec/driver_helper/fake_dlfcn.c \
+    mojoexec/driver_helper/func_locator.c
+LOCAL_C_INCLUDES := $(HERE_PATH)/mojoexec $(HERE_PATH)/mojoexec/include $(HERE_PATH)/mojoexec_shim
+LOCAL_CFLAGS += -DENABLE_VULKAN_OVERRIDE -include stdbool.h
+LOCAL_LDLIBS := -llog -ldl -landroid
+LOCAL_LDFLAGS += -Wl,--version-script=$(HERE_PATH)/mojoexec/version.script
+ifeq ($(TARGET_ARCH_ABI),arm64-v8a)
+LOCAL_SRC_FILES += mojoexec/driver_helper/arm64_func_locator.c
+LOCAL_CFLAGS += -DUSE_ARM64_LOCATOR -DENABLE_QGL_REDIRECT
 endif
 include $(BUILD_SHARED_LIBRARY)
 

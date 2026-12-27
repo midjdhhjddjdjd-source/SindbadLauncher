@@ -90,6 +90,13 @@ points the game JVM calls into the launcher-side SDL, where `SDLActivity` and
 `nativeSetupJNI` work normally. Their reference upstream is AAMC
 Amethyst-Android 360d708. Local changes are marked in the files.
 
+- MojoLauncher mojoexec (https://github.com/MojoLauncher/mojoexec), MIT, commit
+  9ec4b836e93900135bad823eaac16ebc81cf6b98. Vendored unmodified at
+  `ZalithLauncher/src/main/jni/mojoexec/`, built as `libmojoexec.so`; the MIT text
+  ships as `assets/licenses/LICENSE-mojoexec`. Our changes are outside their tree,
+  in `ctxbridges/egl_loader.c` and `ctxbridges/gl_bridge.c`, plus a build-level
+  `-include stdbool.h` and a `paths.h` shim their sources include but never ship.
+
 ## Source
 
 The source for this build is this repository, at the commit the release was built

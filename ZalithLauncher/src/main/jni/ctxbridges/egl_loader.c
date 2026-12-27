@@ -7,6 +7,7 @@
 #include <string.h>
 #include "br_loader.h"
 #include "egl_loader.h"
+#include <mojoexec.h>
 
 EGLBoolean (*eglMakeCurrent_p) (EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx);
 EGLBoolean (*eglDestroyContext_p) (EGLDisplay dpy, EGLContext ctx);
@@ -50,6 +51,19 @@ void dlsym_EGL() {
 
     if (dl_handle == NULL)
         dl_handle = dlopen("libEGL.so", RTLD_LOCAL | RTLD_LAZY);
+
+    if (dl_handle == NULL) {
+        /* Last resort, the order MojoLauncher/glfw uses in egl_context.c: the
+         * EGL the renderer published through mojoexec. native_egl_path is set by
+         * prepareEgl and their version script keeps that global private, so ask
+         * for the handle and prove it is an EGL before trusting it: dlopen(NULL)
+         * also returns a handle, and dlsym on it finds no EGL. */
+        void* renderer_egl = mojoexec_acq_egl_handle();
+        if (renderer_egl != NULL && GLGetProcAddress(renderer_egl, "eglBindAPI") != NULL) {
+            dl_handle = renderer_egl;
+            printf("EGLBridge: using the renderer's EGL handle\n");
+        }
+    }
 
     if (dl_handle == NULL) abort();
 
