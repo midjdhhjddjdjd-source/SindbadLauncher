@@ -922,6 +922,12 @@
     <string name="renderer_version_support">MC Version Support:</string>
     <!-- Warning dialog on game launch; %s is the renderer name, which does not support this game version -->
     <string name="renderer_version_unsupported_warning">The current renderer %s does not support this game version. Continuing to use it may cause rendering errors or crashes! Are you sure you want to proceed?</string>
+    <!-- Button on the pre-launch check dialog that starts the game anyway -->
+    <string name="preflight_continue">Start anyway</string>
+    <!-- Button on the pre-launch check dialog that returns to the launcher -->
+    <string name="preflight_cancel">Go back</string>
+    <!-- Appended to the pre-launch dialog when there are further warnings besides the blocking one -->
+    <string name="preflight_more_warnings">There are more warnings about this launch in the log.</string>
     <!-- Dialog on game launch asking for storage access so the renderer config can be read; %s is the renderer name -->
     <string name="renderer_version_storage_permissions">The current renderer %s can be configured via a config file. Please enable external storage permission for the launcher first, otherwise it will not be able to read and load the renderer\'s configuration!</string>
     <!-- Same dialog on Android 11 and newer, asking for the Manage All Files permission; %s is the renderer name -->
