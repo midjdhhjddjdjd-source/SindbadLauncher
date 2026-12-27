@@ -127,4 +127,6 @@ jobs:
             db-listing.txt
             jli-pulled.txt
             account-migration-screen.png
+            frame-a.raw
+            frame-b.raw
           if-no-files-found: warn

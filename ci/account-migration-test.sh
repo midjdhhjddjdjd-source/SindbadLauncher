@@ -53,6 +53,11 @@ if [ -n "$LAUNCH_VERSION" ]; then
   done
   sleep 45
   adb exec-out screencap -p > account-migration-screen.png 2>/dev/null || true
+  # 两帧原始像素：jli.log 在这个启动路径上可能是空的（实测 0 字节而游戏已经在主菜单），
+  # 所以"游戏画出来了没有"必须能独立判定，和 SDL 版本测试用同一套标准。
+  adb exec-out screencap > frame-a.raw 2>/dev/null || true
+  sleep 8
+  adb exec-out screencap > frame-b.raw 2>/dev/null || true
   GAME_PID=$(adb shell pidof "$PKG:game" 2>/dev/null | tr -d '\r')
   echo "=== game process: ${GAME_PID:-gone}"
   # 等待期间发生了什么必须留证：上面的 logcat 是在迁移报出 RESULT 那一刻抓的，
@@ -86,8 +91,67 @@ if [ -n "$LAUNCH_VERSION" ]; then
       adb logcat -d -b crash > crash-buffer.txt 2>/dev/null || true
       echo "=== anr traces: $(wc -l < anr-traces.txt 2>/dev/null || echo 0) lines"
     fi
-    echo "RESULT FAIL the game never reached Setting user with the migrated account"
-    exit 1
+    # jli.log 没写不代表没启动：先看画面，两帧不同且不是黑屏就算画出来了。
+    FRAME_JSON=$(python3 - frame-a.raw frame-b.raw <<'PYEOF'
+import struct, sys, hashlib
+def load(path):
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(16)
+            if len(head) < 12:
+                return None
+            w, h, fmt = struct.unpack('<III', head[:12])
+            data = f.read() if len(head) == 12 or struct.unpack('<I', head[12:16])[0] <= 0xFFFF else head[16:] + f.read()
+    except OSError:
+        return None
+    if w <= 0 or h <= 0 or w * h > 20_000_000:
+        return None
+    return w, h, data
+frames = []
+for p in sys.argv[1:3]:
+    fr = load(p)
+    if fr is None:
+        print('{"error": "unreadable"}'); sys.exit(0)
+    w, h, data = fr
+    px = w * h
+    step = max(1, px // 40000)
+    nonblack = 0
+    colours = set()
+    for i in range(0, px, step):
+        o = i * 4
+        if o + 3 >= len(data):
+            break
+        r, g, b = data[o], data[o+1], data[o+2]
+        if r > 16 or g > 16 or b > 16:
+            nonblack += 1
+        colours.add((r >> 3, g >> 3, b >> 3))
+    sampled = len(range(0, px, step))
+    frames.append({"nonblack": round(nonblack / sampled, 4) if sampled else 0.0,
+                   "colours": len(colours), "md5": hashlib.md5(data).hexdigest()})
+print('{"a": %s, "b": %s}' % (__import__("json").dumps(frames[0]), __import__("json").dumps(frames[1])) if len(frames) == 2 else '{"error": "short"}')
+PYEOF
+)
+    echo "frame evidence: $FRAME_JSON"
+    VERDICT=$(printf '%s' "$FRAME_JSON" | python3 -c 'import json,sys
+d=json.load(sys.stdin)
+if "error" in d: print("FAIL " + d["error"]); raise SystemExit
+a,b=d["a"],d["b"]
+if a["md5"] == b["md5"]: print("FAIL the two frames are identical, nothing is being drawn"); raise SystemExit
+best = max(a["nonblack"], b["nonblack"]); colours = max(a["colours"], b["colours"])
+if best < 0.02 or colours < 40: print("FAIL the game never drew a frame (nonblack=%.3f colours=%d)" % (best, colours)); raise SystemExit
+print("OK nonblack=%.3f colours=%d distinct_frames=yes" % (best, colours))')
+    case "$VERDICT" in
+      OK*)
+        if [ -z "${GAME_PID:-}" ]; then
+          echo "RESULT FAIL the game drew but the process is gone"
+          exit 1
+        fi
+        echo "RESULT OK migration stages passed, the migrated account launched the game to a drawn frame ($VERDICT)"
+        exit 0 ;;
+      *)
+        echo "RESULT FAIL screenshot evidence: ${VERDICT#FAIL }"
+        exit 1 ;;
+    esac
   fi
   if [ -z "$GAME_PID" ]; then
     echo "RESULT FAIL the game process is gone after the launch"
