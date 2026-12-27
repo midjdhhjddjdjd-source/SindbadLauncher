@@ -49,7 +49,7 @@ were.
 
 - LTW, Large Thin Wrapper (https://github.com/MojoLauncher/LTW), LGPL-3.0,
   commit ec0e899247bf79e93159c9e63e01cad2a54449d4. MojoLauncher's desktop OpenGL
-  3.3 to OpenGL ES translator, built unmodified by `ci/build-ltw.sh` into
+  3.3 to OpenGL ES translator, built by `ci/build-ltw.sh` into
   `libltw.so` for every ABI we ship and exposed as the `opengles3_ltw` renderer
   (`LTWRenderer.kt`). It carries its own notice ("Copyright (c) 2025 artDev,
   SerpentSpirale, CADIndie. For use under LGPL-3.0"), and its tree vendors Mesa's
@@ -57,6 +57,13 @@ were.
   whose notices travel with the built library. LGPL-3.0 code is combined here
   under GPL-3.0, which the LGPL permits; the source of that exact commit is
   fetchable from the URL above, and `ci/build-ltw.sh` pins it.
+  We carry one patch against that pinned commit, in
+  `ci/ltw-patches/01-es30-subimage-unpack-state.patch`: on a context below OpenGL ES
+  3.1, `glTexSubImage2D` did not apply the pixel-store state LTW stores itself, so a
+  sub-image upload with a row length or skip offset (how a font atlas is filled)
+  reached the driver with the wrong state and text did not draw. The patch file is
+  the modified library's source for LGPL-3.0 purposes: it applies to the commit above
+  with `git apply` and `ci/build-ltw.sh` applies it on every build.
 
 ## MojoSDL, and the modification we make to it
 

@@ -53,10 +53,20 @@ if [ "$HEAD_SHA" != "$LTW_COMMIT" ]; then
 fi
 echo "Building LTW at $HEAD_SHA with $NDK"
 
-# Debug-only instrumentation. The patches under ci/ltw-debug/ print what LTW
-# otherwise hides (fragment compile results, base-vertex draw counts). They are
-# applied only when LTW_DEBUG_PATCHES=1, which only the harness workflow sets, so a
-# release build never carries them.
+# Patches we carry against the pinned LTW commit. These are part of the build, not
+# an option: ci/ltw-patches/ is applied on every build, release included, so the
+# library we ship always has them. The patch file is the modified library's source,
+# as LGPL-3.0 requires (see NOTICE.md and docs/ltw-renderer.md).
+shopt -s nullglob
+for patch_file in "$ROOT"/ci/ltw-patches/*.patch; do
+  echo "applying LTW patch $(basename "$patch_file")"
+  git -C "$SRC" apply --verbose "$patch_file"
+done
+shopt -u nullglob
+
+# Debug-only instrumentation, never part of a release. The patches under
+# ci/ltw-debug/ print what LTW otherwise hides; they apply only when
+# LTW_DEBUG_PATCHES=1, which only the harness workflow sets.
 if [ "${LTW_DEBUG_PATCHES:-0}" = "1" ]; then
   shopt -s nullglob
   for patch_file in "$ROOT"/ci/ltw-debug/*.patch; do
