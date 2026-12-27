@@ -80,7 +80,7 @@ jobs:
           ./gradlew --no-daemon :ZalithLauncher:externalNativeBuildDebug
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             for lib in libpojavexec.so libmojoexec.so; do
-              f=$(find ZalithLauncher/build -path "*$abi*" -name "$lib" | head -1)
+              f=$(find ZalithLauncher/build -path "*/$abi/*" -name "$lib" | head -1)
               if [ -z "$f" ]; then echo "MISSING $lib for $abi"; exit 1; fi
               echo "built $f"
             done
