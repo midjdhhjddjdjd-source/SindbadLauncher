@@ -151,6 +151,10 @@ jobs:
               as libltw.so for every architecture we build.
             - A launch that draws nothing now says so instead of leaving you on a black
               screen, and offers to go back to the launcher.
+            - The device log (logcat) now goes into the same log file you already copy, under
+              a heading of its own: warnings and errors from while the game ran, kept to a
+              fixed size, with a line saying where the section starts and ends. A report you
+              send now carries what the device itself saw, which is what a crash usually needs.
 
             في هذا الإصدار:
             - محرّك LTW أصبح في قائمة العارضين مثل أي عارض آخر. اختاره فيصبح
@@ -159,6 +163,10 @@ jobs:
               ويُشحن باسم libltw.so لكل معمارية نبنيها.
             - التشغيل الذي لا يرسم شيئاً يقول ذلك الآن بدل أن يتركك أمام شاشة سوداء،
               ويعرض عليك الرجوع إلى المشغّل.
+            - سجل الجهاز (logcat) أصبح يُكتب في نفس ملف السجل الذي تنسخه، تحت عنوان خاص به:
+              التحذيرات والأخطاء أثناء تشغيل اللعبة، بحجم أقصى ثابت، مع سطر يوضح أين تبدأ
+              هذه الفقرة وأين تنتهي. التقرير الذي ترسله صار فيه ما رآه الجهاز نفسه، وهو
+              ما يحتاجه تقرير الانهيار عادةً.
 
             One thing to know about 26.4:
             - Minecraft 26.4 with LTW needs a driver that offers OpenGL ES 3.2 or the
