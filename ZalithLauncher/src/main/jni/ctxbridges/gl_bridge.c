@@ -76,9 +76,24 @@ static void gl4esi_get_display_dimensions(int* width, int* height) {
     *height = 0;
 }
 
+#ifndef EGL_OPENGL_ES3_BIT
+#define EGL_OPENGL_ES3_BIT 0x0040
+#endif
+
 gl_render_window_t* gl_init_context(gl_render_window_t *share) {
     gl_render_window_t* bundle = malloc(sizeof(gl_render_window_t));
     memset(bundle, 0, sizeof(gl_render_window_t));
+    // 请求的版本先读出来：config 和 context 必须是同一个版本，以前 config 死写 ES2
+    const char *libgl_es_str = getenv("LIBGL_ES");
+    int libgl_es = libgl_es_str != NULL ? (int) strtol(libgl_es_str, NULL, 0) : 2;
+    if (libgl_es < 0 || libgl_es > INT16_MAX) libgl_es = 2;
+    /* A renderer that asked for a forced GLES context through mojoexec wins
+     * over the environment: it needs the context it can actually drive. */
+    if (mojoexec_renderspec.force_gles_context) {
+        if (mojoexec_renderspec.override_major_version > 0)
+            libgl_es = mojoexec_renderspec.override_major_version;
+        printf("EGLBridge: mojoexec forces a GLES %d context\n", libgl_es);
+    }
     EGLint egl_attributes[] = { EGL_BLUE_SIZE, 8,
                     EGL_GREEN_SIZE, 8,
                     EGL_RED_SIZE, 8,
@@ -87,7 +102,7 @@ gl_render_window_t* gl_init_context(gl_render_window_t *share) {
                     EGL_SURFACE_TYPE,
                     EGL_WINDOW_BIT|EGL_PBUFFER_BIT,
                     EGL_RENDERABLE_TYPE,
-                    EGL_OPENGL_ES2_BIT,
+                    libgl_es >= 3 ? EGL_OPENGL_ES3_BIT : EGL_OPENGL_ES2_BIT,
                     EGL_NONE
                     };
     EGLint num_configs = 0;
@@ -126,16 +141,10 @@ gl_render_window_t* gl_init_context(gl_render_window_t *share) {
         if (!bindResult) printf("EGLBridge: bind failed: %p\n", eglGetError_p());
     }
 
-    const char *libgl_es_str = getenv("LIBGL_ES");
-    int libgl_es = libgl_es_str != NULL ? (int) strtol(libgl_es_str, NULL, 0) : 2;
-    if (libgl_es < 0 || libgl_es > INT16_MAX) libgl_es = 2;
-    /* A renderer that asked for a forced GLES context through mojoexec wins
-     * over the environment: it needs the context it can actually drive. */
-    if (mojoexec_renderspec.force_gles_context) {
-        if (mojoexec_renderspec.override_major_version > 0)
-            libgl_es = mojoexec_renderspec.override_major_version;
-        printf("EGLBridge: mojoexec forces a GLES %d context\n", libgl_es);
-    }
+    __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                        "context: display=%p config=%p es=%d force=%d",
+                        (void*) g_EglDisplay, (void*) bundle->config, libgl_es,
+                        mojoexec_renderspec.force_gles_context);
     const EGLint egl_context_attributes[] = { EGL_CONTEXT_CLIENT_VERSION, libgl_es, EGL_NONE };
     bundle->context = bridge_eglCreateContext(g_EglDisplay, bundle->config, share == NULL ? EGL_NO_CONTEXT : share->context, egl_context_attributes);
 

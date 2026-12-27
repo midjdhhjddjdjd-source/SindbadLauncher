@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <android/log.h>
 
 #include <mojoexec.h>
 #include "utils.h"
@@ -40,7 +41,7 @@ void mojoexec_bridge_prepare(void) {
 
     JNIEnv *env = get_attached_env(pojav_environ->dalvikJavaVMPtr);
     if (env == NULL) {
-        printf("MojoExecBridge: no JNIEnv, leaving mojoexec unconfigured\n");
+        __android_log_print(ANDROID_LOG_ERROR, "SindbadExec", "no JNIEnv, mojoexec left unconfigured");
         return;
     }
 
@@ -54,6 +55,7 @@ void mojoexec_bridge_prepare(void) {
     (*env)->DeleteLocalRef(env, path);
 
     g_prepared = ok ? 1 : 0;
-    printf("MojoExecBridge: prepare(%s) renderer=%s force_gles=%d ok=%d\n",
-           egl, renderer ? renderer : "(none)", is_ltw, ok);
+    __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                        "prepare(%s) renderer=%s force_gles=%d ok=%d",
+                        egl, renderer ? renderer : "(none)", is_ltw, ok);
 }
