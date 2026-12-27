@@ -39,11 +39,6 @@ object MiscSettings : SettingsRegistry() {
     val finishedGame = intSetting("finishedGame", 0)
 
     /**
-     * 是否在打开启动器时，根据特定的运行游戏次数，显示赞助支持弹窗
-     */
-    val showSponsorship = boolSetting("showSponsorship", true)
-
-    /**
      * 决策层能不能自己改设置。
      *
      * 默认开：证据规则、第一次动手时的通知、每一次改动和每一次沉默都留在记录里，
