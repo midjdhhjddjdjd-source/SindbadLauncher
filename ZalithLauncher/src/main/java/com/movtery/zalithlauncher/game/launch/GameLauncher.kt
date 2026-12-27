@@ -52,6 +52,7 @@ import com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager
 import com.movtery.zalithlauncher.game.plugin.renderer.RendererPluginManager
 import com.movtery.zalithlauncher.game.renderer.ConfigurableRenderer
 import com.movtery.zalithlauncher.game.renderer.RendererLaunchConfig
+import com.movtery.zalithlauncher.game.renderer.RendererPreflight
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.renderer.getSfpewLibraryPath
 import com.movtery.zalithlauncher.game.renderer.isSfpewEnabledFor
@@ -188,6 +189,22 @@ class GameLauncher(
             javaArguments = customArgs.takeIf { it.isNotEmpty() } ?: "NONE",
             javaRuntime = javaRuntime,
         )
+
+        // 启动前把注定画不出来的情况说清楚，别让用户对着黑屏猜
+        if (Renderers.isCurrentRendererValid()) {
+            val problems = RendererPreflight.check(
+                context = activity,
+                renderer = Renderers.getCurrentRenderer(),
+                version = version,
+                detectedGlEs = getDetectedVersion(),
+            )
+            problems.forEach { problem -> appendInfo(problem.logLine) }
+            val blocking = problems.firstOrNull { it.level == RendererPreflight.Level.BLOCK }
+            if (blocking != null) {
+                val proceed = showPreflightDialog(blocking, problems.size > 1)
+                if (!proceed) return -1
+            }
+        }
 
         initLwjglComponent(activity, detectLwjglVersion(gameManifest))
 
@@ -483,6 +500,30 @@ class GameLauncher(
             blocked = message != null,
             message = message
         )
+    }
+
+    /**
+     * 启动前的拦截对话框。返回 true 表示用户选择继续。
+     */
+    private suspend fun showPreflightDialog(
+        problem: RendererPreflight.Problem,
+        hasMore: Boolean,
+    ): Boolean = withContext(Dispatchers.Main) {
+        suspendCancellableCoroutine { continuation ->
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(problem.title)
+                .setMessage(if (hasMore) problem.message + "\n\n" + activity.getString(R.string.preflight_more_warnings) else problem.message)
+                .setPositiveButton(R.string.preflight_continue) { dialog, _ ->
+                    dialog.dismiss()
+                    if (continuation.isActive) continuation.resume(true)
+                }
+                .setNegativeButton(R.string.preflight_cancel) { dialog, _ ->
+                    dialog.dismiss()
+                    if (continuation.isActive) continuation.resume(false)
+                }
+                .setCancelable(false)
+                .showThemed()
+        }
     }
 
     private suspend fun showRuntimePreflight(message: String) = withContext(Dispatchers.Main) {
