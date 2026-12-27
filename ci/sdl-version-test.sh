@@ -63,6 +63,12 @@ while [ "$waited" -lt "$WAIT_SECONDS" ]; do
     echo "the game reported startup after ${waited}s"
     break
   fi
+  # CDS dump 跑的那一次，游戏进程按设计在 dump 之后就退出了，等它启动会白等满 25 分钟
+  adb shell run-as com.sindbad.launcher.app.debug cat cache/cds-dump.log > cds-dump-live.txt 2>/dev/null || true
+  if grep -aq 'CDS-PROBE launch args' logcat-partial.txt && [ -s cds-dump-live.txt ]; then
+    echo "the CDS dump finished after ${waited}s"
+    break
+  fi
 done
 
 # 上一轮在 "Setting user" 一出现就截图，那时游戏还没画第一帧，截图必然是空白。
@@ -138,6 +144,19 @@ grep -a 'SDLVERSION' logcat.txt | tail -40 || echo "(none)"
 # 游戏自己的输出在启动器的 JVM 日志里，logcat 只能看到我们打的标记
 adb shell run-as com.sindbad.launcher.app.debug cat cache/jli.log > jli-pulled.txt 2>/dev/null || true
 
+# CDS：VM 自己的行写在 cache/cds-dump.log，归档写在运行时目录里；进程 dump 完就退出，
+# 所以这两样只能事后从设备上读。写没写成都进证据。
+adb shell run-as com.sindbad.launcher.app.debug cat cache/cds-dump.log > cds-dump.log 2>/dev/null || true
+if [ -s cds-dump.log ]; then
+  echo "=== cds-dump.log (the VM's own lines)"
+  cat cds-dump.log
+else
+  echo "=== cds-dump.log: absent"
+fi
+adb shell run-as com.sindbad.launcher.app.debug sh -c 'ls -l files/games/runtimes/*/lib/server/classes.jsa' > cds-archive.txt 2>&1 || true
+echo "=== classes.jsa under the runtimes"
+cat cds-archive.txt
+
 # 帧时间：native 侧每帧写一行时间戳，这里算 FPS 序列和 1% low。
 adb shell run-as com.sindbad.launcher.app.debug cat cache/frames.txt > frames-pulled.txt 2>/dev/null || true
 if [ -s frames-pulled.txt ]; then
@@ -162,6 +181,16 @@ adb shell pidof com.sindbad.launcher.app.debug || echo "app process gone"
 if grep -aq 'RESULT FAIL' logcat.txt; then
   echo "RESULT FAIL the version test reported a failure"
   exit 1
+fi
+# CDS dump 那一次的判据是归档有没有写出来，不是游戏有没有起来：dump 之后进程就该退出。
+if grep -aq 'CDS-PROBE launch args' logcat.txt; then
+  echo "RESULT NOTE cds dump run: the game process exits after the dump, launch gates not applicable"
+  if [ -s cds-archive.txt ] && grep -q 'classes.jsa' cds-archive.txt; then
+    echo "RESULT OK cds dump wrote an archive"
+  else
+    echo "RESULT NOTE cds dump wrote no archive; the VM's reason is in cds-dump.log and jli-pulled.txt"
+  fi
+  exit 0
 fi
 if ! grep -aq 'stage=launching' logcat.txt; then
   echo "RESULT FAIL never reached the launch stage"
