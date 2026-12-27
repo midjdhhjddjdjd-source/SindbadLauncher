@@ -295,3 +295,6 @@ print("OK nonblack=%.3f colours=%d distinct_frames=yes" % (best, colours))')
       exit 1 ;;
   esac
 fi
+
+# CDS 可行性探针：先问这台机器能不能 dump 出归档
+bash ci/cds-probe.sh || echo "CDS-PROBE script failed"

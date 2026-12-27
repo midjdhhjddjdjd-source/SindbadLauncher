@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# 能不能在这台机器上做 CDS：直接用它自己的 java 跑 -Xshare:dump，看 JVM 自己怎么说。
+# 这一条不通，后面全部作废，所以先问这一条。
+set -uo pipefail
+PKG=com.sindbad.launcher.app.debug
+ARCH=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
+echo "=== CDS probe (abi=$ARCH)"
+RUNTIMES=$(adb shell run-as $PKG ls files/runtimes 2>/dev/null | tr -d '\r')
+echo "runtimes: $(echo "$RUNTIMES" | tr '\n' ' ')"
+JRE=$(echo "$RUNTIMES" | grep -iE 'internal|jre|25' | head -1)
+if [ -z "$JRE" ]; then
+  echo "CDS-PROBE no unpacked runtime to test"
+  exit 0
+fi
+echo "runtime under test: $JRE"
+echo "--- java -version"
+adb shell run-as $PKG sh -c "cd files/runtimes/$JRE && LD_LIBRARY_PATH=lib:lib/$ARCH:. ./bin/java -version 2>&1" | head -6
+echo "--- java -Xshare:dump -Xlog:cds=info"
+adb shell run-as $PKG sh -c "cd files/runtimes/$JRE && LD_LIBRARY_PATH=lib:lib/$ARCH:. ./bin/java -Xshare:dump -Xlog:cds=info 2>&1" | head -40
+echo "--- archive on disk?"
+adb shell run-as $PKG sh -c "cd files/runtimes/$JRE && ls -l lib/$ARCH/server/*.jsa classes.jsa 2>&1" | head -5
+echo "=== end CDS probe"
