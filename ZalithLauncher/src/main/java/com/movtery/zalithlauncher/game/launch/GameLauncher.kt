@@ -47,6 +47,7 @@ import com.movtery.zalithlauncher.game.account.AccountType
 import com.movtery.zalithlauncher.game.account.offline.OfflineYggdrasilServer
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
 import com.movtery.zalithlauncher.game.multirt.Runtime
+import com.movtery.zalithlauncher.game.path.getAssetsHome
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.plugin.Plugin
 import com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager
@@ -228,6 +229,25 @@ class GameLauncher(
                     if (!proceed) return -1
                 }
             }
+        }
+
+        // 启动前清点这个版本要用的资产。缺文件时游戏自己在运行中下载，失败抛的是
+        // DownloadFailedException，用户看到的是一次闪退，日志里才有一行资源地址。
+        // 这里只报数、不拦启动：资产能补上，而且补的动作是游戏自己做的。
+        val assetProblems = withContext(Dispatchers.IO) {
+            AssetPreflight.check(
+                context = activity,
+                versionName = version.getVersionName(),
+                gameManifest = gameManifest,
+                assetsHome = File(getAssetsHome(version.getGameHome())),
+            )
+        }
+        assetProblems.forEach { problem -> appendInfo(problem.logLine) }
+        assetProblems.firstOrNull { problem ->
+            problem.onceKey?.let { key -> RendererPreflight.shouldShowOnce(activity, key) } == true
+        }?.let { advisory ->
+            advisory.onceKey?.let { key -> RendererPreflight.markShownOnce(activity, key) }
+            if (!showPreflightDialog(advisory, assetProblems.size > 1)) return -1
         }
 
         initLwjglComponent(activity, detectLwjglVersion(gameManifest))

@@ -1871,4 +1871,7 @@
     <string name="preflight_buffer_textures_title">الإصدار ده محتاج buffer textures</string>
     <!-- Body of the same check; %1$s is the Minecraft version, %2$s the renderer name, %3$s the version the device reports -->
     <string name="preflight_buffer_textures_body">Minecraft %1$s مع %2$s محتاج درايفر بيدعم OpenGL ES 3.2 أو إضافة GL_EXT_texture_buffer، والجهاز ده بيقول إنه بيدعم OpenGL ES %3$s. لو اللعبة اشتغلت وما ظهرش حاجة، جرّب إصدار تاني من Minecraft أو اختار عارض تاني.</string>
+    <string name="preflight_assets_title">ملفات اللعبة ناقصة</string>
+    <string name="preflight_assets_index_missing_body">فهرس أصول %1$s ناقص أو مايتقريش (%2$s). ماينكرافت بينزله أول تشغيل، فأول تشغيل محتاج نت شغال ووقت أطول.</string>
+    <string name="preflight_assets_objects_body">%1$s ناقصه %2$d من %3$d من ملفات اللعبة. ماينكرافت بينزلها أول تشغيل، فأول تشغيل محتاج نت شغال ووقت أطول، وعلى نت ضعيف ممكن يفشل بخطأ تنزيل.</string>
 </resources>

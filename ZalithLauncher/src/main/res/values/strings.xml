@@ -3493,4 +3493,7 @@
     <string name="preflight_buffer_textures_title">This version needs buffer textures</string>
     <!-- Body of the same check; %1$s is the Minecraft version, %2$s the renderer name, %3$s the version the device reports -->
     <string name="preflight_buffer_textures_body">Minecraft %1$s with %2$s needs a driver that offers OpenGL ES 3.2 or the GL_EXT_texture_buffer extension, and this device reports OpenGL ES %3$s. If the game starts and shows nothing, try another Minecraft version or choose another renderer.</string>
+    <string name="preflight_assets_title">Game files are missing</string>
+    <string name="preflight_assets_index_missing_body">The asset index for %1$s is missing or unreadable (%2$s). Minecraft downloads it on first launch, so the first launch needs a working connection and takes longer.</string>
+    <string name="preflight_assets_objects_body">%1$s is missing %2$d of %3$d game files. Minecraft downloads them on first launch, so the first launch needs a working connection and takes longer; on a weak connection it can fail with a download error.</string>
 </resources>
