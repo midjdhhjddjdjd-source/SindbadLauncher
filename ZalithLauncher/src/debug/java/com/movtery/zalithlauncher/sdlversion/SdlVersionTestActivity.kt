@@ -49,6 +49,12 @@ class SdlVersionTestActivity : AppCompatActivity() {
         runCatching { jliLog.delete() }
         log("stage=jli-cleared existed=$hadJli")
 
+        // 帧时间：native 那一侧把每帧的时间戳写进这个文件，脚本再算 FPS 序列和 1% low
+        val framesLog = java.io.File(cacheDir, "frames.txt")
+        runCatching { framesLog.delete() }
+        runCatching { android.system.Os.setenv("SINDBAD_FRAME_TIMES", framesLog.absolutePath, true) }
+        log("stage=frame-times path=${framesLog.absolutePath}")
+
         lifecycleScope.launch {
             runCatching {
                 if (RuntimesManager.getExactJreName(25) == null) {

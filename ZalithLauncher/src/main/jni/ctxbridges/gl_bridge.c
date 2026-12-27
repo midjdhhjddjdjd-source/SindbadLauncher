@@ -10,6 +10,7 @@
 #include <environ/environ.h>
 #include <unistd.h>
 #include "gl_bridge.h"
+#include "../frame_times.h"
 #include <mojoexec.h>
 void mojoexec_bridge_prepare(void);
 int mojoexec_bridge_is_wrapping(void);
@@ -348,6 +349,9 @@ void gl_make_current(gl_render_window_t* bundle) {
 }
 
 void gl_swap_buffers() {
+    /* 量帧间隔用；SINDBAD_FRAME_TIMES 没设就什么都不做 */
+    frame_times_on_swap();
+
     if (currentBundle->state == STATE_RENDERER_NEW_WINDOW)
     {
         bridge_eglMakeCurrent(g_EglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
