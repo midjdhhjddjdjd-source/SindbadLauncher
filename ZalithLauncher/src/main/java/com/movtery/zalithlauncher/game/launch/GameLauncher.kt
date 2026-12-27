@@ -216,6 +216,17 @@ class GameLauncher(
             if (blocking != null) {
                 val proceed = showPreflightDialog(blocking, problems.size > 1)
                 if (!proceed) return -1
+            } else {
+                //不拦的那些也要有说出口的机会：一次就够，同一个版本配同一个渲染器只弹一次
+                val advisory = problems.firstOrNull { problem ->
+                    problem.onceKey?.let { RendererPreflight.shouldShowOnce(activity, it) } == true
+                }
+                val advisoryKey = advisory?.onceKey
+                if (advisory != null && advisoryKey != null) {
+                    RendererPreflight.markShownOnce(activity, advisoryKey)
+                    val proceed = showPreflightDialog(advisory, problems.size > 1)
+                    if (!proceed) return -1
+                }
             }
         }
 

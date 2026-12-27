@@ -1859,4 +1859,16 @@
     <string name="runtime_preflight_missing">الإصدار ده محتاج Java %1$d أو أحدث. البيئات المتاحة: %2$s. ضيف بيئة من الإعدادات، إدارة Java، وبعدين شغّل تاني.</string>
     <string name="runtime_preflight_explicit_missing">الإصدار ده متظبّط على %1$s، بس البيئة دي مش موجودة أو بايظة. المتاح: %2$s. ظبّطها من الإعدادات، إدارة Java، وبعدين شغّل تاني.</string>
     <string name="runtime_preflight_ok">تمام</string>
+    <!-- Title of the pre-launch check when the renderer needs a higher OpenGL ES version than the device reports; %1$d is the version the renderer needs -->
+    <string name="preflight_gles_required_title">العارض ده محتاج OpenGL ES %1$d</string>
+    <!-- Body of the same check; %1$s is the renderer name, %2$d what it needs, %3$d what the device reports -->
+    <string name="preflight_gles_required_body">العارض %1$s محتاج OpenGL ES %2$d، والجهاز ده بيقول إنه بيدعم OpenGL ES %3$d. اللعبة مش هتقدر ترسم بالعارض ده هنا. اختار عارض تاني، أو كمّل واستنى شاشة سوداء.</string>
+    <!-- Title of the pre-launch check when Force 4x MSAA is enabled in Developer options -->
+    <string name="preflight_forced_msaa_title">خيار Force 4x MSAA مفعّل</string>
+    <!-- Body of the same check -->
+    <string name="preflight_forced_msaa_body">خيار Force 4x MSAA في خيارات المطوّرين مفعّل. في درايفرات كتير الخيار ده بيخلّي اللعبة ما ترسمش حاجة. اقفله من خيارات المطوّرين لو الشاشة فضلت سوداء.</string>
+    <!-- Title of the pre-launch check when a renderer needs buffer textures and the device reports less than OpenGL ES 3.2 -->
+    <string name="preflight_buffer_textures_title">الإصدار ده محتاج buffer textures</string>
+    <!-- Body of the same check; %1$s is the Minecraft version, %2$s the renderer name, %3$s the version the device reports -->
+    <string name="preflight_buffer_textures_body">Minecraft %1$s مع %2$s محتاج درايفر بيدعم OpenGL ES 3.2 أو إضافة GL_EXT_texture_buffer، والجهاز ده بيقول إنه بيدعم OpenGL ES %3$s. لو اللعبة اشتغلت وما ظهرش حاجة، جرّب إصدار تاني من Minecraft أو اختار عارض تاني.</string>
 </resources>

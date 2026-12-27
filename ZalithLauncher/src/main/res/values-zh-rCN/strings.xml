@@ -1687,4 +1687,16 @@
     <string name="note_weaver_wet">湿度</string>
     <string name="note_weaver_room_size">房间大小</string>
     <string name="note_weaver_damping">阻尼</string>
+    <!-- Title of the pre-launch check when the renderer needs a higher OpenGL ES version than the device reports; %1$d is the version the renderer needs -->
+    <string name="preflight_gles_required_title">此渲染器需要 OpenGL ES %1$d</string>
+    <!-- Body of the same check; %1$s is the renderer name, %2$d what it needs, %3$d what the device reports -->
+    <string name="preflight_gles_required_body">%1$s 需要 OpenGL ES %2$d，而这台设备报告支持 OpenGL ES %3$d。游戏无法在此设备上用这个渲染器绘制。请选择其他渲染器，或继续并接受黑屏。</string>
+    <!-- Title of the pre-launch check when Force 4x MSAA is enabled in Developer options -->
+    <string name="preflight_forced_msaa_title">已开启强制 4x MSAA</string>
+    <!-- Body of the same check -->
+    <string name="preflight_forced_msaa_body">开发者选项中的强制 4x MSAA 已开启。在很多驱动上这会导致游戏无法绘制。如果画面一直黑屏，请在开发者选项中关闭它。</string>
+    <!-- Title of the pre-launch check when a renderer needs buffer textures and the device reports less than OpenGL ES 3.2 -->
+    <string name="preflight_buffer_textures_title">此版本需要缓冲纹理</string>
+    <!-- Body of the same check; %1$s is the Minecraft version, %2$s the renderer name, %3$s the version the device reports -->
+    <string name="preflight_buffer_textures_body">Minecraft %1$s 配合 %2$s 需要支持 OpenGL ES 3.2 或 GL_EXT_texture_buffer 扩展的驱动，而这台设备报告支持 OpenGL ES %3$s。如果游戏启动后没有任何画面，请换一个 Minecraft 版本，或选择其他渲染器。</string>
 </resources>

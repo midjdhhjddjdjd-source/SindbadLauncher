@@ -21,6 +21,7 @@ package com.movtery.zalithlauncher.game.renderer
 import android.app.ActivityManager
 import android.content.Context
 import android.provider.Settings
+import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.utils.isLowerVer
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -50,6 +51,8 @@ object RendererPreflight {
         val title: String,
         val message: String,
         val logLine: String,
+        /** 非 null 表示这条只值得说一次：键相同就不再弹，见 shouldShowOnce */
+        val onceKey: String? = null,
     )
 
     /** 需要 buffer texture 才能画 26.4 的渲染器 */
@@ -75,10 +78,13 @@ object RendererPreflight {
             add(
                 Problem(
                     level = Level.BLOCK,
-                    title = "This renderer needs OpenGL ES $required",
-                    message = "${renderer.getRendererName()} needs OpenGL ES $required, and this " +
-                            "device reports OpenGL ES $detectedGlEs. The game cannot draw with this " +
-                            "renderer here. Pick another renderer, or continue and expect a black screen.",
+                    title = context.getString(R.string.preflight_gles_required_title, required),
+                    message = context.getString(
+                        R.string.preflight_gles_required_body,
+                        renderer.getRendererName(),
+                        required,
+                        detectedGlEs,
+                    ),
                     logLine = "PREFLIGHT-BLOCK renderer=${renderer.getRendererId()} " +
                             "needs=ES$required device=ES$detectedGlEs",
                 )
@@ -89,10 +95,8 @@ object RendererPreflight {
             add(
                 Problem(
                     level = Level.WARN,
-                    title = "Force 4x MSAA is on",
-                    message = "Developer options have \"Force 4x MSAA\" enabled. On many drivers this " +
-                            "makes the game render nothing. Turn it off in Developer options if the " +
-                            "screen stays black.",
+                    title = context.getString(R.string.preflight_forced_msaa_title),
+                    message = context.getString(R.string.preflight_forced_msaa_body),
                     logLine = "PREFLIGHT-WARN forced-msaa=1",
                 )
             )
@@ -108,18 +112,22 @@ object RendererPreflight {
             belowBufferTextures &&
             !version.getVersionName().isLowerVer(BUFFER_TEXTURE_VERSION)
         ) {
-            val deviceLabel = reportedGlEs.ifBlank { "ES$detectedGlEs" }
+            //系统没报版本时退回主版本号，拼进句子里只放数字，别拼出 "ES ES3"
+            val deviceLabel = reportedGlEs.ifBlank { "$detectedGlEs" }
             add(
                 Problem(
                     level = Level.WARN,
-                    title = "This version needs buffer textures",
-                    message = "Minecraft ${version.getVersionName()} with ${renderer.getRendererName()} " +
-                            "needs a driver that offers OpenGL ES 3.2 or the GL_EXT_texture_buffer " +
-                            "extension, and this device reports OpenGL ES $deviceLabel. If the game " +
-                            "starts and shows nothing, try another Minecraft version or choose " +
-                            "another renderer.",
+                    title = context.getString(R.string.preflight_buffer_textures_title),
+                    message = context.getString(
+                        R.string.preflight_buffer_textures_body,
+                        version.getVersionName(),
+                        renderer.getRendererName(),
+                        deviceLabel,
+                    ),
                     logLine = "PREFLIGHT-WARN buffer-textures renderer=${renderer.getRendererId()} " +
                             "version=${version.getVersionName()} device=ES$deviceLabel",
+                    //同一个版本配同一个渲染器只说一次，别每次启动都拦一下
+                    onceKey = "buffer-textures:${renderer.getRendererId()}:${version.getVersionName()}",
                 )
             )
         }
@@ -135,6 +143,20 @@ object RendererPreflight {
             )
         }
     }
+
+    /**
+     * 这条提示是不是还没说过。只有 [Problem.onceKey] 有值的才问这个。
+     */
+    fun shouldShowOnce(context: Context, key: String): Boolean =
+        !prefs(context).getBoolean(key, false)
+
+    /** 记下已经说过，下次不再弹 */
+    fun markShownOnce(context: Context, key: String) {
+        prefs(context).edit().putBoolean(key, true).apply()
+    }
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences("renderer_preflight", Context.MODE_PRIVATE)
 
     /**
      * 设备报告的 GLES 版本字符串，例如 "3.2"。这是系统自己报出来的值

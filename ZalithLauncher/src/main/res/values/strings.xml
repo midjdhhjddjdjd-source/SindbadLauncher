@@ -3481,4 +3481,16 @@
     <string name="runtime_preflight_missing">This version needs Java %1$d or newer. Installed runtimes: %2$s. Add one in Settings, Java management, then launch again.</string>
     <string name="runtime_preflight_explicit_missing">This version is set to use %1$s, but that runtime is missing or broken. Installed runtimes: %2$s. Fix it in Settings, Java management, then launch again.</string>
     <string name="runtime_preflight_ok">OK</string>
+    <!-- Title of the pre-launch check when the renderer needs a higher OpenGL ES version than the device reports; %1$d is the version the renderer needs -->
+    <string name="preflight_gles_required_title">This renderer needs OpenGL ES %1$d</string>
+    <!-- Body of the same check; %1$s is the renderer name, %2$d what it needs, %3$d what the device reports -->
+    <string name="preflight_gles_required_body">%1$s needs OpenGL ES %2$d, and this device reports OpenGL ES %3$d. The game cannot draw with this renderer here. Pick another renderer, or continue and expect a black screen.</string>
+    <!-- Title of the pre-launch check when Force 4x MSAA is enabled in Developer options -->
+    <string name="preflight_forced_msaa_title">Force 4x MSAA is on</string>
+    <!-- Body of the same check -->
+    <string name="preflight_forced_msaa_body">Developer options have Force 4x MSAA enabled. On many drivers this makes the game render nothing. Turn it off in Developer options if the screen stays black.</string>
+    <!-- Title of the pre-launch check when a renderer needs buffer textures and the device reports less than OpenGL ES 3.2 -->
+    <string name="preflight_buffer_textures_title">This version needs buffer textures</string>
+    <!-- Body of the same check; %1$s is the Minecraft version, %2$s the renderer name, %3$s the version the device reports -->
+    <string name="preflight_buffer_textures_body">Minecraft %1$s with %2$s needs a driver that offers OpenGL ES 3.2 or the GL_EXT_texture_buffer extension, and this device reports OpenGL ES %3$s. If the game starts and shows nothing, try another Minecraft version or choose another renderer.</string>
 </resources>
