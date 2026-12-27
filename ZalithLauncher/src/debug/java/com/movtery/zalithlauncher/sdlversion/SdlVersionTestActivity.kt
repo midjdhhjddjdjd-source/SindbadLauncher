@@ -52,7 +52,8 @@ class SdlVersionTestActivity : AppCompatActivity() {
         // 帧时间：native 那一侧把每帧的时间戳写进这个文件，脚本再算 FPS 序列和 1% low
         val framesLog = java.io.File(cacheDir, "frames.txt")
         runCatching { framesLog.delete() }
-        runCatching { android.system.Os.setenv("SINDBAD_FRAME_TIMES", framesLog.absolutePath, true) }
+        // 游戏跑在 :game 进程里，这里 setenv 传不过去；写一个文件当信号，由那边读成环境变量
+        runCatching { java.io.File(cacheDir, "frame-times-path").writeText(framesLog.absolutePath) }
         log("stage=frame-times path=${framesLog.absolutePath}")
 
         lifecycleScope.launch {

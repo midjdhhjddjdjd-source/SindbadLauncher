@@ -164,7 +164,7 @@ abstract class Launcher(
             ZLBridge.setLdLibraryPath(getRuntimeLibraryPath())
 
             LoggerBridge.appendTitle("Env Map")
-            setEnv(screenSize)
+            setEnv(context, screenSize)
 
             LoggerBridge.appendTitle("DLOPEN Java Runtime")
             dlopenJavaRuntime()
@@ -507,13 +507,27 @@ abstract class Launcher(
         }
     }
 
-    private fun setEnv(screenSize: IntSize) {
+    private fun setEnv(context: Context, screenSize: IntSize) {
         val envMap = runCatching {
             initEnv(screenSize)
         }.onFailure {
             LoggerBridge.appendTitle("Init Env Failed")
             LoggerBridge.append(it.stackTraceToString())
         }.getOrThrow()
+        //测试台要量帧间隔：Activity 在另一个进程，setenv 传不过来，所以用一个文件当信号，
+        //在这个进程（游戏进程）里把它变成环境变量。debug 构建才认这个文件。
+        if (BuildConfig.DEBUG) {
+            runCatching {
+                val marker = java.io.File(context.cacheDir, "frame-times-path")
+                if (marker.isFile) {
+                    val path = marker.readText().trim()
+                    if (path.isNotEmpty()) {
+                        envMap["SINDBAD_FRAME_TIMES"] = path
+                        LoggerBridge.appendInfo("SINDBAD_FRAME_TIMES = $path")
+                    }
+                }
+            }
+        }
         envMap.forEach { (key, value) ->
             LoggerBridge.appendInfo("$key = $value")
             runCatching {
