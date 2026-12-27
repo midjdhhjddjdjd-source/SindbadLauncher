@@ -11,6 +11,7 @@
 #include <unistd.h>
 #include "gl_bridge.h"
 #include <mojoexec.h>
+void mojoexec_bridge_prepare(void);
 #include "egl_loader.h"
 
 //
@@ -48,6 +49,7 @@ static EGLContext bridge_eglCreateContext(EGLDisplay dpy, EGLConfig config, EGLC
 }
 
 bool gl_init() {
+    mojoexec_bridge_prepare();
     dlsym_EGL();
     g_EglDisplay = eglGetDisplay_p(EGL_DEFAULT_DISPLAY);
 
