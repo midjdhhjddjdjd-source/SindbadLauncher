@@ -21,8 +21,6 @@ package com.movtery.zalithlauncher.game.renderer.renderers
 import com.movtery.zalithlauncher.game.renderer.RendererInterface
 
 object FreedrenoRenderer : RendererInterface {
-    override val requiredGlEs: Int = 3
-
     override fun getRendererId(): String = "gallium_freedreno"
 
     override fun getUniqueIdentifier(): String = "1ad7249f-5784-4f00-bc72-174b3578ee46"

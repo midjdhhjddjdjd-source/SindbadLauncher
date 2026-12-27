@@ -21,8 +21,6 @@ package com.movtery.zalithlauncher.game.renderer.renderers
 import com.movtery.zalithlauncher.game.renderer.RendererInterface
 
 object NGGL4ESRenderer : RendererInterface {
-    override val requiredGlEs: Int = 3
-
     override fun getRendererId(): String = "opengles3"
 
     override fun getUniqueIdentifier(): String = "e7b90ed6-e518-4d4e-93dc-5c7133cd5b31"
