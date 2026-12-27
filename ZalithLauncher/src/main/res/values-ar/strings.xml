@@ -149,6 +149,8 @@
     <string name="agreement_content_unavailable">هذا المستند غير متاح.</string>
     <string name="agreement_update_title">تم تحديث الاتفاقيات</string>
     <string name="agreement_update_message">تم تحديث اتفاقية المستخدم أو سياسة الخصوصية. راجع المستندين ووافق عليهما مرة أخرى قبل المتابعة.</string>
+    <string name="agreement_notice_title">إشعار تعديل غير رسمي</string>
+    <string name="agreement_notice_update_message">تغيّر الإشعار في هذا الإصدار. راجعه ووافق عليه مرة أخرى قبل المتابعة.</string>
     <string name="welcome_screen_start">ابدأ الآن</string>
     <string name="splash_screen_unpack_desc">يحتاج المشغل إلى تثبيت بعض الملفات الأساسية لتشغيل لعبة ماين كرافت بنجاح وبدون أي مشاكل. هذه الملفات موجودة ومحفوظة داخل التطبيق نفسه، لكنها تحتاج إلى فك الضغط عنها أولاً لنتمكن من تشغيل اللعبة. يرجى الضغط على الزر الموجود في الأسفل لبدء فك ضغط الملفات وتحديثها.</string>
     <string name="splash_screen_installing">يقوم المشغل (اللانشر) الآن بفك ضغط الملفات، وبمجرد الانتهاء سيتم الانتقال تلقائياً إلى القائمة الرئيسية. يرجى الانتظار قليلاً.</string>

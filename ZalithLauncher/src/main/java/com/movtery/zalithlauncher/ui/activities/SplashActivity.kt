@@ -67,6 +67,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val TAG = "SplashActivity"
@@ -80,6 +81,13 @@ const val IMPORT_TYPE_CONTROLS = "controls"
 const val IMPORT_TYPE_UNKNOWN = "unknown"
 
 private const val AGREEMENT_DATA_PATH = "legal/data.json"
+
+/**
+ * 仓库里的 NOTICE.md，构建时被放进 APK 的 assets/notice。
+ * 没有注入的协议文件时，它就是用户要同意的那份文件：这个启动器是 Zalith Launcher 2 的
+ * 非官方修改版本，这句话必须由用户看到并确认，而不是从界面上悄悄消失。
+ */
+private const val NOTICE_ASSET_PATH = "notice/NOTICE.md"
 private const val ACCEPTED_AGREEMENT_VERSION_KEY = "acceptedAgreementVersion"
 
 @SuppressLint("CustomSplashScreen")
@@ -95,21 +103,68 @@ class SplashActivity : BaseAppCompatActivity() {
     private val _availableAgreement = MutableStateFlow<AvailableAgreement?>(null)
     private val availableAgreement = _availableAgreement.asStateFlow()
 
+    /** 这份协议是从 APK 里的 NOTICE.md 拼出来的，而不是构建时注入的 legal/data.json */
+    private var agreementFromBundledNotice = false
+
     private fun switchScreen(screen: SplashOperation) {
         backStackViewModel.splashScreen.backStack.navigateOnce(screen)
     }
 
-    private suspend fun loadAvailableAgreement(): AvailableAgreement? = runCatching {
-        withContext(Dispatchers.IO) {
-            GLOBAL_JSON.decodeFromString(
-                AvailableAgreement.serializer(),
-                this@SplashActivity.readAssetFile(AGREEMENT_DATA_PATH)
-            )
+    private suspend fun loadAvailableAgreement(): AvailableAgreement? {
+        val injected = runCatching {
+            withContext(Dispatchers.IO) {
+                GLOBAL_JSON.decodeFromString(
+                    AvailableAgreement.serializer(),
+                    this@SplashActivity.readAssetFile(AGREEMENT_DATA_PATH)
+                )
+            }
+        }.onFailure {
+            if (it is CancellationException) throw it
+        }.getOrNull()
+
+        // 没有注入的协议文件时不能什么都不显示：以前这里返回 null，
+        // requiresAgreementConsent() 于是恒为 false，整个同意界面被跳过，
+        // 用户装上的包里一份协议都没看过，而界面上看不出少了什么。
+        // 现在退回仓库自带的 NOTICE.md：它是“非官方修改版本”的声明，也就是要同意的东西。
+        return injected ?: loadBundledNoticeAgreement()
+    }
+
+    /**
+     * 用 APK 里的 NOTICE.md 拼出一份协议。
+     *
+     * 版本号取自文件内容的哈希：文本一改版本就变，用户下次打开会再被要求同意；
+     * 文本不变则一直是同一个版本，不会每次更新应用都弹一遍。
+     */
+    private suspend fun loadBundledNoticeAgreement(): AvailableAgreement? {
+        val text = withContext(Dispatchers.IO) {
+            runCatching { readAssetFile(NOTICE_ASSET_PATH) }.getOrNull()
         }
-    }.onFailure {
-        if (it is CancellationException) throw it
-        Logger.warning(TAG, "Failed to load agreement data", it)
-    }.getOrNull()
+        if (text.isNullOrBlank()) {
+            Logger.warning(TAG, "Bundled notice is missing: $NOTICE_ASSET_PATH")
+            return null
+        }
+        agreementFromBundledNotice = true
+        return AvailableAgreement(
+            version = "notice-" + text.noticeVersion(),
+            files = listOf(
+                AvailableAgreement.DocumentFile(
+                    effectiveRegion = "global",
+                    dataList = listOf(
+                        AvailableAgreement.DocumentFile.Data(
+                            title = getString(R.string.agreement_notice_title),
+                            path = NOTICE_ASSET_PATH
+                        )
+                    )
+                )
+            )
+        )
+    }
+
+    private fun String.noticeVersion(): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xFF) }
+            .take(16)
 
     private fun requiresAgreementConsent(): Boolean {
         val version = availableAgreement.value?.version ?: return false
@@ -125,7 +180,10 @@ class SplashActivity : BaseAppCompatActivity() {
     private fun showAgreementUpdateDialog() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.agreement_update_title)
-            .setMessage(R.string.agreement_update_message)
+            .setMessage(
+                if (agreementFromBundledNotice) R.string.agreement_notice_update_message
+                else R.string.agreement_update_message
+            )
             .setPositiveButton(R.string.generic_confirm) { dialog, _ -> dialog.dismiss() }
             .showThemed()
     }
