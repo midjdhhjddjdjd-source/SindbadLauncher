@@ -3504,4 +3504,7 @@
     <!-- Advisory form of the same finding, for a renderer whose library may come from somewhere else -->
     <string name="preflight_renderer_library_missing_warn_title">%1$s may not start here</string>
     <string name="preflight_renderer_library_missing_warn_body">%1$s needs %2$s, and this build of the app does not seem to contain it. If %1$s works on your device, start anyway; if it does not, pick another renderer.</string>
+    <string name="preflight_assets_title">Game files are missing</string>
+    <string name="preflight_assets_index_missing_body">The asset index for %1$s is missing or unreadable (%2$s). Minecraft downloads it on first launch, so the first launch needs a working connection and takes longer.</string>
+    <string name="preflight_assets_objects_body">%1$s is missing %2$d of %3$d game files. Minecraft downloads them on first launch, so the first launch needs a working connection and takes longer; on a weak connection it can fail with a download error.</string>
 </resources>
