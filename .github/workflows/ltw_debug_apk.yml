@@ -73,6 +73,13 @@ jobs:
       - name: Build libltw.so for ${{ github.event.inputs.abi || 'arm64' }}
         run: bash ci/build-ltw.sh "${{ github.event.inputs.abi || 'arm64' }}"
 
+      - name: Drop the harness-only debug sources
+        run: |
+          # The debug source set on this branch carries the SDL harness activities,
+          # which extend MojoSDL host classes that only the harness workflow stages.
+          # This build is the app with the renderer in it, nothing else.
+          rm -rf ZalithLauncher/src/debug
+
       - name: Assemble the debug APK
         run: |
           chmod +x gradlew
@@ -96,6 +103,21 @@ jobs:
           unzip -l "$APK" | grep -q "lib/$abi_dir/libglxshim.so" || { echo "RESULT FAIL libglxshim.so is not in the APK"; exit 1; }
           unzip -l "$APK" | grep -q "lib/$abi_dir/libpojavexec.so" || { echo "RESULT FAIL libpojavexec.so is not in the APK"; exit 1; }
           echo "RESULT OK the APK carries libltw.so, libglxshim.so and libpojavexec.so for $abi_dir"
+
+          # The point of a debug build here is that it installs beside the release
+          # app instead of replacing it. Read the package name out of the APK.
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+          if [ -n "$AAPT2" ]; then
+            PKG=$("$AAPT2" dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+            echo "package=$PKG"
+            case "$PKG" in
+              *.debug) echo "RESULT OK the package ends in .debug, so it installs beside the release app" ;;
+              "") echo "RESULT WARN could not read the package name with aapt2" ;;
+              *) echo "RESULT FAIL package is $PKG, not a .debug package"; exit 1 ;;
+            esac
+          else
+            echo "RESULT WARN no aapt2 in build-tools, package name not read"
+          fi
 
       - name: Upload the APK
         uses: actions/upload-artifact@v7
