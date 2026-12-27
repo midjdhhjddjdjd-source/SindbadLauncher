@@ -155,8 +155,8 @@ class UnpackJreTask(
                 installFromDownload()
             }
             RuntimesManager.postPrepare(jre.jreName)
-            //debug 构建里问一次：这个运行时能不能 dump 出 CDS 归档（装好之后、游戏启动之前）
-            CdsDumpProbe.afterRuntimeInstalled(jre.jreName)
+            //CDS 探针不在装完这一钩子上问了：dump 要按产品的走法交给 JLI_Launch 的命令行，
+            //那只有启动路径才有，所以问的地方就是 Launcher 的启动路径（CdsDumpProbe.dumpArgsOnce）
             // 记下这次检查的时间：三天内不再为同一个运行时重复问远端（规则移植自 MojoLauncher）
             RuntimeCheckStore(File(context.filesDir, CHECK_DIR))
                 .write(jre.jreName, System.currentTimeMillis() / 1000L)

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.IntSize
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.bridge.LoggerBridge
+import com.movtery.zalithlauncher.utils.logging.DeviceLogCapture
 import com.movtery.zalithlauncher.bridge.ZLBridge
 import com.movtery.zalithlauncher.bridge.ZLNativeInvoker
 import com.movtery.zalithlauncher.components.Components
@@ -35,7 +36,6 @@ import com.movtery.zalithlauncher.components.InstallableItem
 import com.movtery.zalithlauncher.components.UnpackComponentsTask
 import com.movtery.zalithlauncher.components.lwjgl.LwjglOnDemand
 import com.movtery.zalithlauncher.context.GlobalContext
-import com.movtery.zalithlauncher.game.sdl.SdlBridge
 import com.movtery.zalithlauncher.game.multirt.Runtime
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.path.getGameHome
@@ -63,14 +63,6 @@ import java.util.Locale
 import java.util.TimeZone
 
 private const val TAG = "Launcher"
-
-/**
- * 仅调试 harness 使用：跳过 org.lwjgl.librarypath，验证 LWJGL 会不会改用 System.loadLibrary
- * 加载 SDL（那样 JNI_OnLoad 才会在 :game 进程里跑起来）。默认 false，正常启动路径不变。
- */
-@Volatile
-var harnessSkipLwjglLibraryPath: Boolean = false
-
 
 abstract class Launcher(
     val onExit: (code: Int, isSignal: Boolean) -> Unit,
@@ -158,25 +150,17 @@ abstract class Launcher(
         screenSize: IntSize,
         useLocalLanguage: Boolean = true
     ): Int {
-        try {
-            ZLNativeInvoker.staticLauncher = this
+        ZLNativeInvoker.staticLauncher = this
 
-            ZLBridge.setLdLibraryPath(getRuntimeLibraryPath())
+        ZLBridge.setLdLibraryPath(getRuntimeLibraryPath())
 
-            LoggerBridge.appendTitle("Env Map")
-            setEnv(context, screenSize)
+        LoggerBridge.appendTitle("Env Map")
+        setEnv(screenSize)
 
-            LoggerBridge.appendTitle("DLOPEN Java Runtime")
-            dlopenJavaRuntime()
+        LoggerBridge.appendTitle("DLOPEN Java Runtime")
+        dlopenJavaRuntime()
 
-            dlopenEngine()
-        } catch (t: Throwable) {
-            // 启动失败时要留下原因：以前这里抛出去就被吞成了退出码 1
-            LoggerBridge.appendInfo("LAUNCH FAILED before the JVM args were built: $t")
-            t.stackTraceToString().lineSequence().take(40).forEach { LoggerBridge.appendInfo("LAUNCH FAILED | $it") }
-            Logger.error(TAG, "launchJvm failed before the JVM started", t)
-            throw t
-        }
+        dlopenEngine()
 
         return launchJavaVM(
             context = context,
@@ -197,26 +181,18 @@ abstract class Launcher(
         screenSize: IntSize,
         useLocalLanguage: Boolean
     ): Int {
-        val args = try {
-            getJavaArgs(
-                userHome = userHome,
-                userArgumentsString = userArgs,
-                screenSize = screenSize,
-                useLocalLanguage = useLocalLanguage
-            ).toMutableList().also { progressFinalUserArgs(it) }
-        } catch (t: Throwable) {
-            // 诊断用：这一段失败以前只会变成退出码 1，什么也不留下
-            LoggerBridge.appendInfo("LAUNCH FAILED building args: $t")
-            t.stackTraceToString().lineSequence().take(30).forEach { LoggerBridge.appendInfo("LAUNCH FAILED | $it") }
-            Logger.error(TAG, "getJavaArgs failed", t)
-            throw t
-        }
+        val args = getJavaArgs(
+            userHome = userHome,
+            userArgumentsString = userArgs,
+            screenSize = screenSize,
+            useLocalLanguage = useLocalLanguage
+        ).toMutableList()
+        progressFinalUserArgs(args)
 
         args.addAll(jvmArgs)
         args.add(0, "$runtimeHome/bin/java")
 
         LoggerBridge.appendTitle("JVM Args")
-        LoggerBridge.appendInfo("JVM ARGS: " + args.joinToString(" "))
         val iterator = args.iterator()
         while (iterator.hasNext()) {
             val arg = iterator.next()
@@ -233,6 +209,8 @@ abstract class Launcher(
         ZLBridge.initializeGameExitHook()
         ZLBridge.chdir(chdir())
 
+        //游戏跑着的时候同时抓设备日志，崩溃时这一节就在用户复制的那份日志里
+        DeviceLogCapture.start()
         //debug 构建里问一次 CDS：dump 参数直接交给真正的启动命令行，VM 写完归档就退出这个进程。
         //同一个运行时只问一次（探针里落标记文件），之后的启动不带这些参数。
         runCatching {
@@ -243,8 +221,14 @@ abstract class Launcher(
                 LoggerBridge.appendInfo("CDS-PROBE launch args: " + cdsArgs.joinToString(" "))
             }
         }
-        val exitCode = VMLauncher.launchJVM(args.toTypedArray())
+        val exitCode = try {
+            VMLauncher.launchJVM(args.toTypedArray())
+        } catch (t: Throwable) {
+            DeviceLogCapture.stop()
+            throw t
+        }
         LoggerBridge.append("Java Exit code: $exitCode")
+        DeviceLogCapture.stop()
         return exitCode
     }
 
@@ -279,7 +263,7 @@ abstract class Launcher(
             put("org.lwjgl.vulkan.libname", "libvulkan.so")
             // LWJGL 3.4 的 Library.loadSystem 通过该属性定位 native 库。
             // 指向 per-version natives 目录，保证 3.4.x 游戏加载对应版本的 liblwjgl.so 等。
-            if (!harnessSkipLwjglLibraryPath) put("org.lwjgl.librarypath", lwjglNativesDir)
+            put("org.lwjgl.librarypath", lwjglNativesDir)
             put("glfwstub.windowWidth", screenSize.width.toString())
             put("glfwstub.windowHeight", screenSize.height.toString())
             put("glfwstub.initEgl", "false")
@@ -401,18 +385,8 @@ abstract class Launcher(
         // 始终指向 LWJGL 组件 natives 目录内的库，禁止回退到应用原生 libs 目录（其中不含 LWJGL 系库）
         args.add("-Dorg.lwjgl.freetype.libname=${File(lwjglNativesDir, "libfreetype.so").absolutePath}")
 
-        // 本地改动：不再用绝对路径把 libSDL3 塞给 LWJGL。Zalith Launcher 2.9.3 不传这个属性，
-        // 让 LWJGL 自己按库名加载，JNI_OnLoad 才有机会在 :game 进程里跑起来，SDL 的 Java 层
-        // 才会注册到那个进程自己的类加载器上；用绝对路径 dlopen 时 JNI_OnLoad 根本不会被调用。
-        // args.add("-Dorg.lwjgl.sdl.libname=${PathManager.DIR_NATIVE_LIB}/libSDL3.so")
-
-        // 游戏 JVM 崩溃时把 hs_err 写进应用私有目录：外部存储那份 run-as 读不到，
-        // 而这份报告里有崩溃线程和 Java 栈，是定位 native 崩溃最直接的证据
-        args.add("-XX:ErrorFile=${PathManager.DIR_FILES_PRIVATE}/hs_err_%p.log")
-
-        // 游戏 JVM 里那份 libSDL3 由 LWJGL dlopen 打开，没有 JavaVM、activity 类和窗口；
-        // 指针只有启动器侧拿得到，这里交给游戏 JVM 注入（见 SdlBridge.injectIntoGameSdl）
-        args.addAll(SdlBridge.sdlPointerArguments())
+        // LWJGL 的 natives 目录里不再放第二份 libSDL3.so：SDK 那份就在 APK 的 lib/ 里，直接指过去
+        args.add("-Dorg.lwjgl.sdl.libname=${PathManager.DIR_NATIVE_LIB}/libSDL3.so")
 
         // Our spirv-cross is compiled shared, so it gets named shared.
         args.add("-Dorg.lwjgl.spvc.libname=spirv-cross-c-shared")
@@ -517,27 +491,13 @@ abstract class Launcher(
         }
     }
 
-    private fun setEnv(context: Context, screenSize: IntSize) {
+    private fun setEnv(screenSize: IntSize) {
         val envMap = runCatching {
             initEnv(screenSize)
         }.onFailure {
             LoggerBridge.appendTitle("Init Env Failed")
             LoggerBridge.append(it.stackTraceToString())
         }.getOrThrow()
-        //测试台要量帧间隔：Activity 在另一个进程，setenv 传不过来，所以用一个文件当信号，
-        //在这个进程（游戏进程）里把它变成环境变量。debug 构建才认这个文件。
-        if (BuildConfig.DEBUG) {
-            runCatching {
-                val marker = java.io.File(context.cacheDir, "frame-times-path")
-                if (marker.isFile) {
-                    val path = marker.readText().trim()
-                    if (path.isNotEmpty()) {
-                        envMap["SINDBAD_FRAME_TIMES"] = path
-                        LoggerBridge.appendInfo("SINDBAD_FRAME_TIMES = $path")
-                    }
-                }
-            }
-        }
         envMap.forEach { (key, value) ->
             LoggerBridge.appendInfo("$key = $value")
             runCatching {
@@ -661,8 +621,8 @@ fun getCacioJavaArgs(
     }
 
     // -Xbootclasspath/p 只有 Java 8 认；-Xbootclasspath/a 在 Java 25 上已经不存在，
-    // 传了 JVM 直接拒绝启动（Unrecognized option）。25 起 cacio 由 -javaagent 带上，
-    // 不再需要这个开关。
+    // 传过去 JVM 直接拒绝启动（Unrecognized option），游戏根本起不来。
+    // 25 起 cacio 由 -javaagent 带上，不再需要这个开关。
     val bootClasspathFlag = when {
         isJava8 -> "-Xbootclasspath/p"
         javaVersion < 25 -> "-Xbootclasspath/a"
