@@ -141,6 +141,10 @@ gl_render_window_t* gl_init_context(gl_render_window_t *share) {
         if (!bindResult) printf("EGLBridge: bind failed: %p\n", eglGetError_p());
     }
 
+    __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                        "context: display=%p config=%p es=%d force=%d",
+                        (void*) g_EglDisplay, (void*) bundle->config, libgl_es,
+                        mojoexec_renderspec.force_gles_context);
     const EGLint egl_context_attributes[] = { EGL_CONTEXT_CLIENT_VERSION, libgl_es, EGL_NONE };
     bundle->context = bridge_eglCreateContext(g_EglDisplay, bundle->config, share == NULL ? EGL_NO_CONTEXT : share->context, egl_context_attributes);
 

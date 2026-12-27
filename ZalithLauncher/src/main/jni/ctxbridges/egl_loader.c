@@ -8,6 +8,7 @@
 #include "br_loader.h"
 #include "egl_loader.h"
 #include <mojoexec.h>
+#include <android/log.h>
 
 EGLBoolean (*eglMakeCurrent_p) (EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx);
 EGLBoolean (*eglDestroyContext_p) (EGLDisplay dpy, EGLContext ctx);
@@ -49,6 +50,10 @@ void dlsym_EGL() {
     if (eglName)
         dl_handle = dlopen(eglName, RTLD_LOCAL | RTLD_LAZY);
 
+    __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                        "EGL discovery: name=%s handle=%p",
+                        eglName ? eglName : "(null)", dl_handle);
+
     if (dl_handle == NULL)
         dl_handle = dlopen("libEGL.so", RTLD_LOCAL | RTLD_LAZY);
 
@@ -61,7 +66,8 @@ void dlsym_EGL() {
         void* renderer_egl = mojoexec_acq_egl_handle();
         if (renderer_egl != NULL && GLGetProcAddress(renderer_egl, "eglBindAPI") != NULL) {
             dl_handle = renderer_egl;
-            printf("EGLBridge: using the renderer's EGL handle\n");
+            __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                                "EGL discovery: fell back to the renderer's handle");
         }
     }
 
