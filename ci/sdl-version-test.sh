@@ -34,10 +34,14 @@ adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
 adb shell run-as com.sindbad.launcher.app.debug rm -f cache/jli.log >/dev/null 2>&1 || true
 adb logcat -c
 # GC 测量臂：把臂的名字写进 cacheDir，启动器在 debug 构建里读它并加对应参数；空表示对照臂
-adb shell run-as com.sindbad.launcher.app.debug sh -c "rm -f cache/gc-arm cache/gc.log" >/dev/null 2>&1 || true
+# run-as 里再起一个 sh 时工作目录不是应用数据目录（第一次跑就栽在这上面：
+# "can't create cache/gc-arm: Permission denied"），所以这里一律写绝对路径
+APP_DIR=/data/data/com.sindbad.launcher.app.debug
+adb shell run-as com.sindbad.launcher.app.debug sh -c "rm -f ${APP_DIR}/cache/gc-arm ${APP_DIR}/cache/gc.log" >/dev/null 2>&1 || true
 if [ -n "${GC_ARM:-}" ]; then
-  adb shell run-as com.sindbad.launcher.app.debug sh -c "echo ${GC_ARM} > cache/gc-arm" || true
+  adb shell run-as com.sindbad.launcher.app.debug sh -c "echo ${GC_ARM} > ${APP_DIR}/cache/gc-arm" || true
   echo "=== GC arm: ${GC_ARM}"
+  adb shell run-as com.sindbad.launcher.app.debug cat ${APP_DIR}/cache/gc-arm 2>/dev/null || true
 else
   echo "=== GC arm: control (no flag)"
 fi
@@ -149,7 +153,7 @@ adb shell run-as com.sindbad.launcher.app.debug cat cache/jli.log > jli-pulled.t
 # 帧时间：native 侧每帧写一行时间戳，这里算 FPS 序列和 1% low。
 adb shell run-as com.sindbad.launcher.app.debug cat cache/frames.txt > frames-pulled.txt 2>/dev/null || true
 # GC 日志：暂停与帧时间的对应关系只在这份里
-adb shell run-as com.sindbad.launcher.app.debug cat cache/gc.log > gc-pulled.log 2>/dev/null || true
+adb shell run-as com.sindbad.launcher.app.debug cat ${APP_DIR}/cache/gc.log > gc-pulled.log 2>/dev/null || true
 if [ -s gc-pulled.log ]; then
   echo "=== GC log: $(wc -l < gc-pulled.log) lines, pauses: $(grep -ac 'Pause' gc-pulled.log || echo 0)"
   grep -a 'Pause' gc-pulled.log | tail -10 || true
