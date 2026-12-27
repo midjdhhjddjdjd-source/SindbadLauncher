@@ -168,6 +168,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.util.regex.Pattern
 import kotlin.math.roundToInt
+import com.movtery.zalithlauncher.game.account.crypto.AccountSecretStorage
 
 private const val TAG = "AccountElements"
 
@@ -2034,4 +2035,39 @@ private fun getSkinAvatar(
         avatarPaint
     )
     return avatar
+}
+
+/**
+ * 账号库里秘密字段的状态提示。账号界面用它把“读不出来、要重新登录”和
+ * “还是明文”说出来，而不是只写进日志。
+ *
+ * @param report 每一行秘密字段的状态，来自 [AccountSecretStorage.report]
+ */
+@Composable
+internal fun AccountSecretsWarning(
+    report: Map<String, AccountSecretStorage.RowState>,
+    modifier: Modifier = Modifier
+) {
+    val unreadable = report.values.count { it == AccountSecretStorage.RowState.UNREADABLE }
+    val unencrypted = report.values.count { it == AccountSecretStorage.RowState.PLAINTEXT }
+    if (unreadable == 0 && unencrypted == 0) return
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        if (unreadable > 0) {
+            Text(
+                text = stringResource(R.string.account_secrets_unreadable),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (unencrypted > 0) {
+            Text(
+                text = stringResource(R.string.account_secrets_unencrypted),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
 }

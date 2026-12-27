@@ -940,6 +940,8 @@
     <string name="plugin_download_summary">Download the plugin and install it as an app. Just reopen the launcher and it will load automatically!</string>
     <!-- Placeholder shown in the account list when no account has been added -->
     <string name="account_no_account">No accounts available</string>
+    <string name="account_secrets_unreadable">Some accounts need signing in again: their saved tokens cannot be read on this device.</string>
+    <string name="account_secrets_unencrypted">Some accounts are still stored without encryption on this device.</string>
     <!-- Confirm button of the Microsoft login tip dialog, starting the login -->
     <string name="account_login">Login</string>
     <!-- Progress text while signing in; %s is the player name; shown when launching or adding an account -->

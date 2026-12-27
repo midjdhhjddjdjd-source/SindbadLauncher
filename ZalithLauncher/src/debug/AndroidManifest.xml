@@ -6,6 +6,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
+        <!-- 账号库加密的镜像证明入口：只在 debug 变体里存在 -->
+        <activity
+            android:name=".accountcrypto.AccountCryptoProofActivity"
+            android:exported="true"
+            android:theme="@style/AppTheme.ZalithLauncher" />
         <activity
             android:name=".debug.FmHashBenchActivity"
             android:exported="true"

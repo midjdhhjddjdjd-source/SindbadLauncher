@@ -83,6 +83,7 @@ import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.rememberAnimatedContext
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.content.elements.AccountItem
+import com.movtery.zalithlauncher.ui.screens.content.elements.AccountSecretsWarning
 import com.movtery.zalithlauncher.ui.screens.content.elements.AccountOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.AccountSkinOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.ChangeSkinDialog
@@ -107,6 +108,7 @@ import com.movtery.zalithlauncher.viewmodel.LocalBackgroundViewModel
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.movtery.zalithlauncher.game.account.crypto.AccountSecretStorage
 
 /**
  * 封装账号界面 UI 交互的回调函数
@@ -677,18 +679,25 @@ private fun AccountsLayout(
         shape = MaterialTheme.shapes.extraLarge
     ) {
         if (accounts.isNotEmpty()) {
-            val scrollState = rememberLazyListState()
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nonInteractiveScrollbar(
-                        state = scrollState.scrollIndicatorState!!,
-                        orientation = Orientation.Vertical,
-                    )
-                    .clip(MaterialTheme.shapes.extraLarge),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                state = scrollState,
-            ) {
+            val secretReport by AccountSecretStorage.report.collectAsStateWithLifecycle()
+            Column(modifier = Modifier.fillMaxSize()) {
+                AccountSecretsWarning(
+                    report = secretReport,
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp)
+                )
+                val scrollState = rememberLazyListState()
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .nonInteractiveScrollbar(
+                            state = scrollState.scrollIndicatorState!!,
+                            orientation = Orientation.Vertical,
+                        )
+                        .clip(MaterialTheme.shapes.extraLarge),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    state = scrollState,
+                ) {
                 items(accounts, key = { it.uniqueUUID }) { account ->
                     AccountItem(
                         modifier = Modifier
@@ -725,6 +734,7 @@ private fun AccountsLayout(
                         }
                     )
                 }
+            }
             }
         } else {
             Box(modifier = Modifier.fillMaxSize()) {

@@ -21,6 +21,7 @@ package com.movtery.zalithlauncher.game.account.crypto
 import com.movtery.zalithlauncher.game.account.Account
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import javax.crypto.KeyGenerator
@@ -84,5 +85,47 @@ class AccountSecretCodecTest {
         assertTrue(codec.needsMigration(legacy))
         assertEquals("access-token", codec.readFromStorage(legacy).accessToken)
         assertFalse(codec.needsMigration(codec.sealForStorage(legacy)))
+    }
+
+    @Test
+    fun readRestoresSealedRowsAndSaysTheyAreSealed() {
+        val codec = codec()
+        val read = codec.read(codec.sealForStorage(account()))
+        assertTrue(read is AccountSecretRead.Ok)
+        read as AccountSecretRead.Ok
+        assertTrue(read.sealed)
+        assertEquals("access-token", read.account.accessToken)
+        assertEquals("hunter2", read.account.otherPassword)
+    }
+
+    @Test
+    fun readPassesLegacyPlaintextRowsThrough() {
+        val read = codec().read(account())
+        assertTrue(read is AccountSecretRead.Ok)
+        read as AccountSecretRead.Ok
+        assertFalse(read.sealed)
+        assertEquals("access-token", read.account.accessToken)
+    }
+
+    /**
+     * 回滚版本和“钥匙没了”两种情况下唯一的读法：解不开的行不抛异常，
+     * 秘密字段清空，可读字段留下，而且说得出是哪几个字段没解开。
+     */
+    @Test
+    fun readBlanksSecretsWhenTheKeyDoesNotFit() {
+        val sealedRow = codec().sealForStorage(account())
+        val read = codec().read(sealedRow)
+        assertTrue(read is AccountSecretRead.Unreadable)
+        read as AccountSecretRead.Unreadable
+        assertTrue(read.fields.contains("accessToken"))
+        assertTrue(read.fields.contains("refreshToken"))
+        assertEquals("", read.account.accessToken)
+        assertEquals("", read.account.clientToken)
+        assertEquals("", read.account.refreshToken)
+        assertNull(read.account.otherPassword)
+        //可读字段还在：账号还能列出来，只是要重新登录
+        assertEquals("Steve", read.account.username)
+        assertEquals("uuid-1", read.account.uniqueUUID)
+        assertEquals("profile-1", read.account.profileId)
     }
 }

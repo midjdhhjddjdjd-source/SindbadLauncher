@@ -496,6 +496,8 @@
     <string name="plugin_download_title">تنزيل الإضافة</string>
     <string name="plugin_download_summary">نزّل الإضافة وثبّتها كتطبيق. أعد فتح المشغّل فقط وسيحمّلها تلقائياً!</string>
     <string name="account_no_account">لا توجد حسابات متاحة</string>
+    <string name="account_secrets_unreadable">في حسابات محتاجة تسجيل دخول تاني: التوكن المحفوظ مش مقروء على الجهاز ده.</string>
+    <string name="account_secrets_unencrypted">في حسابات لسه محفوظة من غير تشفير على الجهاز ده.</string>
     <string name="account_login">تسجيل الدخول</string>
     <string name="account_logging_in">جارِ تسجيل الدخول كـ %s</string>
     <string name="account_logging_in_failed">فشل تسجيل الدخول</string>

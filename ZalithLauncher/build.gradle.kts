@@ -275,6 +275,10 @@ android {
         versionName = launcherVersionName
         manifestPlaceholders["launcher_name"] = launcherAPPName
         buildConfigField("boolean", "BUNDLED_RUNTIMES", bundledRuntimes.toString())
+        // 账号库加密的写开关。默认关闭：镜像上验证过（account_crypto.yml 的四个证明）才允许打开。
+        // 回滚版本就是用默认值构建出来的那个包，它照样能读已经封好的行（读路径不看这个开关）。
+        val accountCryptoDefault = (project.findProperty("sindbadAccountCrypto") as? String)?.toBoolean() ?: false
+        buildConfigField("boolean", "ACCOUNT_CRYPTO_DEFAULT", accountCryptoDefault.toString())
     }
 
     buildTypes {

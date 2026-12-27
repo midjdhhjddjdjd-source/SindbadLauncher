@@ -40,6 +40,8 @@ import org.apache.commons.io.FileUtils
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import com.movtery.zalithlauncher.setting.launcherMMKV
+import com.movtery.zalithlauncher.game.account.crypto.AccountSecretCodec
+import com.movtery.zalithlauncher.game.account.crypto.AccountSecretRead
 import com.movtery.zalithlauncher.game.account.crypto.AccountSecretStorage
 
 private const val TAG = "AccountManager"
@@ -96,24 +98,48 @@ object AccountsManager {
         }
     }
 
+    /** 镜像测试用：不等后台协程，直接重载一遍 */
+    suspend fun reloadAccountsNow() {
+        suspendReloadAccounts()
+    }
+
     /**
      * 逐行迁移：把还是明文的秘密字段封装起来，一次一行、失败一行不影响其余。
      *
-     * 开关关闭时什么都不做；Keystore 不可用时 codec 为 null，同样什么都不做——
-     * 写进去读不出来的数据比明文更糟。
+     * 开关关闭时什么都不做；Keystore 不可用时写编解码器为 null，同样什么都不做——
+     * 写进去读不出来的数据比明文更糟。密封不了的行留在明文，由 [suspendReloadAccounts]
+     * 在报告里标成 PLAINTEXT，账号界面据此告诉用户。
      */
     private suspend fun migrateAccountSecretsIfEnabled() {
-        val secrets = AccountSecretStorage.codec() ?: return
+        val secrets = AccountSecretStorage.writeCodec() ?: return
         val rows = accountDao.getAllAccounts()
         var migrated = 0
+        var refused = 0
         for (row in rows) {
             if (!secrets.needsMigration(row)) continue
+            // 测试接缝：只有 debug 源集会装拦截器，release 里恒为 null
+            if (AccountSecretStorage.sealInterceptor?.invoke(row) == true) {
+                refused++
+                Logger.warning(TAG, "Seal refused for ${row.username}, the row stays plaintext")
+                continue
+            }
             runCatching { accountDao.saveAccount(secrets.sealForStorage(row)) }
                 .onSuccess { migrated++ }
                 .onFailure { Logger.warning(TAG, "Could not seal an account row", it) }
         }
         if (migrated > 0) {
-            Logger.info(TAG, "Sealed $migrated account row(s)")
+            Logger.info(TAG, "Sealed $migrated account row(s), refused $refused")
+            // 封好的行在 WAL 里还留着迁移前的旧页：不 checkpoint 的话，这时候拷走
+            // databases/ 目录仍然能读到旧令牌。密封保护的是行，收一下 WAL 才保护到文件。
+            // 只在真的封过行之后做，不要每次启动都 checkpoint——那是没必要的写。
+            runCatching {
+                database.openHelper.writableDatabase
+                    .query("PRAGMA wal_checkpoint(TRUNCATE)")
+                    .use { it.moveToFirst() }
+            }.onFailure { Logger.warning(TAG, "Could not checkpoint the WAL after sealing rows", it) }
+        }
+        if (migrated > 0 || refused > 0) {
+            // 刷新一次，让报告和账号界面跟上这次迁移的结果
             suspendReloadAccounts()
         }
     }
@@ -126,11 +152,41 @@ object AccountsManager {
     }
 
     private suspend fun suspendReloadAccounts() {
-        //加密开关打开时，出库的行要先还原秘密字段；关闭时原样返回
-        val secrets = AccountSecretStorage.codec()
-        val loadedAccounts = accountDao.getAllAccounts().map { account ->
-            secrets?.readFromStorage(account) ?: account
+        val rows = accountDao.getAllAccounts()
+        // 读路径不看开关：开关关掉的回滚版本也要能读已经封好的行（见 AccountSecretStorage）
+        val anySealed = rows.any { AccountSecretCodec.anySealed(it) }
+        val reader = if (anySealed) AccountSecretStorage.readCodec() else null
+        val states = LinkedHashMap<String, AccountSecretStorage.RowState>()
+        val loadedAccounts = rows.map { row ->
+            if (!AccountSecretCodec.anySealed(row)) {
+                // 老明文行。加密打开着却还是明文，说明这一行没迁移成功，界面上要说出来
+                if (AccountSecretStorage.enabled) {
+                    states[row.uniqueUUID] = AccountSecretStorage.RowState.PLAINTEXT
+                }
+                row
+            } else if (reader == null) {
+                // 设备上没有钥匙：密文留在库里，秘密字段清空，绝不把 `v1:...` 交出去
+                states[row.uniqueUUID] = AccountSecretStorage.RowState.UNREADABLE
+                Logger.warning(TAG, "Account ${row.username} is sealed and this device has no key for it")
+                AccountSecretCodec.blankSecrets(row)
+            } else {
+                when (val read = reader.read(row)) {
+                    is AccountSecretRead.Ok -> {
+                        states[row.uniqueUUID] = AccountSecretStorage.RowState.SEALED
+                        read.account
+                    }
+                    is AccountSecretRead.Unreadable -> {
+                        states[row.uniqueUUID] = AccountSecretStorage.RowState.UNREADABLE
+                        Logger.warning(
+                            TAG,
+                            "Could not read the sealed secrets of account ${row.username}: ${read.fields}"
+                        )
+                        read.account
+                    }
+                }
+            }
         }
+        AccountSecretStorage.record(states, keyMissing = anySealed && reader == null)
         //老版本把外置账号的密码存在库里，这里一次性抹掉，之后也不再写
         loadedAccounts.filter { !it.otherPassword.isNullOrEmpty() }.forEach { account ->
             account.otherPassword = ""
@@ -317,8 +373,14 @@ object AccountsManager {
         runCatching {
             //密码只在内存里活着。写库前先抹掉，而不是写完再靠重载去擦：
             //两步之间进程被杀的话，那个窗口里磁盘上就有明文密码。
+            //读不出来的行不许被空值覆盖：密文留在库里，等有钥匙的版本再读。
+            //重新登录会带来新的令牌，那种保存要放行。
+            if (AccountSecretStorage.isUnreadable(account.uniqueUUID) && account.accessToken.isEmpty()) {
+                Logger.warning(TAG, "Not saving ${account.username}: its stored secrets cannot be read on this device")
+                return
+            }
             //密码只在内存里活着；其余秘密字段在开关打开时封装后再写库
-            val stored = AccountSecretStorage.codec()?.sealForStorage(account) ?: account
+            val stored = AccountSecretStorage.writeCodec()?.sealForStorage(account) ?: account
             accountDao.saveAccount(stored.copy(otherPassword = ""))
             Logger.info(TAG, "Saved account: ${account.username}")
             //同时设置当前账号：用内存里那个，这一局还要靠它登录
