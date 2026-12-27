@@ -182,6 +182,15 @@ jobs:
           # 先留下列表再判红：失败的样子和失败本身一样重要
           exit $status
 
+      - name: Cache the LTW source clone
+        # LTW 的源码固定在一个提交上，每次构建都重新 clone 一遍整棵树（里面还带着 Mesa 的
+        # 着色器编译器）。这里按"固定提交 + 我们带的补丁"做键缓存它：缓存命中时 ci/build-ltw.sh
+        # 直接用手上这份，不再碰网络；缓存没命中时脚本照旧 fetch，失败就让这一步红掉。
+        # 固定提交写在 ci/build-ltw.sh 里，所以哈希这个脚本就等于哈希那个提交。
+        uses: actions/cache@v4
+        with:
+          path: .ltw-src
+          key: ltw-src-${{ hashFiles('ci/build-ltw.sh') }}-${{ hashFiles('ci/ltw-patches/*.patch') }}
       - name: Build the LTW renderer (libltw.so) for ${{ matrix.arch }}
         # LTW 是 MojoLauncher 的桌面 GL 3.3 → GLES 转换层（LGPL-3.0），源码固定在
         # MojoLauncher/LTW 的提交上，由 ci/build-ltw.sh 编出来放进 jniLibs。这里不带任何
