@@ -244,7 +244,18 @@ class AccountCryptoProofActivity : AppCompatActivity() {
         }
         log("stage=wrongkey foreign_key=AEADBadTag tampered_value=AEADBadTag")
 
-        // 6. 失败路径：一行密封不了，必须留在明文、账号照旧能用，而且报告里标出来
+        // 6. 同一个包里把开关关掉再读一遍（回滚的弱化版；真正的回滚是下一个包）
+        AccountSecretStorage.enabled = false
+        AccountSecretStorage.invalidate()
+        AccountsManager.reloadAccountsNow()
+        val offRead = AccountsManager.accountsFlow.value.firstOrNull { it.uniqueUUID == "proof-one" }
+            ?: return fail("off", "the account is not listed with the flag off")
+        if (offRead.accessToken != SECRET_ONE) {
+            return fail("off", "with the flag off the sealed token did not come back")
+        }
+        log("stage=off flag=off sealed_rows_still_readable=yes")
+
+        // 7. 失败路径：一行密封不了，必须留在明文、账号照旧能用，而且报告里标出来
         AccountSecretStorage.enabled = false
         dao.saveAccount(Account(uniqueUUID = "proof-three", username = "PlainThree", accessToken = SECRET_THREE))
         AccountSecretStorage.enabled = true
@@ -269,20 +280,11 @@ class AccountCryptoProofActivity : AppCompatActivity() {
         }
         log("stage=failure refused_row=plaintext account_listed=yes token_usable=yes report=PLAINTEXT")
 
-        // 7. 界面证据：账号界面用的同一段提示，用这次运行的真实状态渲染出来
+        // 8. 界面证据放最后：到这里状态不再变化，截图不会拍到已经变回去的界面
+        //（上一次就是把这一步放在“关掉开关再读”之前，界面在截图前已经重组成没有提示的样子）
+        log("stage=warning report=${AccountSecretStorage.report.value}")
         renderWarning()
         log("stage=warning rendered the account screen warning from the live report")
-
-        // 8. 同一个包里把开关关掉再读一遍（回滚的弱化版；真正的回滚是下面那个包）
-        AccountSecretStorage.enabled = false
-        AccountSecretStorage.invalidate()
-        AccountsManager.reloadAccountsNow()
-        val offRead = AccountsManager.accountsFlow.value.firstOrNull { it.uniqueUUID == "proof-one" }
-            ?: return fail("off", "the account is not listed with the flag off")
-        if (offRead.accessToken != SECRET_ONE) {
-            return fail("off", "with the flag off the sealed token did not come back")
-        }
-        log("stage=off flag=off sealed_rows_still_readable=yes")
 
         return "RESULT OK account crypto proofs passed (sealed, idempotent, failure, off-flag read)"
     }
