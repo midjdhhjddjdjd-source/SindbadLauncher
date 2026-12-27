@@ -63,10 +63,19 @@ while [ "$waited" -lt "$WAIT_SECONDS" ]; do
     echo "the game reported startup after ${waited}s"
     break
   fi
-  # CDS dump 跑的那一次，游戏进程按设计在 dump 之后就退出了，等它启动会白等满 25 分钟
+  # CDS dump 跑的那一次，游戏进程按设计在 dump 之后就退出了，等它启动会白等满 25 分钟。
+  # 三种结束都算问完：VM 写了日志、VM 拒绝了参数、进程已经不在了。
   adb shell run-as com.sindbad.launcher.app.debug cat cache/cds-dump.log > cds-dump-live.txt 2>/dev/null || true
-  if grep -aq 'CDS-PROBE launch args' logcat-partial.txt && [ -s cds-dump-live.txt ]; then
-    echo "the CDS dump finished after ${waited}s"
+  if [ -s cds-dump-live.txt ]; then
+    echo "the CDS dump wrote its log after ${waited}s"
+    break
+  fi
+  if grep -aq 'Invalid -Xlog option\|Unrecognized option\|Error occurred during initialization\|Could not create the Java Virtual Machine' jli-live.txt; then
+    echo "the VM refused the dump options after ${waited}s"
+    break
+  fi
+  if grep -aq 'CDS-PROBE start' logcat-partial.txt && [ -z "$(adb shell pidof com.sindbad.launcher.app.debug:game 2>/dev/null | tr -d '\r')" ]; then
+    echo "the game process is gone after the probe, ${waited}s"
     break
   fi
 done
@@ -153,9 +162,20 @@ if [ -s cds-dump.log ]; then
 else
   echo "=== cds-dump.log: absent"
 fi
-adb shell run-as com.sindbad.launcher.app.debug sh -c 'ls -l files/games/runtimes/*/lib/server/classes.jsa' > cds-archive.txt 2>&1 || true
-echo "=== classes.jsa under the runtimes"
-cat cds-archive.txt
+# 通配符在 run-as 的 shell 里不展开时只会打印一堆目录名，所以先 find 再逐个 ls
+adb shell run-as com.sindbad.launcher.app.debug find files/games/runtimes -name '*.jsa' > /tmp/jsa-list.txt 2>/dev/null || true
+: > cds-archive.txt
+while read -r jsa; do
+  [ -n "$jsa" ] || continue
+  adb shell run-as com.sindbad.launcher.app.debug ls -l "$jsa" >> cds-archive.txt 2>&1 || true
+done < /tmp/jsa-list.txt
+if [ -s cds-archive.txt ]; then
+  echo "=== classes.jsa under the runtimes"
+  cat cds-archive.txt
+else
+  echo "=== no .jsa anywhere under files/games/runtimes"
+  echo "(no .jsa found)" > cds-archive.txt
+fi
 
 # 帧时间：native 侧每帧写一行时间戳，这里算 FPS 序列和 1% low。
 adb shell run-as com.sindbad.launcher.app.debug cat cache/frames.txt > frames-pulled.txt 2>/dev/null || true

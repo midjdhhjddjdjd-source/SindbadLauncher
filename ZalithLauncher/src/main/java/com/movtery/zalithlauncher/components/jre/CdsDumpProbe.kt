@@ -75,9 +75,11 @@ object CdsDumpProbe {
             emit("CDS-PROBE result=no-java-binary")
             return emptyList()
         }
+        // -Xlog 只允许一个 output：stdout 和 file 写在一起会被当成一个坏的 decorator，
+        // JVM 直接拒绝整个选项、根本不启动（上一次运行就是这么空跑的）。所以只写文件。
         return listOf(
             "-Xshare:dump",
-            "-Xlog:cds=info:stdout:file=${log.absolutePath}",
+            "-Xlog:cds=info:file=${log.absolutePath}",
             "-XX:SharedArchiveFile=${archive.absolutePath}"
         )
     }
