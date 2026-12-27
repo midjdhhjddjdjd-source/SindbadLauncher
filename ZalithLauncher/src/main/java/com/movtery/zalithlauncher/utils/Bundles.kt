@@ -26,7 +26,11 @@ import java.io.Serializable
 @Suppress("DEPRECATION")
 fun <T : Parcelable> Bundle.getParcelableSafely(key: String?, clazz: Class<T>): T? {
     return when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> getParcelable(key, clazz)
+        // The typed overload is broken on Android 13 (platform bug b/232589966): it compares
+        // creator.getClass().getEnclosingClass() with the class it was asked for, and that
+        // enclosing class is null once R8 has merged the Parcelable.Creator classes, so a second
+        // read of the same key crashes. Fixed in 14, so only 14 and up use the typed overload.
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> getParcelable(key, clazz)
         else -> getParcelable(key)
     }
 }
