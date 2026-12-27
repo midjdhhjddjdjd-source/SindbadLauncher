@@ -37,8 +37,7 @@ object LTWRenderer : RendererInterface {
 
     override fun getRendererName(): String = "LTW"
 
-    override fun getRendererSummary(): String =
-        "LTW · OpenGL 3.3 to GLES · 26.4 experimental"
+    override fun getRendererSummary(): String = "OpenGL 3.3"
 
 
 
