@@ -76,9 +76,15 @@ bool gl_init() {
         void* wrapped = mojoexec_acq_egl_handle();
         if (wrapped != NULL)
         {
+            /* dlsym, not eglGetProcAddress: eglGetProcAddress only promises
+             * extension functions, and some drivers return junk for a core name
+             * (that junk was called and crashed gl_init in run 52056355372). */
             typedef EGLBoolean (*egl_initialize_fn)(EGLDisplay, EGLint*, EGLint*);
             egl_initialize_fn wrapped_initialize =
-                    (egl_initialize_fn) GLGetProcAddress(wrapped, "eglInitialize");
+                    (egl_initialize_fn) dlsym(wrapped, "eglInitialize");
+            __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                                "wrapped EGL handle=%p eglInitialize=%p",
+                                wrapped, (void*) wrapped_initialize);
             if (wrapped_initialize != NULL)
             {
                 EGLint major = 0, minor = 0;
