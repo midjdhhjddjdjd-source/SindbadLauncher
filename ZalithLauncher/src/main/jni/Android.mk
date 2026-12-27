@@ -63,7 +63,9 @@ LOCAL_SRC_FILES := \
     mojoexec/driver_helper/nsbypass.c \
     mojoexec/driver_helper/fake_dlfcn.c \
     mojoexec/driver_helper/func_locator.c
-LOCAL_C_INCLUDES := $(HERE_PATH)/mojoexec $(HERE_PATH)/mojoexec/include
+# mojoexec_shim supplies paths.h, which their sources include but their repo
+# never published (see the file's own header comment).
+LOCAL_C_INCLUDES := $(HERE_PATH)/mojoexec $(HERE_PATH)/mojoexec/include $(HERE_PATH)/mojoexec_shim
 LOCAL_CFLAGS += -DENABLE_VULKAN_OVERRIDE
 LOCAL_LDLIBS := -llog -ldl -landroid
 LOCAL_LDFLAGS += -Wl,--version-script=$(HERE_PATH)/mojoexec/version.script
