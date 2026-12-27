@@ -5,7 +5,11 @@ set -uo pipefail
 PKG=com.sindbad.launcher.app.debug
 ARCH=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
 echo "=== CDS probe (abi=$ARCH)"
-RUNTIMES=$(adb shell run-as $PKG ls files/runtimes 2>/dev/null | tr -d '\r')
+# 运行时不在 files/runtimes，而是在 files/games/runtimes（安装目录跟着游戏走）
+RUNTIMES=$(adb shell run-as $PKG ls files/games/runtimes 2>/dev/null | tr -d '\r')
+if [ -z "$RUNTIMES" ]; then
+  RUNTIMES=$(adb shell run-as $PKG ls files/runtimes 2>/dev/null | tr -d '\r')
+fi
 echo "runtimes: $(echo "$RUNTIMES" | tr '\n' ' ')"
 JRE=$(echo "$RUNTIMES" | grep -iE 'internal|jre|25' | head -1)
 if [ -z "$JRE" ]; then
@@ -14,9 +18,9 @@ if [ -z "$JRE" ]; then
 fi
 echo "runtime under test: $JRE"
 echo "--- java -version"
-adb shell run-as $PKG sh -c "cd files/runtimes/$JRE && LD_LIBRARY_PATH=lib:lib/$ARCH:. ./bin/java -version 2>&1" | head -6
+adb shell run-as $PKG sh -c "cd files/games/runtimes/$JRE && LD_LIBRARY_PATH=lib:lib/$ARCH:. ./bin/java -version 2>&1" | head -6
 echo "--- java -Xshare:dump -Xlog:cds=info"
-adb shell run-as $PKG sh -c "cd files/runtimes/$JRE && LD_LIBRARY_PATH=lib:lib/$ARCH:. ./bin/java -Xshare:dump -Xlog:cds=info 2>&1" | head -40
+adb shell run-as $PKG sh -c "cd files/games/runtimes/$JRE && LD_LIBRARY_PATH=lib:lib/$ARCH:. ./bin/java -Xshare:dump -Xlog:cds=info 2>&1" | head -40
 echo "--- archive on disk?"
-adb shell run-as $PKG sh -c "cd files/runtimes/$JRE && ls -l lib/$ARCH/server/*.jsa classes.jsa 2>&1" | head -5
+adb shell run-as $PKG sh -c "cd files/games/runtimes/$JRE && ls -l lib/$ARCH/server/*.jsa classes.jsa 2>&1" | head -5
 echo "=== end CDS probe"
