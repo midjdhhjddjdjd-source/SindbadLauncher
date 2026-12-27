@@ -29,6 +29,9 @@ import kotlin.math.min
 import kotlin.math.round
 
 private const val BYTES_PER_MB = 1024L * 1024
+private const val LOW_END_DEVICE_MAX_RAM_MB = 3064.0
+private const val LOW_END_MAX_JVM_MEMORY_MB = 1536.0
+private const val SYSTEM_MEMORY_RESERVE_MB = 1024.0
 
 private inline val Context.activityManager: ActivityManager
     get() = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -66,13 +69,18 @@ fun getFreeMemory(context: Context) = getMemoryInfo(context).availMem
 @WorkerThread
 fun getMaxMemoryForSettings(context: Context): Int {
     val deviceRam = getTotalMemory(context).bytesToMB()
-    val maxRam: Int = if (Architecture.is32BitsDevice || deviceRam < 2048) {
-        min(1024.0, deviceRam).toInt()
-    } else {
-        //To have a minimum for the device to breathe
-        (deviceRam - (if (deviceRam < 3064) 800 else 1024)).toInt()
+    return calculateMaxMemoryForSettings(deviceRam, Architecture.is32BitsDevice)
+}
+
+internal fun calculateMaxMemoryForSettings(deviceRam: Double, is32BitDevice: Boolean): Int {
+    return when {
+        is32BitDevice || deviceRam < 2048 ->
+            min(1024.0, deviceRam).toInt()
+        deviceRam < LOW_END_DEVICE_MAX_RAM_MB ->
+            min(LOW_END_MAX_JVM_MEMORY_MB, deviceRam - SYSTEM_MEMORY_RESERVE_MB).toInt()
+        else ->
+            (deviceRam - SYSTEM_MEMORY_RESERVE_MB).toInt()
     }
-    return maxRam
 }
 
 /**
