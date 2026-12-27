@@ -237,6 +237,8 @@ object MobileGluesRenderer : ConfigurableRenderer {
 
     override val legacyConfigKeys: List<String> = listOf("builtin:mobileglues")
 
+    override val requiredGlEs: Int = 3
+
     override fun getRendererId(): String = "opengles3_mobileglues"
 
     override fun getUniqueIdentifier(): String = "acaf8100-bbaf-4d68-b30d-38bf42fcd640"
