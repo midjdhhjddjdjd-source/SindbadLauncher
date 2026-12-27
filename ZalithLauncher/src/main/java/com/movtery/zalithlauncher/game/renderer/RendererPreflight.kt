@@ -18,6 +18,7 @@
 
 package com.movtery.zalithlauncher.game.renderer
 
+import android.app.ActivityManager
 import android.content.Context
 import android.provider.Settings
 import com.movtery.zalithlauncher.game.version.installed.Version
@@ -33,8 +34,10 @@ private const val TAG = "RendererPreflight"
  * 说在前面比说在后面便宜得多：
  *  1. 渲染器要求的 GLES 版本比设备报出来的高 —— 这一条拦住启动；
  *  2. 开发者选项里开着"强制启用 4x MSAA" —— 它会让游戏的帧缓冲走另一条路，很多驱动上直接黑屏；
- *  3. 需要 buffer texture 的渲染器配 26.4 及更高版本，而设备只报得出 ES 3.0 —— 这一条不拦，
- *     因为设备也可能通过 GL_EXT_texture_buffer 提供同样的能力，但要说出来。
+ *  3. 需要 buffer texture 的渲染器配 26.4 及更高版本，而设备报的版本低于 3.2 —— 这一条不拦，
+ *     因为设备也可能通过 GL_EXT_texture_buffer 提供同样的能力，但要说出来。版本号读系统报的
+ *     主次版本（ConfigurationInfo.glEsVersion），不按主版本号推：报 3.0 的机器和报 3.2 的
+ *     机器在主版本号上一样，而 26.4 只在前者上画不出来。
  *
  * 这里只读设备信息，不建 EGL 上下文：启动前多一次上下文创建，本身就会引入新的失败点。
  */
@@ -95,20 +98,28 @@ object RendererPreflight {
             )
         }
 
+        val reportedGlEs = deviceGlEsVersion(context)
+        val belowBufferTextures = when (val parsed = parseGlEsVersion(reportedGlEs)) {
+            //读不到系统报的版本就退回主版本号那条老路：只认得出 3 以下，不凭空报警
+            null -> detectedGlEs < 3
+            else -> parsed.first < 3 || (parsed.first == 3 && parsed.second < 2)
+        }
         if (renderer.getRendererId() == LTW_RENDERER_ID &&
-            detectedGlEs in 1..2 &&
+            belowBufferTextures &&
             !version.getVersionName().isLowerVer(BUFFER_TEXTURE_VERSION)
         ) {
+            val deviceLabel = reportedGlEs.ifBlank { "ES$detectedGlEs" }
             add(
                 Problem(
                     level = Level.WARN,
-                    title = "This version needs more than OpenGL ES 3.0",
+                    title = "This version needs buffer textures",
                     message = "Minecraft ${version.getVersionName()} with ${renderer.getRendererName()} " +
-                            "needs OpenGL ES 3.2 or the GL_EXT_texture_buffer extension, and this " +
-                            "device reports OpenGL ES $detectedGlEs. If the game starts and shows " +
-                            "nothing, pick another renderer.",
+                            "needs a driver that offers OpenGL ES 3.2 or the GL_EXT_texture_buffer " +
+                            "extension, and this device reports OpenGL ES $deviceLabel. If the game " +
+                            "starts and shows nothing, try another Minecraft version or choose " +
+                            "another renderer.",
                     logLine = "PREFLIGHT-WARN buffer-textures renderer=${renderer.getRendererId()} " +
-                            "version=${version.getVersionName()} device=ES$detectedGlEs",
+                            "version=${version.getVersionName()} device=ES$deviceLabel",
                 )
             )
         }
@@ -123,6 +134,25 @@ object RendererPreflight {
                         "device=ES$detectedGlEs version=${version.getVersionName()}"
             )
         }
+    }
+
+    /**
+     * 设备报告的 GLES 版本字符串，例如 "3.2"。这是系统自己报出来的值
+     * （[ActivityManager.getDeviceConfigurationInfo]），不去推、也不去建上下文试。
+     */
+    private fun deviceGlEsVersion(context: Context): String = runCatching {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        manager.deviceConfigurationInfo.glEsVersion.orEmpty()
+    }.getOrDefault("")
+
+    /**
+     * "3.2" 拆成 (3, 2)。读不出来返回 null，调用方按主版本号那条老路处理。
+     */
+    private fun parseGlEsVersion(version: String): Pair<Int, Int>? {
+        val parts = version.trim().split('.')
+        val major = parts.getOrNull(0)?.toIntOrNull() ?: return null
+        val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        return major to minor
     }
 
     /**
