@@ -44,6 +44,15 @@ were.
   download service. LGPL-3.0 code is combined here under GPL-3.0, which the LGPL
   permits; the ported file keeps a header naming the source, revision and changes.
 
+- MojoLauncher mojoexec (https://github.com/MojoLauncher/mojoexec), MIT, commit
+  9ec4b836e93900135bad823eaac16ebc81cf6b98 (the revision MojoLauncher pins as a
+  submodule; the branch tip 52e770a66 differs from it only by a README edit).
+  The tree is vendored unmodified at `ZalithLauncher/src/main/jni/mojoexec/` and
+  built by our NDK as `libmojoexec.so`; the MIT text ships in the app as
+  `assets/licenses/LICENSE-mojoexec`. Our own changes are outside their tree, in
+  `ctxbridges/egl_loader.c` (EGL discovery) and `ctxbridges/gl_bridge.c`
+  (context spec), plus a build-level `-include stdbool.h` their sources need.
+
 ## Source
 
 The source for this build is this repository, at the commit the release was built

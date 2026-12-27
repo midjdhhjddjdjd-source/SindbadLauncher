@@ -15,9 +15,9 @@ LOCAL_PATH := $(HERE_PATH)
 include $(CLEAR_VARS)
 LOCAL_LDLIBS := -ldl -llog -landroid
 LOCAL_MODULE := pojavexec
-LOCAL_SHARED_LIBRARIES := driver_helper
+LOCAL_SHARED_LIBRARIES := driver_helper mojoexec
 LOCAL_CFLAGS += -rdynamic
-LOCAL_C_INCLUDES := $(LOCAL_PATH)
+LOCAL_C_INCLUDES := $(LOCAL_PATH) $(HERE_PATH)/mojoexec/include
 LOCAL_SRC_FILES := \
     bigcoreaffinity.c \
     egl_bridge.c \
