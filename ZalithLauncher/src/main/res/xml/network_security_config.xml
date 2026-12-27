@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<network-security-config xmlns:tools="http://schemas.android.com/tools">
-    <base-config
-        cleartextTrafficPermitted="true"
-        tools:ignore="InsecureBaseConfiguration" />
+<!--
+    明文只留在本机回环上。
+
+    这里唯一真的要用明文的地方是应用自己起的离线 Yggdrasil 服务：
+    OfflineYggdrasilServer 绑在 127.0.0.1，登录页和皮肤/披风地址都是
+    http://localhost:<port>。这段流量不出设备。
+
+    其余一律 https，与代码里已经存在的两条策略保持一致：
+    SecureEndpoints.requireSecureEndpoint（发凭据之前拦一次）和
+    DownloadTransportPolicy（下载来源的起始地址和每一跳都拦）。
+    平台层与代码层用同一条线，才不会出现“策略说不行、系统却放过去”。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">::1</domain>
+    </domain-config>
 </network-security-config>
