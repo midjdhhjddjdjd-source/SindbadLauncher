@@ -394,8 +394,12 @@ abstract class Launcher(
         // GC 测量臂：只在 debug 构建里生效，靠 cacheDir 里的一个文件开，文件内容就是臂的名字。
         // 这是量一次用的开关，不是要发出去的行为；量完要么进决策层，要么删掉。
         if (BuildConfig.DEBUG) {
-            val armFile = File(PathManager.DIR_CACHE, "gc-arm")
-            if (armFile.isFile) {
+            // run-as 的 shell 写不进应用私有目录（SELinux 挡写），所以外部缓存目录也算一处
+            val armFile = listOf(
+                File(PathManager.DIR_CACHE, "gc-arm"),
+                File("/sdcard/Android/data/${BuildConfig.APPLICATION_ID}/cache/gc-arm"),
+            ).firstOrNull { it.isFile }
+            if (armFile != null) {
                 val arm = runCatching { armFile.readText().trim() }.getOrDefault("")
                 when (arm) {
                     "serial" -> args.add("-XX:+UseSerialGC")
@@ -403,8 +407,9 @@ abstract class Launcher(
                 }
                 if (arm.isNotEmpty()) {
                     // 同一次启动里带上 GC 日志：掉帧到底是不是暂停，只能靠这一份对上
-                    args.add("-Xlog:gc*:file=${File(PathManager.DIR_CACHE, "gc.log").absolutePath}")
-                    LoggerBridge.appendInfo("GC-ARM arm=$arm log=${File(PathManager.DIR_CACHE, "gc.log").absolutePath}")
+                    val gcLog = File(armFile.parentFile, "gc.log")
+                    args.add("-Xlog:gc*:file=${gcLog.absolutePath}")
+                    LoggerBridge.appendInfo("GC-ARM arm=$arm file=${armFile.absolutePath} log=${gcLog.absolutePath}")
                 }
             }
         }
