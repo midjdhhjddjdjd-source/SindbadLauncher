@@ -1,0 +1,15 @@
+--- a/ltw/src/main/tinywrapper/of_buffer_copier.c	2026-12-27 15:13:48.478662653 +0200
++++ b/ltw/src/main/tinywrapper/of_buffer_copier.c	2026-12-27 15:13:48.487191966 +0200
+@@ -123,6 +123,12 @@
+ 
+     // Can't get internal format on older versions, leave the user to pray that stars align and formats match
+     if(!current_context->es31) {
++        /* SINDBAD: glPixelStorei state is swallowed by unpack.c and replayed only through
++         * apply_unpack_state_to_hw. The ES 3.1 branch below does that (line ~137) and so does
++         * glTexImage2D in main.c, but this branch did not, so a sub-image upload with a row
++         * length or skip offset - the normal way a glyph is placed into a font atlas - reached
++         * the driver with the host's stale pixel-store state instead of ours. */
++        apply_unpack_state_to_hw(&current_context->unpack);
+         es3_functions.glTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, data);
+         return;
+     }
