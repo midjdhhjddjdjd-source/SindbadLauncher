@@ -129,14 +129,41 @@ bool gl_init() {
                         EGLConfig cfg = NULL; EGLint n = 0;
                         if (host_choose(g_EglDisplay, probe_attrs, &cfg, 1, &n) && n > 0)
                         {
-                            const EGLint ctx_attrs[] = { 0x3098 /* CLIENT_VERSION */, 3, EGL_NONE };
-                            EGLContext probe = host_create(g_EglDisplay, cfg, EGL_NO_CONTEXT, ctx_attrs);
+                            /* Three probes, because two things differ between our
+                             * call and this one: the config, and LTW adding
+                             * EGL_CONTEXT_MINOR_VERSION. Whichever probe fails
+                             * names the blocker. */
+                            const EGLint client3[] = { 0x3098 /* CLIENT_VERSION */, 3, EGL_NONE };
+                            const EGLint major3minor2[] = { 0x3098 /* MAJOR */, 3, 0x30FB /* MINOR */, 2, EGL_NONE };
+                            const EGLint major3minor1[] = { 0x3098, 3, 0x30FB, 1, EGL_NONE };
+                            EGLConfig our_cfg = NULL; EGLint our_n = 0;
+                            const EGLint our_attrs[] = {
+                                    EGL_RENDERABLE_TYPE, 0x0004,
+                                    EGL_SURFACE_TYPE, 0x0004,
+                                    EGL_NONE };
+                            if (host_choose(g_EglDisplay, our_attrs, &our_cfg, 1, &our_n) == 0 || our_n == 0)
+                                our_cfg = NULL;
+                            struct { const char* name; EGLConfig cfg; const EGLint* attrs; } probes[] = {
+                                    { "hostcfg+client3", cfg, client3 },
+                                    { "hostcfg+major3minor2", cfg, major3minor2 },
+                                    { "ourcfg+major3minor2", our_cfg, major3minor2 },
+                                    { "ourcfg+major3minor1", our_cfg, major3minor1 },
+                            };
+                            for (int i = 0; i < 4; i++)
+                            {
+                                EGLContext probe = host_create(g_EglDisplay, probes[i].cfg,
+                                                               EGL_NO_CONTEXT, probes[i].attrs);
+                                __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                                                    "probe %s: cfg=%p ctx=%p err=%04x",
+                                                    probes[i].name, (void*) probes[i].cfg,
+                                                    (void*) probe,
+                                                    probe == EGL_NO_CONTEXT ? eglGetError_p() : 0);
+                                if (probe != EGL_NO_CONTEXT && host_destroy)
+                                    host_destroy(g_EglDisplay, probe);
+                            }
                             __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
-                                                "host probe: config=%p context=%p err=%04x",
-                                                (void*) cfg, (void*) probe,
-                                                probe == EGL_NO_CONTEXT ? eglGetError_p() : 0);
-                            if (probe != EGL_NO_CONTEXT && host_destroy)
-                                host_destroy(g_EglDisplay, probe);
+                                                "probe our cfg=%p wrapper cfg=%p",
+                                                (void*) our_cfg, (void*) cfg);
                         }
                         else
                         {
