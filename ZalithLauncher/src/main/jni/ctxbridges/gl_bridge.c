@@ -17,6 +17,18 @@ int mojoexec_bridge_is_wrapping(void);
 #include "logger/logger.h"
 #include "../frame_marker.h"
 
+/* EGL 1.5 core plus the KHR spellings LTW parses. egl.h on the NDK does not
+ * always carry these, and the values are fixed by the specification. */
+#ifndef EGL_CONTEXT_MAJOR_VERSION_KHR
+#define EGL_CONTEXT_MAJOR_VERSION_KHR 0x3098
+#endif
+#ifndef EGL_CONTEXT_MINOR_VERSION_KHR
+#define EGL_CONTEXT_MINOR_VERSION_KHR 0x30FB
+#endif
+#ifndef EGL_CONTEXT_OPENGL_FORWARD_COMPATIBLE
+#define EGL_CONTEXT_OPENGL_FORWARD_COMPATIBLE 0x30FD
+#endif
+
 //
 // Created by maks on 17.09.2022.
 //
@@ -225,7 +237,37 @@ gl_render_window_t* gl_init_context(gl_render_window_t *share) {
                         "context: display=%p config=%p es=%d force=%d",
                         (void*) g_EglDisplay, (void*) bundle->config, libgl_es,
                         mojoexec_renderspec.force_gles_context);
-    const EGLint egl_context_attributes[] = { EGL_CONTEXT_CLIENT_VERSION, libgl_es, EGL_NONE };
+    /* A wrapping renderer that asked for a forced GLES context gets the request
+     * its own parser expects. LTW reads EGL_CONTEXT_CLIENT_VERSION (0x3098) as
+     * EGL_CONTEXT_MAJOR_VERSION (same value) and then refuses any 3.0 request
+     * that does not carry the forward-compatible flag, so it never reaches the
+     * EGL it wraps. Spell it out for them.
+     *
+     * Every other renderer keeps exactly the request it got before this change:
+     * EGL_CONTEXT_CLIENT_VERSION and nothing else. MobileGlues and the rest must
+     * not see a new attribute, so this branch is the only place the wrapper
+     * shape is built. */
+    EGLint egl_context_attributes[8];
+    int attrib_count = 0;
+    if (mojoexec_renderspec.force_gles_context && libgl_es >= 3)
+    {
+        egl_context_attributes[attrib_count++] = EGL_CONTEXT_MAJOR_VERSION_KHR;
+        egl_context_attributes[attrib_count++] = libgl_es;
+        egl_context_attributes[attrib_count++] = EGL_CONTEXT_MINOR_VERSION_KHR;
+        egl_context_attributes[attrib_count++] = 0;
+        egl_context_attributes[attrib_count++] = EGL_CONTEXT_OPENGL_FORWARD_COMPATIBLE;
+        egl_context_attributes[attrib_count++] = EGL_TRUE;
+        egl_context_attributes[attrib_count++] = EGL_NONE;
+        __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                            "context attributes: wrapper major=%d minor=0 fc=1",
+                            libgl_es);
+    }
+    else
+    {
+        egl_context_attributes[attrib_count++] = EGL_CONTEXT_CLIENT_VERSION;
+        egl_context_attributes[attrib_count++] = libgl_es;
+        egl_context_attributes[attrib_count++] = EGL_NONE;
+    }
     bundle->context = bridge_eglCreateContext(g_EglDisplay, bundle->config, share == NULL ? EGL_NO_CONTEXT : share->context, egl_context_attributes);
 
     if (bundle->context == EGL_NO_CONTEXT)
