@@ -36,7 +36,8 @@ private const val TAG = "RendererPreflight"
  *
  * 现在的顺序是：先启动，画不出来再靠日志和用户反馈去猜。下面这几条不用启动就能知道，
  * 说在前面比说在后面便宜得多：
- *  0. 渲染器要加载的 EGL 库不在这个 APK 里 —— 这一条不拦启动就没别的机会说了：
+ *  0. 渲染器要加载的 EGL 库不在这个 APK 里 —— 只有自己声明 missingEglIsFatal 的渲染器（LTW）
+ *     才拦死；别的只说一次，因为库也可能由别处提供：
  *     进程一加载那个库就死，日志里只剩一句 dlopen 失败。LTW 的 libltw.so 只在
  *     ci/build-ltw.sh 里编，本地按 README 构建出来的 APK 里没有它；
  *  1. 渲染器要求的 GLES 版本比设备报出来的高 —— 这一条拦住启动；
@@ -89,19 +90,25 @@ object RendererPreflight {
         val required = renderer.requiredGlEs.coerceIn(1, 3)
 
         missingEglLibrary(renderer)?.let { missing ->
+            // 只有自己声明“没有退路”的渲染器才拦死（现在是 LTW）：其余只说一次，仍然启动照样能走
+            val fatal = renderer.missingEglIsFatal
             add(
                 Problem(
-                    level = Level.FATAL,
+                    level = if (fatal) Level.FATAL else Level.WARN,
                     title = context.getString(
-                        R.string.preflight_renderer_library_missing_title,
+                        if (fatal) R.string.preflight_renderer_library_missing_title
+                        else R.string.preflight_renderer_library_missing_warn_title,
                         renderer.getRendererName()
                     ),
                     message = context.getString(
-                        R.string.preflight_renderer_library_missing_body,
+                        if (fatal) R.string.preflight_renderer_library_missing_body
+                        else R.string.preflight_renderer_library_missing_warn_body,
                         renderer.getRendererName(),
                         missing
                     ),
-                    logLine = "PREFLIGHT-FATAL renderer=${renderer.getRendererId()} missing-egl=$missing",
+                    logLine = (if (fatal) "PREFLIGHT-FATAL" else "PREFLIGHT-WARN") +
+                            " renderer=${renderer.getRendererId()} missing-egl=$missing",
+                    onceKey = if (fatal) null else "missing-egl-${renderer.getRendererId()}",
                 )
             )
         }

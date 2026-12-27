@@ -1875,4 +1875,6 @@
     <string name="preflight_renderer_library_missing_title">%1$s مش هيعرف يشتغل هنا</string>
     <!-- Body of the same block; %1$s is the renderer name, %2$s is the missing library file name -->
     <string name="preflight_renderer_library_missing_body">%1$s محتاج %2$s، والنسخة دي من التطبيق مش فيها الملف ده. اعمله بـ ci/build-ltw.sh وابني الـAPK تاني، أو اختار عارض تاني. لو كملت، هيتوقف جوه العارض.</string>
+    <string name="preflight_renderer_library_missing_warn_title">%1$s ممكن ميشغلش هنا</string>
+    <string name="preflight_renderer_library_missing_warn_body">%1$s محتاج %2$s، والنسخة دي من التطبيق مش باين فيها الملف ده. لو %1$s بيشتغل عندك، كمّل عادي؛ لو مش بيشتغل، اختار عارض تاني.</string>
 </resources>

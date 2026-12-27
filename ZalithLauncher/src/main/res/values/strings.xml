@@ -3497,4 +3497,7 @@
     <string name="preflight_renderer_library_missing_title">%1$s cannot start here</string>
     <!-- Body of the same block; %1$s is the renderer name, %2$s is the missing library file name -->
     <string name="preflight_renderer_library_missing_body">%1$s needs %2$s, and this build of the app does not contain it. Build that library with ci/build-ltw.sh and rebuild the APK, or pick another renderer. Starting anyway would only crash inside the renderer.</string>
+    <!-- Advisory form of the same finding, for a renderer whose library may come from somewhere else -->
+    <string name="preflight_renderer_library_missing_warn_title">%1$s may not start here</string>
+    <string name="preflight_renderer_library_missing_warn_body">%1$s needs %2$s, and this build of the app does not seem to contain it. If %1$s works on your device, start anyway; if it does not, pick another renderer.</string>
 </resources>
