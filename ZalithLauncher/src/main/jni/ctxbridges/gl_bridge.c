@@ -44,21 +44,28 @@ bool gl_init() {
     mojoexec_bridge_prepare();
     dlsym_EGL();
     g_EglDisplay = EGL_NO_DISPLAY;
-    if (mojoexec_bridge_is_wrapping() && g_EglHandle != NULL)
+
+    /*
+     * A wrapping EGL (LTW) forwards createContext to the EGL it wraps, so the
+     * display has to be valid for the wrapped EGL, not just for the wrapper.
+     * Ask the wrapped EGL (the handle mojoexec exposes) for the platform
+     * display, as their egl_context.c does, and fall back to the legacy call.
+     */
+    if (mojoexec_bridge_is_wrapping())
     {
-        /* Their egl_context.c asks for the platform display with
-         * EGL_PLATFORM_ANDROID_KHR, not the legacy eglGetDisplay. A wrapper such
-         * as LTW keeps its own display state, and the legacy path left it
-         * answering EGL_NOT_INITIALIZED to every createContext. */
-        typedef EGLDisplay (*get_platform_display_fn)(EGLenum, void*, const EGLint*);
-        get_platform_display_fn get_platform_display =
-                (get_platform_display_fn) dlsym(g_EglHandle, "eglGetPlatformDisplayEXT");
-        if (get_platform_display != NULL)
+        void* host = mojoexec_acq_egl_handle();
+        if (host != NULL)
         {
-            g_EglDisplay = get_platform_display(0x3141 /* EGL_PLATFORM_ANDROID_KHR */,
-                                                EGL_DEFAULT_DISPLAY, NULL);
-            __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
-                                "display: platform(android)=%p", (void*) g_EglDisplay);
+            typedef EGLDisplay (*get_platform_display_fn)(EGLenum, void*, const EGLint*);
+            get_platform_display_fn get_platform_display =
+                    (get_platform_display_fn) dlsym(host, "eglGetPlatformDisplayEXT");
+            if (get_platform_display != NULL)
+            {
+                g_EglDisplay = get_platform_display(0x3141 /* EGL_PLATFORM_ANDROID_KHR */,
+                                                    EGL_DEFAULT_DISPLAY, NULL);
+                __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                                    "display: host platform(android)=%p", (void*) g_EglDisplay);
+            }
         }
     }
     if (g_EglDisplay == EGL_NO_DISPLAY)
@@ -68,19 +75,13 @@ bool gl_init() {
                             "display: eglGetDisplay=%p", (void*) g_EglDisplay);
     }
 
+
     if (g_EglDisplay == EGL_NO_DISPLAY)
     {
         __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "%s",
                             "eglGetDisplay_p(EGL_DEFAULT_DISPLAY) returned EGL_NO_DISPLAY");
         return false;
     }
-    if (eglInitialize_p(g_EglDisplay, 0, 0) != EGL_TRUE)
-    {
-        __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "eglInitialize_p() failed: %04x",
-                            eglGetError_p());
-        return false;
-    }
-
     /*
      * A wrapping EGL (LTW) keeps its own display state and forwards context
      * creation to the EGL it wraps, which has a display state of its own. Only
@@ -110,6 +111,13 @@ bool gl_init() {
             }
         }
     }
+    if (eglInitialize_p(g_EglDisplay, 0, 0) != EGL_TRUE)
+    {
+        __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "eglInitialize_p() failed: %04x",
+                            eglGetError_p());
+        return false;
+    }
+
     return true;
 }
 
