@@ -1,0 +1,291 @@
+name: SDL harness (debug, no publish)
+
+# 只在 debug 构建里加一个入口：把 harness 的 jar 交给启动器自己的 JVM 启动路径，
+# 由它在 x86_64 模拟器上初始化 SDL3、在我们的 Surface 上建窗口、收发一个事件、退出。
+# 只上传证据，不发布任何东西。
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'native = SDL pointer proof, version = launch a real Minecraft version end to end'
+        required: false
+        default: 'native'
+      version:
+        description: 'Minecraft version for the version test'
+        required: false
+        default: '26.4.1'
+      renderer:
+        description: 'renderer id for the version test'
+        required: false
+        default: 'opengles3'
+      mojosdl_source:
+        description: 'release = MojoLauncher justicia-h2 shipped libs, source = build MojoSDL ourselves'
+        required: false
+        default: 'source'
+      no_lwjgl_librarypath:
+        description: 'true = do not pass -Dorg.lwjgl.librarypath, to test whether LWJGL then loads SDL through System.loadLibrary'
+        required: false
+        default: 'false'
+      mojosdl_libs:
+        description: 'mojo = stage MojoSDL libSDL3/libmojoexec, stock = keep the AAR libSDL3 (JNI_OnLoad registers org.libsdl.app)'
+        required: false
+        default: 'mojo'
+      api_level:
+        description: 'emulator API level; 34 reports a newer software Vulkan than 30'
+        required: false
+        default: '30'
+      gpu_mode:
+        description: 'emulator -gpu mode: software (Lavapipe) or swiftshader_indirect'
+        required: false
+        default: 'swiftshader_indirect'
+      gc_arm:
+        description: 'GC measurement arm: serial (UseSerialGC), g1-pause20, or empty for the control run'
+        required: false
+        default: ''
+      ltw_debug:
+        description: 'true = build LTW with the debug instrumentation in ci/ltw-debug (never in a release)'
+        required: false
+        default: 'false'
+  push:
+    branches:
+      - 'sdl-harness'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          add-job-summary: "on-failure"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Install cargo-ndk
+        run: |
+          version="4.1.2"
+          curl -sL "https://github.com/bbqsrc/cargo-ndk/releases/download/v${version}/cargo-ndk-x86_64-unknown-linux-gnu-v${version}.tgz" |
+            tar xz -C "$HOME/.cargo/bin" --strip-components=1
+          chmod +x "$HOME/.cargo/bin"/cargo-ndk*
+          cargo ndk --version
+
+      - name: Setup Android NDK
+        run: |
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+          if [ -z "$ndk" ] || [ ! -f "$ndk/source.properties" ]; then
+            sdkmanager --install "ndk;27.0.12077973"
+            ndk=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)
+          fi
+          echo "Using NDK at $ndk"
+          test -f "$ndk/source.properties"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+
+      - name: Fetch vendored binaries
+        run: |
+          chmod +x scripts/fetch-binaries.sh
+          if [ -n "${{ vars.BINARIES_BASE_URL }}" ]; then
+            scripts/fetch-binaries.sh "${{ vars.BINARIES_BASE_URL }}"
+          else
+            scripts/fetch-binaries.sh --check
+          fi
+
+      - name: Stage MojoSDL libraries and host (release binary or our own build)
+        env:
+          MOJOSDL_SOURCE: ${{ github.event.inputs.mojosdl_source || 'source' }}
+          MOJOSDL_LIBS: ${{ github.event.inputs.mojosdl_libs || 'mojo' }}
+        run: |
+          set -euo pipefail
+          mkdir -p ZalithLauncher/src/debug/jniLibs/x86_64 ZalithLauncher/src/debug/java
+          echo "mojosdl source: $MOJOSDL_SOURCE libs: $MOJOSDL_LIBS"
+          if [ "$MOJOSDL_SOURCE" = "source" ]; then
+            MOJOSDL_SHA=b997051f89c348168788730e732979e1af2aa995 \
+            MOJOEXEC_SHA=9ec4b836e93900135bad823eaac16ebc81cf6b98 \
+            bash ci/mojosdl-build.sh
+            if [ "$MOJOSDL_LIBS" = "mojo" ]; then
+              cp mojosdl-out/libSDL3-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libSDL3.so
+              cp mojosdl-out/libmojoexec-x86_64.so ZalithLauncher/src/debug/jniLibs/x86_64/libmojoexec.so
+            else
+              echo "keeping the AAR stock libSDL3 (JNI_OnLoad registers org.libsdl.app natives)"
+            fi
+            cp -r MojoSDL/android-project/app/src/main/java/org ZalithLauncher/src/debug/java/
+            # 探针的宿主不能停在 org.libsdl.app：libSDL3.so 把整张 JNI 表注册在
+            # git/mojo/sdl/SDLActivity 上，只导出 nativeSetupJNI。这个脚本把模板 Java
+            # 搬进那个包，并补上 control（51463340274）验证过的三处契约修正。
+            MOJOSDL_DIR=$PWD/MojoSDL bash ci/mojosdl-probe-host.sh
+            # dex 里真正带 org/libsdl 的是 debug 源集这份模板，主源集那份没有进包；
+            # 模板缺 getSDLSurface() 等我们要用的东西，一挂 Surface 就崩。
+            # 所以整包换成主源集里我们自己的 org/libsdl。
+            rm -rf ZalithLauncher/src/debug/java/org/libsdl
+            cp -r ZalithLauncher/src/main/java/org/libsdl ZalithLauncher/src/debug/java/org/
+            echo "revision: $(git -C MojoSDL rev-parse HEAD)"
+          else
+            # MojoLauncher 发布版 justicia-h2 里自带的 x86_64 库，以及它对应的 host 源码
+            curl -sSL -o /tmp/mojolauncher.apk \
+              https://github.com/MojoLauncher/MojoLauncher/releases/download/justicia-h2/MojoLauncher-release.apk
+            rm -rf /tmp/mlx && mkdir -p /tmp/mlx
+            unzip -o -q /tmp/mojolauncher.apk 'lib/x86_64/libSDL3.so' 'lib/x86_64/libmojoexec.so' -d /tmp/mlx
+            if [ "$MOJOSDL_LIBS" = "mojo" ]; then
+              cp /tmp/mlx/lib/x86_64/libSDL3.so ZalithLauncher/src/debug/jniLibs/x86_64/libSDL3.so
+              cp /tmp/mlx/lib/x86_64/libmojoexec.so ZalithLauncher/src/debug/jniLibs/x86_64/libmojoexec.so
+            else
+              echo "keeping the AAR stock libSDL3 (JNI_OnLoad registers org.libsdl.app natives)"
+            fi
+            rm -rf /tmp/mojosdl-rel && git init -q /tmp/mojosdl-rel
+            git -C /tmp/mojosdl-rel remote add origin https://github.com/MojoLauncher/MojoSDL.git
+            git -C /tmp/mojosdl-rel fetch -q --depth 1 origin b997051f89c348168788730e732979e1af2aa995
+            git -C /tmp/mojosdl-rel checkout -q FETCH_HEAD
+            cp -r /tmp/mojosdl-rel/android-project/app/src/main/java/org ZalithLauncher/src/debug/java/
+            MOJOSDL_DIR=/tmp/mojosdl-rel bash ci/mojosdl-probe-host.sh
+            # dex 里真正带 org/libsdl 的是 debug 源集这份模板，主源集那份没有进包；
+            # 模板缺 getSDLSurface() 等我们要用的东西，一挂 Surface 就崩。
+            # 所以整包换成主源集里我们自己的 org/libsdl。
+            rm -rf ZalithLauncher/src/debug/java/org/libsdl
+            cp -r ZalithLauncher/src/main/java/org/libsdl ZalithLauncher/src/debug/java/org/
+            echo "revision: $(git -C /tmp/mojosdl-rel rev-parse HEAD)"
+          fi
+          echo "=== native libs going into the debug APK"
+          sha256sum ZalithLauncher/src/debug/jniLibs/x86_64/*.so 2>/dev/null || echo '  (no MojoSDL libs staged)'
+          ls -l ZalithLauncher/src/debug/jniLibs/x86_64/
+          echo "=== host classes staged (git.mojo.sdl)"
+          find ZalithLauncher/src/debug/java/git -name '*.java' | sort | sed 's/^/  /'
+          grep -q 'SDL.setupJNI(getInitSubsystems());' \
+            ZalithLauncher/src/debug/java/git/mojo/sdl/SDLActivity.java \
+            || { echo "RESULT FAIL host is missing the setupJNI fix"; exit 1; }
+          grep -rl 'org\.libsdl' ZalithLauncher/src/debug/java/git/ \
+            && { echo "RESULT FAIL host still references org.libsdl"; exit 1; } \
+            || echo "host package: git.mojo.sdl only"
+
+      - name: Build the LTW renderer (libltw.so, x86_64)
+        # LTW 的桌面 GL → GLES 转换层，源码固定在 MojoLauncher/LTW 的提交上（ci/build-ltw.sh）。
+        # 模拟器上它撞的是同一个 ES 3.0 墙，这里要的是"装得上、跑得起来、画不出也说实话"。
+        env:
+          LTW_DEBUG_PATCHES: ${{ github.event.inputs.ltw_debug || 'false' }}
+        run: |
+          chmod +x ci/build-ltw.sh
+          if [ "$LTW_DEBUG_PATCHES" = "true" ]; then export LTW_DEBUG_PATCHES=1; fi
+          ci/build-ltw.sh x86_64
+          ls -l ZalithLauncher/src/main/jniLibs/x86_64/libltw.so
+
+      - name: Build the native SDL3 test library
+        # only the native probe links against the MojoSDL headers; the version
+        # test launches the real game and needs none of it
+        if: ${{ (github.event.inputs.mode || 'native') == 'native' }}
+        run: |
+          chmod +x ci/sdl-native-test.sh
+          bash ci/sdl-native-test.sh
+
+      - name: Build debug APK (x86_64, runtimes bundled)
+        run: |
+          chmod +x gradlew
+          ./gradlew ZalithLauncher:assembleDebug -Darch=x86_64 -Pruntime_mode=bundled -Pprobe=true --stacktrace
+
+      - name: Upload the debug APK for the emulator job
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: ZalithLauncher/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+
+  run:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      SDL_TEST_VERSION: ${{ github.event.inputs.version || '26.4.1' }}
+      NO_LWJGL_LIBRARYPATH: ${{ github.event.inputs.no_lwjgl_librarypath || 'false' }}
+      SDL_TEST_RENDERER: ${{ github.event.inputs.renderer || 'opengles3' }}
+      GC_ARM: ${{ github.event.inputs.gc_arm || '' }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Take the APK from the build job
+        uses: actions/download-artifact@v4
+        with:
+          name: debug-apk
+          path: ZalithLauncher/build/outputs/apk/debug
+
+      - name: Cache the emulator AVD
+        id: avd-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/avd
+          key: avd-api${{ github.event.inputs.api_level || '30' }}-x86_64-google_apis-v1
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Boot the emulator and run the harness
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ github.event.inputs.api_level || '30' }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          force-avd-creation: ${{ steps.avd-cache.outputs.cache-hit != 'true' }}
+          # 缓存里的 AVD 快照恢复得太快：sys.boot_completed 已经是 1，system 服务还没起来，
+          # 动作紧接着的 input keyevent 会报 "No service published for: input"，整个 job 直接失败。
+          # 不用快照冷启动，并且用 -delay-adb 让 adb 等系统真的起来。
+          emulator-options: -no-window -gpu ${{ github.event.inputs.gpu_mode || 'swiftshader_indirect' }} -noaudio -no-boot-anim -no-snapshot -delay-adb
+          script: |
+            echo "=== vulkan ICD probe" | tee vulkan-icd.txt
+            adb shell pm list features | grep -i vulkan >> vulkan-icd.txt 2>&1 || echo "(no vulkan feature reported)" >> vulkan-icd.txt
+            adb shell getprop | grep -i vulkan >> vulkan-icd.txt 2>&1 || echo "(no vulkan system property)" >> vulkan-icd.txt
+            adb shell 'ls -l /vendor/etc/vulkan /vendor/etc/vulkan/icd.d /system/etc/vulkan/icd.d 2>/dev/null' >> vulkan-icd.txt 2>&1 || echo "(no vulkan etc dir)" >> vulkan-icd.txt
+            adb shell 'cat /vendor/etc/vulkan/icd.d/*.json /system/etc/vulkan/icd.d/*.json 2>/dev/null' >> vulkan-icd.txt 2>&1 || echo "(no ICD json)" >> vulkan-icd.txt
+            adb shell 'ls -l /vendor/lib64/hw/vulkan.* /vendor/lib64/libvulkan.so 2>/dev/null' >> vulkan-icd.txt 2>&1 || echo "(no vulkan libs)" >> vulkan-icd.txt
+            adb shell 'dumpsys SurfaceFlinger | grep -i vulkan | head -5' >> vulkan-icd.txt 2>&1 || true
+            cat vulkan-icd.txt
+            if [ "${{ github.event.inputs.mode || 'native' }}" = "behaviour" ]; then bash ci/behaviour-checks.sh; elif [ "${{ github.event.inputs.mode || 'native' }}" = "version" ]; then VERSION="${SDL_TEST_VERSION}" RENDERER="${SDL_TEST_RENDERER}" bash ci/sdl-version-test.sh; else HARNESS_ACTIVITY=com.movtery.zalithlauncher.sdlnative.SdlNativeTestActivity bash ci/sdl-harness.sh; fi
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdl-harness-evidence
+          path: |
+            logcat.txt
+            jvmlogs.txt
+            jli-pulled.txt
+            game-latest.log
+            sdl-version-screen.png
+            game-latest.log
+            sdl-version-screen.png
+            jvm-*
+            hs_err-*
+            sdl-maps.txt
+            sdl-harness-screen.png
+            sdl-harness-screen2.png
+            vulkan-icd.txt
+            notice-first.png
+            notice-second.png
+            rotation-mid-unpack.png
+            after-rotation.png
+            ltw-fatal.png
+            menu-before-multiplayer.png
+            multiplayer.png
+            gc-pulled.log
+            frames-pulled.txt
+            mojosdl-out/libSDL3-x86_64.so
+
