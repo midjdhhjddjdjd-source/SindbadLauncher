@@ -1,6 +1,8 @@
 //
 // Created by maks on 21.09.2022.
 //
+extern void* g_EglHandle;
+
 #include <EGL/egl.h>
 #ifndef POJAVLAUNCHER_EGL_LOADER_H
 #define POJAVLAUNCHER_EGL_LOADER_H
