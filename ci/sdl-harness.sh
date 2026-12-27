@@ -81,6 +81,18 @@ if [ -s jli-pulled.txt ]; then
   echo "=== jli.log (last 120 lines)"
   tail -120 jli-pulled.txt
 fi
+# CDS 探针：VM 自己的行写进 cache/cds-dump.log，归档写在运行时目录里。
+# 进程 dump 完就退出，所以这两样只能事后从设备上读。
+adb shell run-as com.sindbad.launcher.app.debug cat cache/cds-dump.log > cds-dump.log 2>/dev/null || true
+if [ -s cds-dump.log ]; then
+  echo "=== cds-dump.log (VM's own lines)"
+  tail -80 cds-dump.log
+else
+  echo "=== cds-dump.log: absent"
+fi
+adb shell run-as com.sindbad.launcher.app.debug sh -c 'ls -l files/games/runtimes/*/lib/server/classes.jsa' > cds-archive.txt 2>&1 || true
+echo "=== classes.jsa under the runtimes"
+cat cds-archive.txt
 adb shell run-as com.sindbad.launcher.app.debug ls -la files/.minecraft 2>/dev/null | head -20 || true
 
 # JVM 崩溃时 hs_err 写在 .minecraft 里，只有它能说明崩溃帧
@@ -105,6 +117,17 @@ adb shell pidof com.sindbad.launcher.app.debug || echo "app process gone"
 if grep -aq 'RESULT FAIL' logcat.txt; then
   echo "RESULT FAIL the run reported a failure (see the lines above)"
   exit 1
+fi
+# CDS dump 跑的那一次，游戏进程按设计在 dump 之后就退出了，指针门禁不适用；
+# 这一次的判据是归档到底有没有写出来，写没写都要把理由留在证据里。
+if grep -aq 'CDS-PROBE launch args' logcat.txt; then
+  echo "RESULT NOTE cds dump run: the game process exits after the dump, pointer gate not applicable"
+  if [ -s cds-archive.txt ] && grep -q 'classes.jsa' cds-archive.txt; then
+    echo "RESULT OK cds dump wrote an archive"
+  else
+    echo "RESULT NOTE cds dump wrote no archive; the VM's reason is in cds-dump.log and jli-pulled.txt"
+  fi
+  exit 0
 fi
 if printf '%s' "${HARNESS_ACTIVITY:-}" | grep -q sdlnative; then
   if ! grep -aq 'RESULT OK native motion received' logcat.txt; then

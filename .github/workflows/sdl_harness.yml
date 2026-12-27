@@ -263,6 +263,8 @@ jobs:
             logcat.txt
             jvmlogs.txt
             jli-pulled.txt
+            cds-dump.log
+            cds-archive.txt
             game-latest.log
             sdl-version-screen.png
             game-latest.log
