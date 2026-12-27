@@ -749,7 +749,6 @@ mod tests {
         let before = model.skeleton.rotations[head];
         let mut anim = model.animation("interact").unwrap();
         anim.play(1.);
-        drop(anim);
         for _ in 0..15 {
             model.skeleton.update(Vec2::splat(100.), 0., 1. / 60.);
         }
@@ -769,7 +768,6 @@ mod tests {
         let mut anim = model.animation("idle").unwrap();
         anim.set_loop(true);
         anim.play(2.);
-        drop(anim);
         for _ in 0..60 {
             model.skeleton.update(Vec2::splat(100.), 0., 1. / 60.);
         }
@@ -785,7 +783,6 @@ mod tests {
         // 停止 → 权重淡出到 0
         let mut anim = model.animation("idle").unwrap();
         anim.stop();
-        drop(anim);
         for _ in 0..30 {
             model.skeleton.update(Vec2::splat(100.), 0., 1. / 60.);
         }
@@ -809,7 +806,6 @@ mod tests {
         let mut anim = model.animation("interact").unwrap();
         anim.set_loop(true);
         anim.play(1.);
-        drop(anim);
         for _ in 0..30 {
             model.skeleton.update(Vec2::splat(100.), 0., 1. / 60.);
         }
@@ -818,7 +814,6 @@ mod tests {
         // 权重 0 时不影响姿态
         let mut anim = model.animation("interact").unwrap();
         anim.set_weight(0.);
-        drop(anim);
         for _ in 0..40 {
             model.skeleton.update(Vec2::splat(100.), 0., 1. / 60.);
         }
