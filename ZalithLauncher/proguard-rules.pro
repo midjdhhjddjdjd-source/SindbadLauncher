@@ -68,4 +68,8 @@
 
 # JNI: 本地方法名与 Java_... 符号一一对应，混淆会让 libfmhash 找不到入口
 -keep class com.movtery.zalithlauncher.utils.file.NativeFmHash { *; }
+# 同一个库里还有 NativeSha256.hash（rust/fmhash/src/lib.rs 的
+# Java_com_movtery_zalithlauncher_utils_file_NativeSha256_hash）。少了这条，R8 会把类改名，
+# JNI 找不到符号，调用方 runCatching 兜住后悄悄退回 Kotlin 实现：不报错，只是变慢。
+-keep class com.movtery.zalithlauncher.utils.file.NativeSha256 { *; }
 
