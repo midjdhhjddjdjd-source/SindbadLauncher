@@ -88,6 +88,8 @@ cd SindbadLauncher
 
 نسخ الإصدار لكل المعماريات تُبنى بواسطة مسار `Build CI` على فرع `release-dual-apk`، وتُنشر بواسطة `Fork Release`.
 
+مسار البناء المدعوم هو CI (`.github/workflows/build.yml`)، وهو الذي يثبّت الأدوات ويبني كل المعماريات. البناء المحلي قد يختلف عنه: ملف Gradle يطلب NDK 25.2.9519653 بينما CI يستخدم 27.0.12077973، فإن فشل بناء محلي فالثابت هو CI، أو ثبّت 25.2.9519653 محلياً.
+
 ### الرخصة والانتساب
 
 GNU General Public License v3.0 — انظر [LICENSE](LICENSE). سندباد لانشر نسخة معدّلة من Zalith Launcher 2 ويُوزَّع بنفس الرخصة، مع الالتزام بالشروط الإضافية للمادة السابعة: اسم مختلف، ومعرّف تطبيق مختلف، وإشعار بأنه معدّل، والانتساب في [NOTICE.md](NOTICE.md).
@@ -197,6 +199,8 @@ cd SindbadLauncher
 ```
 
 Release APKs for all five architectures are built by the `Build CI` workflow on `release-dual-apk` and published by `Fork Release`.
+
+The supported build path is CI (`.github/workflows/build.yml`); it is what installs the toolchain and produces every architecture. A local build can differ from it: Gradle pins NDK 25.2.9519653 while CI builds with 27.0.12077973, so if a local build fails, CI is the reference, or install 25.2.9519653 locally.
 
 ### Licence and attribution
 
