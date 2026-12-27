@@ -38,6 +38,18 @@ import java.io.File
 object CdsDumpProbe {
     private const val TAG = "CdsProbe"
 
+    /**
+     * 启动路径上调用：同一个运行时只问一次。装好之后那一钩子在运行时早就装好的机器上
+     * 根本不会触发（测试台用的 AVD 就是这样），所以真正可靠的位置是启动之前。
+     */
+    fun runOnce(jreName: String) {
+        if (!BuildConfig.DEBUG) return
+        val marker = File(PathManager.DIR_CACHE, "cds-probe-done-$jreName")
+        if (marker.isFile) return
+        runCatching { marker.parentFile?.mkdirs(); marker.writeText(System.currentTimeMillis().toString()) }
+        afterRuntimeInstalled(jreName)
+    }
+
     /** 装好之后调用；不阻塞调用方 */
     fun afterRuntimeInstalled(jreName: String) {
         if (!BuildConfig.DEBUG) return
