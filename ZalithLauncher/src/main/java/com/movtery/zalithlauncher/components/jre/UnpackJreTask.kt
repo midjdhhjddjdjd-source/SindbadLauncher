@@ -155,6 +155,8 @@ class UnpackJreTask(
                 installFromDownload()
             }
             RuntimesManager.postPrepare(jre.jreName)
+            //debug 构建里问一次：这个运行时能不能 dump 出 CDS 归档（装好之后、游戏启动之前）
+            CdsDumpProbe.afterRuntimeInstalled(jre.jreName)
             // 记下这次检查的时间：三天内不再为同一个运行时重复问远端（规则移植自 MojoLauncher）
             RuntimeCheckStore(File(context.filesDir, CHECK_DIR))
                 .write(jre.jreName, System.currentTimeMillis() / 1000L)
