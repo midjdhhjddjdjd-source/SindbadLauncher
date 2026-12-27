@@ -958,7 +958,18 @@
     <string name="settings_tab_java_manage">جافا</string>
     <string name="settings_tab_control_manage">التحكم</string>
     <string name="settings_tab_info_about">حول</string>
-    <string name="renderer_fallback_notice">«%1$s» لم يشغّل اللعبة، فرجعنا إلى «Krypton». يمكنك اختيار غيره من الإعدادات.</string>
+    <string name="renderer_fallback_notice">
+    <!-- Title of the dialog shown when the game made a window and a GL context but drew no frame -->
+    <string name="renderer_no_frame_title">اللعبة لم ترسم أي إطار</string>
+    <!-- Same dialog; %1$s is the renderer name, %2$d is how many seconds it waited for a frame -->
+    <string name="renderer_no_frame_message">%1$s أنشأ النافذة وسياق الرسوميات، لكن اللعبة لم ترسم إطارًا واحدًا خلال %2$d ثانية. يمكنك اختيار رسوميات أخرى — تُطبَّق في المرة القادمة التي تبدأ فيها اللعبة — أو متابعة الانتظار.</string>
+    <!-- Button on the no-frame dialog that opens the renderer list -->
+    <string name="renderer_no_frame_pick">اختر رسوميات أخرى</string>
+    <!-- Button on the no-frame dialog that keeps waiting for a frame -->
+    <string name="renderer_no_frame_wait">متابعة الانتظار</string>
+    <!-- Shown after picking a renderer from the no-frame dialog; %1$s is the renderer name -->
+    <string name="renderer_no_frame_picked">سيُستخدم %1$s في المرة القادمة التي تبدأ فيها هذه اللعبة.</string>
+«%1$s» لم يشغّل اللعبة، فرجعنا إلى «Krypton». يمكنك اختيار غيره من الإعدادات.</string>
     <string name="settings_renderer_recommend_title">الأنسب لهاتفك: %1$s</string>
     <string name="settings_renderer_recommend_apply">استخدمه</string>
     <string name="settings_renderer_recommend_low_ram">ذاكرة الهاتف قليلة، و«Krypton» الأخف يترك مساحة أكبر للعبة.</string>
