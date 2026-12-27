@@ -51,6 +51,9 @@ import com.movtery.zalithlauncher.utils.network.TLSSecurity
 import com.movtery.zalithlauncher.utils.writeCrashFile
 import com.tencent.mmkv.MMKV
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okio.Path.Companion.toOkioPath
 import kotlin.properties.Delegates
 
@@ -59,6 +62,12 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
     companion object {
         @JvmStatic
         var DEVICE_ARCHITECTURE by Delegates.notNull<Int>()
+
+        /**
+         * 进程级协程作用域。给「开了头就必须走完、不该被界面销毁打断」的工作用，
+         * 目前只有第一次启动的安装。界面那边只等结果，不拥有这段工作。
+         */
+        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     }
 
     override fun onCreate() {
