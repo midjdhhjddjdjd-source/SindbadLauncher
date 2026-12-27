@@ -10,6 +10,12 @@ on:
         description: 'ABI to build (arm64 is what a phone needs)'
         required: false
         default: 'arm64'
+  # GitHub only dispatches workflows that exist on the default branch, and this
+  # one lives on the LTW branch until the renderer ships, so a push to this
+  # branch is the way to run it.
+  push:
+    branches:
+      - 'ltw-debug'
 
 permissions:
   contents: read
