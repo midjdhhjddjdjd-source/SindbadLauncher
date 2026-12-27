@@ -26,10 +26,10 @@
 
 3. اختر نوع النسخة:
 
-   | النوع | الحجم (arm64-v8a) | ماذا يعني |
+   | النوع | الحجم (arm64-v8a، إصدار 10.7.3) | ماذا يعني |
    | --- | --- | --- |
-   | **light** | 107.6 MB | أصغر. تنزّل جافا وحزمة LWJGL عند الحاجة، فتحتاج اتصالاً بالإنترنت مرة واحدة على الأقل |
-   | **offline** | 213.1 MB | كل شيء داخل التطبيق، تعمل بدون إنترنت إطلاقاً |
+   | **light** | 74.3 MB | أصغر. تنزّل جافا وحزمة LWJGL عند الحاجة، فتحتاج اتصالاً بالإنترنت مرة واحدة على الأقل |
+   | **offline** | 184.9 MB | كل شيء داخل التطبيق، تعمل بدون إنترنت إطلاقاً |
 
 4. ثبّت الملف. ستحتاج السماح بالتثبيت من المتصفح أو مدير الملفات أول مرة. التطبيق موقّع بمفتاح سندباد وليس منشوراً على Google Play، لذلك سيظهر تحذير «مطوّر غير معروف» — هذا متوقع.
 
@@ -60,10 +60,11 @@
 هذا الجزء مقصود أن يكون صريحاً:
 
 - **26.1 و26.2 يعملان** على LWJGL 3.4.3 الذي نبنيه بأنفسنا ونشحنه.
-- **26.3 و26.4 لا تُقلع بعد.** السبب أن SDL لم يُشغَّل من داخل جافا اللعبة؛ وجود مكتبة SDL داخل التطبيق لا يكفي.
-- **الإصدار 10.5.0 لم يُجرَّب على جهاز ARM64 حقيقي بعد.** ما تحققنا منه: أن النسخ العشر تُبنى وتُوقَّع بنفس المفتاح، وأن مسار تنزيل الحزم والتحقق منها وفكّها يعمل في بيئة الاختبار.
+- **26.4 صار قابلاً للاختيار** إذا اخترت العارض **LTW** (منذ 10.7.3): LTW هو غلاف MojoLauncher الذي يترجم OpenGL المكتبي إلى GLES. يحتاج درايفر يدعم GLES 3.2 أو إضافة `GL_EXT_texture_buffer`، وإن لم يدعمه يقول المشغّل ذلك قبل التشغيل ويقترح عارضاً آخر. لم نُثبت 26.4 على هاتف حقيقي.
+- **26.3** لا نتيجة موثّقة لنا عليه: ما نُشر هو أن 26.4 يصبح قابلاً للاختيار مع LTW، ولا ندّعي أن 26.3 يقلع.
+- **الإصدار 10.7.3 لم يُجرَّب على جهاز ARM64 حقيقي بعد.** ما تحققنا منه: أن النسخ العشر تُبنى وتُوقَّع بنفس المفتاح، وأن مسار تنزيل حزم LWJGL والتحقق منها وفكّها يعمل في بيئة الاختبار.
 - **نسخة light** تحتاج اتصالاً واحداً لتنزيل حزمة LWJGL 3.3.3 إن لم تكن قد نُزّلت قبل ذلك؛ الإصدارات القديمة التي تعمل على LWJGL 3.3 لن تُقلع قبل ذلك.
-- **مُجرَّب على**: itel A70، أندرويد 13 Go، ذاكرة 3 جيجا رام.
+- **مُجرَّب على**: itel A70، أندرويد 13 Go، ذاكرة 3 جيجا رام — بنسختي 6.0 و10.1 التجريبية؛ ما بعدهما لم يُجرَّب على هاتف.
 
 ### المتطلبات
 
@@ -113,10 +114,10 @@ Sindbad Launcher runs **Minecraft: Java Edition** — the desktop game, with its
 
 3. Pick a variant:
 
-   | Variant | Size (arm64-v8a) | What it means |
+   | Variant | Size (arm64-v8a, 10.7.3) | What it means |
    | --- | --- | --- |
-   | **light** | 107.6 MB | smaller; downloads Java and the LWJGL pack when first needed, so it needs a connection at least once |
-   | **offline** | 213.1 MB | everything inside the APK, works with no connection at all |
+   | **light** | 74.3 MB | smaller; downloads Java and the LWJGL pack when first needed, so it needs a connection at least once |
+   | **offline** | 184.9 MB | everything inside the APK, works with no connection at all |
 
 4. Install it. You will need to allow installs from your browser or file manager the first time. The APK is signed with the Sindbad key and is not on Google Play, so Android will warn that it is from an unknown developer. That is expected.
 
@@ -159,10 +160,11 @@ These come from the published 10.5.0 build running on an Android 11 emulator, no
 This part is deliberately blunt:
 
 - **26.1 and 26.2 run**, on a LWJGL 3.4.3 that we build and ship ourselves.
-- **26.3 and 26.4 do not boot yet.** SDL is not yet driven from inside the game JVM; having the SDL library in the app is not enough.
-- **10.5.0 has not been run on a real ARM64 device yet.** What is verified: all ten APKs build and are signed with the same key, and the pack download, verification and unpack path works in the test harness.
+- **26.4 is selectable now** when you pick the **LTW** renderer (since 10.7.3): LTW is MojoLauncher's desktop OpenGL to OpenGL ES wrapper. It needs a driver with GLES 3.2 or `GL_EXT_texture_buffer`; when the device does not offer that, the launcher says so before the launch and suggests another renderer. 26.4 is not proven on a real phone.
+- **26.3** has no verified result from us: what we published is that 26.4 becomes selectable with LTW, and we do not claim that 26.3 boots.
+- **10.7.3 has not been run on a real ARM64 device yet.** What is verified: all ten APKs build and are signed with the same key, and the LWJGL pack download, verification and unpack path works in the test harness.
 - **Light builds** need one connection to fetch the LWJGL 3.3.3 pack if it is not already on the device; older versions that need LWJGL 3.3 will not start before that.
-- **Tested on**: itel A70, Android 13 Go, 3 GB RAM.
+- **Tested on**: itel A70, Android 13 Go, 3 GB RAM, with 6.0 and a 10.1 debug build; nothing since has been run on a phone.
 
 ### Requirements
 
