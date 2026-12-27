@@ -47,6 +47,9 @@ object LTWRenderer : RendererInterface {
             // 上下文必须按 ES 3 申请：桥默认按 LIBGL_ES=2 建，LTW 要的是 ES3，
             // 少了这一行 GLFW 只会说 "Failed to create window context"
             put("LIBGL_ES", "3")
+            // LTW 只是包装层：真正干活的 EGL 得告诉它，否则它自己找不到可包装的实现，
+            // GLFW 那边只会得到 "Failed to create window context"
+            put("LIBGL_EGL", "libEGL.so")
             // 非一致实现会把大量无害的 glGetError 喂给游戏，MC 的日志会被它们淹掉
             put("LIBGL_NOERROR", "1")
         }
