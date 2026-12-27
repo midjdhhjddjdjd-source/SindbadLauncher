@@ -69,6 +69,7 @@
 
 - أندرويد 8.0 (API 26) أو أحدث
 - جهاز ARM 64-بت (يُوصى به بشدة؛ 32-بت يعمل لكن اللعبة ستكون بطيئة)
+- جافا 25 ليس لها حزمة لمعمارية x86 (32-بت): الإصدارات التي تحتاجها تحتاج جهازاً 64-بت
 - حساب Minecraft: Java Edition (مايكروسوفت)، أو حساب offline / ely.by للعب بدون إنترنت
 
 ### الإبلاغ عن مشكلة
@@ -171,6 +172,7 @@ This part is deliberately blunt:
 
 - Android 8.0 (API 26) or newer
 - A 64-bit ARM device is strongly recommended; 32-bit works but the game will be slow
+- Java 25 has no 32-bit x86 pack; versions that need it need a 64-bit device
 - A Minecraft: Java Edition account (Microsoft), or an offline / ely.by account for offline play
 
 ### Reporting a bug
