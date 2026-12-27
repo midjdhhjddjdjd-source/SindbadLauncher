@@ -7,6 +7,23 @@
 #include <string.h>
 #include "br_loader.h"
 #include "egl_loader.h"
+#include <mojoexec.h>
+
+/*
+ * mojoexec (vendored, jni/mojoexec) owns native_egl_path. It has no setter
+ * besides the JNI prepareEgl entry point, so we reach the global directly.
+ * If upstream ever renames it, that becomes a patch file we own.
+ */
+extern char *native_egl_path;
+
+/*
+ * Before any renderer is chosen, the EGL we would use is the system one. A
+ * renderer that brings its own EGL overwrites this through prepareEgl, so a
+ * failed dlopen can never leave the path NULL.
+ */
+__attribute__((constructor)) static void mojoexec_default_egl_path(void) {
+    if (native_egl_path == NULL) native_egl_path = "libEGL.so";
+}
 
 EGLBoolean (*eglMakeCurrent_p) (EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx);
 EGLBoolean (*eglDestroyContext_p) (EGLDisplay dpy, EGLContext ctx);
@@ -50,6 +67,13 @@ void dlsym_EGL() {
 
     if (dl_handle == NULL)
         dl_handle = dlopen("libEGL.so", RTLD_LOCAL | RTLD_LAZY);
+
+    if (dl_handle == NULL) {
+        /* Last resort, the order MojoLauncher/glfw uses in egl_context.c: the
+         * EGL the renderer published. */
+        dl_handle = mojoexec_acq_egl_handle();
+        if (dl_handle != NULL) printf("EGLBridge: using the renderer's EGL handle\n");
+    }
 
     if (dl_handle == NULL) abort();
 

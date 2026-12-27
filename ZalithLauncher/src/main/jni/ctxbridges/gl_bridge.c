@@ -10,6 +10,7 @@
 #include <environ/environ.h>
 #include <unistd.h>
 #include "gl_bridge.h"
+#include <mojoexec.h>
 #include "egl_loader.h"
 
 //
@@ -100,6 +101,13 @@ gl_render_window_t* gl_init_context(gl_render_window_t *share) {
     const char *libgl_es_str = getenv("LIBGL_ES");
     int libgl_es = libgl_es_str != NULL ? (int) strtol(libgl_es_str, NULL, 0) : 2;
     if (libgl_es < 0 || libgl_es > INT16_MAX) libgl_es = 2;
+    /* A renderer that asked for a forced GLES context through mojoexec wins
+     * over the environment: it needs the context it can actually drive. */
+    if (mojoexec_renderspec.force_gles_context) {
+        if (mojoexec_renderspec.override_major_version > 0)
+            libgl_es = mojoexec_renderspec.override_major_version;
+        printf("EGLBridge: mojoexec forces a GLES %d context\n", libgl_es);
+    }
     EGLint egl_attributes[] = { EGL_BLUE_SIZE, 8,
                     EGL_GREEN_SIZE, 8,
                     EGL_RED_SIZE, 8,
@@ -135,7 +143,8 @@ gl_render_window_t* gl_init_context(gl_render_window_t *share) {
     {
         EGLBoolean bindResult;
 
-        if (!strncmp(getenv("POJAV_RENDERER"), "opengles3_desktopgl", 19))
+        if (!mojoexec_renderspec.force_gles_context &&
+            !strncmp(getenv("POJAV_RENDERER"), "opengles3_desktopgl", 19))
         {
             printf("EGLBridge: Binding to OpenGL\n");
             bindResult = eglBindAPI_p(EGL_OPENGL_API);
