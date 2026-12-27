@@ -20,6 +20,7 @@ package com.movtery.zalithlauncher.game.launch
 
 import android.content.Context
 import android.os.Build
+import android.view.WindowManager
 import android.os.LocaleList
 import android.system.Os
 import android.util.ArrayMap
@@ -29,6 +30,7 @@ import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.bridge.LoggerBridge
 import com.movtery.zalithlauncher.utils.logging.DeviceLogCapture
+import com.movtery.zalithlauncher.game.performance.AdpfHints
 import com.movtery.zalithlauncher.bridge.ZLBridge
 import com.movtery.zalithlauncher.bridge.ZLNativeInvoker
 import com.movtery.zalithlauncher.components.Components
@@ -125,6 +127,16 @@ abstract class Launcher(
         RuntimesManager.getRuntimeHome(runtime.name).absolutePath
     }
 
+    /** 当前屏幕的刷新率；读不到就按 60 Hz 算，这只影响上报的目标帧长 */
+    private fun refreshRateOf(context: Context): Float = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.display?.refreshRate
+        } else {
+            @Suppress("DEPRECATION")
+            (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.refreshRate
+        } ?: 60f
+    }.getOrDefault(60f)
+
     private fun getJavaHome() = if (runtime.isJDK8) "$runtimeHome/jre" else runtimeHome
 
     abstract suspend fun launch(screenSize: IntSize): Int
@@ -211,14 +223,18 @@ abstract class Launcher(
 
         //游戏跑着的时候同时抓设备日志，崩溃时这一节就在用户复制的那份日志里
         DeviceLogCapture.start()
+        //并且告诉 Android 我们在持续画帧（Android 12 起；更低的系统上是 no-op）
+        AdpfHints.start(context, targetFrameNanos = (1_000_000_000L / refreshRateOf(context)).toLong())
         val exitCode = try {
             VMLauncher.launchJVM(args.toTypedArray())
         } catch (t: Throwable) {
             DeviceLogCapture.stop()
+            AdpfHints.stop()
             throw t
         }
         LoggerBridge.append("Java Exit code: $exitCode")
         DeviceLogCapture.stop()
+        AdpfHints.stop()
         return exitCode
     }
 
