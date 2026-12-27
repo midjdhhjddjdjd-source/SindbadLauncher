@@ -199,6 +199,13 @@ class GameLauncher(
                 detectedGlEs = getDetectedVersion(),
             )
             problems.forEach { problem -> appendInfo(problem.logLine) }
+            if (problems.isEmpty()) {
+                appendInfo(
+                    "PREFLIGHT-OK renderer=${Renderers.getCurrentRenderer().getRendererId()} " +
+                            "needs=ES${Renderers.getCurrentRenderer().requiredGlEs} " +
+                            "device=ES${getDetectedVersion()} version=${version.getVersionName()}"
+                )
+            }
             val blocking = problems.firstOrNull { it.level == RendererPreflight.Level.BLOCK }
             if (blocking != null) {
                 val proceed = showPreflightDialog(blocking, problems.size > 1)

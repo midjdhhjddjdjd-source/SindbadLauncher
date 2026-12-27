@@ -55,6 +55,11 @@ object RendererPreflight {
     /** 26.x 起这些渲染器要靠 buffer texture */
     private const val BUFFER_TEXTURE_VERSION = "26.4"
 
+    /**
+     * 这次启动"能不能画"的结论里唯一会拦住用户的一条，是设备报出的 GLES 版本低于渲染器声明。
+     * 即便如此，对话框里的"仍然启动"也必须能走：我们自己的声明也错过，把用户关在一个
+     * 本来能用的配置外面，比黑屏更糟。
+     */
     fun check(
         context: Context,
         renderer: RendererInterface,
@@ -109,6 +114,15 @@ object RendererPreflight {
         }
     }.onEach { problem ->
         Logger.warning(TAG, problem.logLine)
+    }.also { problems ->
+        // 通过也要留一行：以后有人报"启动不起来"，先看我们当时说了什么
+        if (problems.isEmpty()) {
+            Logger.info(
+                TAG,
+                "PREFLIGHT-OK renderer=${renderer.getRendererId()} needs=ES${renderer.requiredGlEs} " +
+                        "device=ES$detectedGlEs version=${version.getVersionName()}"
+            )
+        }
     }
 
     /**
