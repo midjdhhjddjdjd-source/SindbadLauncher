@@ -2,20 +2,38 @@ name: Android CI
 
 on:
   # 发布走 fork_release.yml（light + offline 两个包），这里只保留手动触发，
-  # 免得发布一个 release 就自动再跑一遍上游的流水线
+  # 免得发布一个 release 就自动再跑一遍上游的流水线。
+  # 触发器只有 workflow_dispatch，所以 github.event.release 永远是空的：
+  # 标签必须从这里传进来，不能从事件里读。
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish the APKs under, as sindbad-X.Y.Z (the in-app updater reads nothing else)"
+        required: true
 
 permissions:
   contents: write
 
 jobs:
+  # 标签先验，再花五个架构的构建时间
+  check-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: bash scripts/check-release-tag.sh "$TAG"
+
   Build:
+    needs: check-tag
     uses: ./.github/workflows/build.yml
     with:
       variant: Release
     secrets:
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      SINDBAD_KEYSTORE_B64: ${{ secrets.SINDBAD_KEYSTORE_B64 }}
       OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
       CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
       LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
@@ -35,6 +53,8 @@ jobs:
           path: ./artifacts
 
       - name: Organize Artifacts
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           mkdir -p ./apks
 
@@ -43,7 +63,7 @@ jobs:
           echo "Found $(ls ./apks/ | wc -l) APK file(s)"
 
           mkdir -p ./mappings
-          version="${GITHUB_REF_NAME#v}"
+          version="$TAG"
           for dir in ./artifacts/mapping*; do
             [ -d "$dir" ] || continue
             arch="${dir##*mapping \(}"
@@ -77,7 +97,7 @@ jobs:
       - name: Upload To Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ github.event.release.tag_name }}
+          tag_name: ${{ inputs.tag }}
           files: |
             ./apks/*.apk
             ./mappings/*.txt
