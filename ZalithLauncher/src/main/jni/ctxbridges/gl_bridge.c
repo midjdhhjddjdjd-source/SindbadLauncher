@@ -20,6 +20,15 @@ static const char* g_LogTag = "GLBridge";
 static __thread gl_render_window_t* currentBundle;
 static EGLDisplay g_EglDisplay;
 
+/*
+ * 最后一个真实窗口的尺寸。窗口被系统收走（切到后台、分屏、旋转）时绘制落到 pbuffer 上，
+ * 而游戏问"画面多大"这条路是从当前 surface 上查出来的（见 gl4esi_get_display_dimensions）：
+ * 落到 1x1 的 pbuffer 上就答 1x1，游戏于是把渲染目标缩到 1x1，回到前台时又通常没有尺寸
+ * 变化事件来纠正它。记住窗口最后一次真实的尺寸，窗口不在时按它回答。
+ */
+static int32_t g_last_drawable_width = 1;
+static int32_t g_last_drawable_height = 1;
+
 static EGLBoolean bridge_eglMakeCurrent(EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx) {
     if (sfpew_eglMakeCurrent_p != NULL) return sfpew_eglMakeCurrent_p(dpy, draw, read, ctx);
     return eglMakeCurrent_p(dpy, draw, read, ctx);
@@ -62,6 +71,13 @@ gl_render_window_t* gl_get_current() {
 
 static void gl4esi_get_display_dimensions(int* width, int* height) {
     if (currentBundle == NULL) goto zero;
+    /* 窗口不在（画到 pbuffer 上）时按窗口最后真实的尺寸回答：说 1x1 会让游戏把渲染目标
+     * 缩到 1x1，而回到前台时通常没有尺寸变化事件来纠正它。 */
+    if (currentBundle->nativeSurface == NULL) {
+        *width = g_last_drawable_width;
+        *height = g_last_drawable_height;
+        return;
+    }
     EGLSurface surface = currentBundle->surface;
     EGLBoolean result_width = eglQuerySurface_p(g_EglDisplay, surface, EGL_WIDTH, width);
     EGLBoolean result_height = eglQuerySurface_p(g_EglDisplay, surface, EGL_HEIGHT, height);
@@ -152,7 +168,16 @@ void gl_swap_surface(gl_render_window_t* bundle) {
         bundle->newNativeSurface = NULL;
         ANativeWindow_acquire(bundle->nativeSurface);
         ANativeWindow_setBuffersGeometry(bundle->nativeSurface, 0, 0, bundle->format);
+        int32_t windowWidth = ANativeWindow_getWidth(bundle->nativeSurface);
+        int32_t windowHeight = ANativeWindow_getHeight(bundle->nativeSurface);
+        if (windowWidth > 0 && windowHeight > 0) {
+            g_last_drawable_width = windowWidth;
+            g_last_drawable_height = windowHeight;
+        }
         bundle->surface = eglCreateWindowSurface_p(g_EglDisplay, bundle->config, bundle->nativeSurface, NULL);
+        __android_log_print(ANDROID_LOG_INFO, g_LogTag,
+                            "SURFACE-WINDOW %dx%d surface=%p",
+                            g_last_drawable_width, g_last_drawable_height, (void*) bundle->surface);
         return;
     }
 
@@ -185,8 +210,11 @@ void gl_swap_surface(gl_render_window_t* bundle) {
                             nativeWindowWidth, nativeWindowHeight);
     }
 
-    // 无新窗口可用，回退到 1x1 pbuffer 避免渲染彻底中断
-    __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "No new native surface, switching to 1x1 pbuffer");
+    // 无新窗口可用，回退到 1x1 pbuffer：后台期间屏幕上什么都不需要，代价也降到最低。
+    // 游戏问尺寸时不会拿到这个 1x1，见 gl4esi_get_display_dimensions。
+    __android_log_print(ANDROID_LOG_INFO, g_LogTag,
+                        "SURFACE-PBUFFER 1x1 (no window), reporting %dx%d to the game",
+                        g_last_drawable_width, g_last_drawable_height);
     bundle->nativeSurface = NULL;
     const EGLint pbuffer_attrs[] = {EGL_WIDTH, 1 , EGL_HEIGHT, 1, EGL_NONE};
     bundle->surface = eglCreatePbufferSurface_p(g_EglDisplay, bundle->config, pbuffer_attrs);
