@@ -61,23 +61,29 @@ if [ -n "$LAUNCH_VERSION" ]; then
   adb shell dumpsys activity services "$PKG" > services.txt 2>/dev/null || true
   echo "=== launch log: $(wc -l < logcat-launch.txt) lines, services: $(wc -l < services.txt) lines"
   if ! grep -aq 'Setting user' jli-pulled.txt; then
-    # 卡住时要知道它卡在哪一行。adbd 的 root 在这个镜像上不生效（anr traces: 0 lines），
-    # 所以主路线改成 debuggerd：它对 debuggable 进程不需要 root 就能打出 Java 线程栈。
+    # 卡住时要知道它卡在哪一行。这个镜像上 adb root 是能拿到的（上一轮把 root-identity
+    # 记下来才看清：debuggerd 先跑，当时还是 shell，于是只回了 "root is required"）。
+    # 顺序改成：先 root 并确认身份，再抓栈。
     if [ -n "${GAME_PID:-}" ]; then
-      adb shell debuggerd -j "$GAME_PID" > java-stacks.txt 2>&1 || true
-      echo "=== java stacks (debuggerd -j): $(wc -l < java-stacks.txt 2>/dev/null || echo 0) lines"
-      adb shell debuggerd -b "$GAME_PID" > native-stacks.txt 2>&1 || true
-      echo "=== native stacks (debuggerd -b): $(wc -l < native-stacks.txt 2>/dev/null || echo 0) lines"
-
-      # 备用路线：只有 adbd 真的拿到 root 才有意义，所以先确认身份再读。
       adb root >/dev/null 2>&1 || true
-      sleep 2
+      sleep 3
       adb shell id > root-identity.txt 2>&1 || true
+      echo "=== adb identity: $(cat root-identity.txt 2>/dev/null)"
+
+      adb shell ps -A > process-list.txt 2>/dev/null || true
+      adb shell "ls /proc/$GAME_PID/task | wc -l" > thread-count.txt 2>/dev/null || true
+      adb shell "for t in /proc/$GAME_PID/task/*; do echo \"$(basename $t) $(cat $t/comm) wchan=$(cat $t/wchan 2>/dev/null)\"; done" > thread-wchan.txt 2>/dev/null || true
+
+      adb shell debuggerd -j "$GAME_PID" > java-stacks.txt 2>&1 || true
+      echo "=== java stacks: $(wc -l < java-stacks.txt 2>/dev/null || echo 0) lines"
+      adb shell debuggerd -b "$GAME_PID" > native-stacks.txt 2>&1 || true
+      echo "=== native stacks: $(wc -l < native-stacks.txt 2>/dev/null || echo 0) lines"
+
       adb shell kill -3 "$GAME_PID" >/dev/null 2>&1 || true
       sleep 5
       adb shell cat /data/anr/traces.txt > anr-traces.txt 2>/dev/null || true
       adb shell "ls -l /data/anr/" > anr-listing.txt 2>/dev/null || true
-      echo "=== adb identity: $(cat root-identity.txt 2>/dev/null)"
+      adb logcat -d -b crash > crash-buffer.txt 2>/dev/null || true
       echo "=== anr traces: $(wc -l < anr-traces.txt 2>/dev/null || echo 0) lines"
     fi
     echo "RESULT FAIL the game never reached Setting user with the migrated account"

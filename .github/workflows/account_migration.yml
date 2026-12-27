@@ -117,6 +117,10 @@ jobs:
             java-stacks.txt
             native-stacks.txt
             root-identity.txt
+            thread-count.txt
+            thread-wchan.txt
+            process-list.txt
+            crash-buffer.txt
             anr-traces.txt
             anr-listing.txt
             services.txt
