@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.movtery.zalithlauncher.ZLApplication
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
@@ -60,6 +61,7 @@ import com.movtery.zalithlauncher.viewmodel.SplashBackStackViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,7 +69,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicInteger
 
 private const val TAG = "SplashActivity"
 
@@ -85,9 +86,21 @@ private const val ACCEPTED_AGREEMENT_VERSION_KEY = "acceptedAgreementVersion"
 @SuppressLint("CustomSplashScreen")
 @AndroidEntryPoint
 class SplashActivity : BaseAppCompatActivity() {
-    private val unpackItems: MutableList<InstallableItem> = ArrayList()
-    private val finishedTaskCount = AtomicInteger(0)
-    private var unpackJob: Job? = null
+    private companion object {
+        /**
+         * 安装这一屏的工作放在进程里，界面只是它的观察者。
+         *
+         * 以前 unpackJob 挂在 lifecycleScope 上：转屏、按返回、系统在低内存下回收界面，
+         * 都会把装到一半的安装取消掉（日志里就是 JobCancellationException），下次进来从零再来。
+         * 目标机器是 2-3 GB 的手机，第一次启动正好是最容易发生这种情况的时候。
+         */
+        private var installJob: Job? = null
+        private var sharedItems: MutableList<InstallableItem>? = null
+    }
+
+    /** 安装项在进程内只有一份：界面重建后看到的是同一次安装的真实进度，不是新的一轮 */
+    private val unpackItems: MutableList<InstallableItem>
+        get() = sharedItems ?: ArrayList<InstallableItem>().also { sharedItems = it }
 
     private var pendingImportIntent: Intent? = null
 
@@ -208,10 +221,13 @@ class SplashActivity : BaseAppCompatActivity() {
     }
 
     private fun initUnpackItems() {
+        // 已经建过就接着用：重建界面不该把进度归零，也不该起第二份安装
+        if (sharedItems != null) return
         Components.entries.forEach { component ->
             // 轻量版不带 LWJGL 3.3.3：这一套按需下载，开机这一屏不去碰它
             if (component.onDemandInLight && !BuildConfig.BUNDLED_RUNTIMES) return@forEach
-            val task = UnpackComponentsTask(this@SplashActivity, component)
+            // 任务用 application context：它会活得比这个界面长
+            val task = UnpackComponentsTask(applicationContext, component)
             unpackItems.add(
                 InstallableItem(
                     component.displayName,
@@ -226,7 +242,7 @@ class SplashActivity : BaseAppCompatActivity() {
         // 启动前由 GameLauncher 的 preflight 说清楚缺哪个 Java，再由下载逻辑补。
         if (BuildConfig.BUNDLED_RUNTIMES) {
             Jre.entries.forEach { jre ->
-                val task = UnpackJreTask(this@SplashActivity, jre)
+                val task = UnpackJreTask(applicationContext, jre)
                 if (!task.isCheckFailed()) {
                     unpackItems.add(
                         InstallableItem(
@@ -242,7 +258,7 @@ class SplashActivity : BaseAppCompatActivity() {
             InstallableItem(
                 "JNA",
                 getString(R.string.unpack_screen_jna),
-                UnpackJnaTask(this@SplashActivity)
+                UnpackJnaTask(applicationContext)
             )
         )
         unpackItems.sort()
@@ -288,35 +304,24 @@ class SplashActivity : BaseAppCompatActivity() {
     }
 
     private fun startAllTask() {
-        if (unpackJob?.isActive == true) return
-        switchScreen(SplashOperation.Unpacking)
+        if (installJob?.isActive != true) {
+            switchScreen(SplashOperation.Unpacking)
+            // 安装跑在进程级 scope 里：界面销毁不再取消它
+            installJob = ZLApplication.appScope.launch { runInstall() }
+        }
+        observeInstall()
+    }
 
-        unpackJob = lifecycleScope.launch {
-            val jobs = unpackItems
-                .filter {
-                    val state = it.state.value
-                    state == InstallableItem.State.NOT_STARTED ||
-                    state == InstallableItem.State.PENDING ||
-                    state == InstallableItem.State.FAILED
-                }
-                .map { item ->
-                    launch(Dispatchers.IO) {
-                        item.updateState(InstallableItem.State.RUNNING)
-                        item.task.updateMessage(null)
-                        try {
-                            item.task.run()
-                            finishedTaskCount.incrementAndGet()
-                            item.updateState(InstallableItem.State.FINISHED)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Logger.error(TAG, "Failed to install component: ${item.name}", e)
-                            item.task.updateMessage(failureMessage(e))
-                            item.updateState(InstallableItem.State.FAILED)
-                        }
-                    }
-                }
-            jobs.joinAll()
+    /**
+     * 安装本身不碰界面，只改每个 [InstallableItem] 的状态；界面这一边等它结束。
+     * 界面还在就接着往下走，界面已经没了也不要紧：安装照样跑完，
+     * 下次启动 checkAllTask 看到的是已经装好的状态。
+     */
+    private fun observeInstall() {
+        val job = installJob ?: return
+        lifecycleScope.launch {
+            job.join()
+            if (isFinishing || isDestroyed) return@launch
             if (areAllTasksFinished()) {
                 GameSettings.javaRuntime.apply {
                     //检查并设置默认的Java环境
@@ -325,6 +330,33 @@ class SplashActivity : BaseAppCompatActivity() {
                 finishSplash()
             }
         }
+    }
+
+    private suspend fun runInstall() = coroutineScope {
+        unpackItems
+            .filter {
+                val state = it.state.value
+                state == InstallableItem.State.NOT_STARTED ||
+                state == InstallableItem.State.PENDING ||
+                state == InstallableItem.State.FAILED
+            }
+            .map { item ->
+                launch(Dispatchers.IO) {
+                    item.updateState(InstallableItem.State.RUNNING)
+                    item.task.updateMessage(null)
+                    try {
+                        item.task.run()
+                        item.updateState(InstallableItem.State.FINISHED)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Logger.error(TAG, "Failed to install component: ${item.name}", e)
+                        item.task.updateMessage(failureMessage(e))
+                        item.updateState(InstallableItem.State.FAILED)
+                    }
+                }
+            }
+            .joinAll()
     }
 
     /**
@@ -443,6 +475,7 @@ class SplashActivity : BaseAppCompatActivity() {
     }
 
     private fun areAllTasksFinished(): Boolean {
-        return finishedTaskCount.get() >= unpackItems.size
+        // 从安装项本身数，不再用计数器：界面重建后计数器会从头开始，状态不会
+        return unpackItems.count { it.state.value == InstallableItem.State.FINISHED } >= unpackItems.size
     }
 }
