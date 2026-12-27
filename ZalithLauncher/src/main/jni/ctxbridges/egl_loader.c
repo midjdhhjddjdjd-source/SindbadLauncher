@@ -34,6 +34,8 @@ EGLBoolean (*sfpew_eglDestroyContext_p) (EGLDisplay dpy, EGLContext ctx);
 EGLBoolean (*sfpew_eglMakeCurrent_p) (EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx);
 EGLBoolean (*sfpew_eglSwapBuffers_p) (EGLDisplay dpy, EGLSurface draw);
 
+void* g_EglHandle = NULL;
+
 void dlsym_EGL() {
     void* dl_handle = NULL;
     char* eglName = NULL;
@@ -72,6 +74,7 @@ void dlsym_EGL() {
     }
 
     if (dl_handle == NULL) abort();
+    g_EglHandle = dl_handle;
 
     eglBindAPI_p = GLGetProcAddress(dl_handle, "eglBindAPI");
     eglChooseConfig_p = GLGetProcAddress(dl_handle, "eglChooseConfig");

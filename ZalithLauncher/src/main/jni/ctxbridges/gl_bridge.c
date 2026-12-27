@@ -12,6 +12,7 @@
 #include "gl_bridge.h"
 #include <mojoexec.h>
 void mojoexec_bridge_prepare(void);
+int mojoexec_bridge_is_wrapping(void);
 #include "egl_loader.h"
 
 //
@@ -51,7 +52,30 @@ static EGLContext bridge_eglCreateContext(EGLDisplay dpy, EGLConfig config, EGLC
 bool gl_init() {
     mojoexec_bridge_prepare();
     dlsym_EGL();
-    g_EglDisplay = eglGetDisplay_p(EGL_DEFAULT_DISPLAY);
+    g_EglDisplay = EGL_NO_DISPLAY;
+    if (mojoexec_bridge_is_wrapping() && g_EglHandle != NULL)
+    {
+        /* Their egl_context.c asks for the platform display with
+         * EGL_PLATFORM_ANDROID_KHR, not the legacy eglGetDisplay. A wrapper such
+         * as LTW keeps its own display state, and the legacy path left it
+         * answering EGL_NOT_INITIALIZED to every createContext. */
+        typedef EGLDisplay (*get_platform_display_fn)(EGLenum, void*, const EGLint*);
+        get_platform_display_fn get_platform_display =
+                (get_platform_display_fn) dlsym(g_EglHandle, "eglGetPlatformDisplayEXT");
+        if (get_platform_display != NULL)
+        {
+            g_EglDisplay = get_platform_display(0x3141 /* EGL_PLATFORM_ANDROID_KHR */,
+                                                EGL_DEFAULT_DISPLAY, NULL);
+            __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                                "display: platform(android)=%p", (void*) g_EglDisplay);
+        }
+    }
+    if (g_EglDisplay == EGL_NO_DISPLAY)
+    {
+        g_EglDisplay = eglGetDisplay_p(EGL_DEFAULT_DISPLAY);
+        __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                            "display: eglGetDisplay=%p", (void*) g_EglDisplay);
+    }
 
     if (g_EglDisplay == EGL_NO_DISPLAY)
     {
