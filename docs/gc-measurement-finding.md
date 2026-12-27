@@ -1,0 +1,57 @@
+# GC flags: not measurable on the emulator rig, closed with the numbers
+
+Status: closed 2026-12-28. The arm was built, the rig could not resolve it, and the reason is below
+rather than in a commit message.
+
+## The question
+
+Whether a different collector helps on a 3 GB phone. The candidate was `-XX:+UseSerialGC` (fewer GC
+threads competing with the render thread, longer full pauses as the live set grows), with
+`-XX:MaxGCPauseMillis=20` on G1 as the second arm if pauses ate the gain.
+
+## What the rig can resolve
+
+Six launches with **no GC flag at all**, same rig (SDL harness, `mode=version`, API 30,
+`mojosdl_source=release`), same version (1.21.1), same renderer (opengles3), each on a fresh install.
+Stats over the **same 40 s window from the first frame**, because the recorder's whole-run window is an
+artefact of when the capture ends:
+
+| run | frames | avg fps | p99 frame ms | 1% low fps |
+| --- | --- | --- | --- | --- |
+| 52186843151 | 1989 | 49.73 | 47.42 | 5.15 |
+| 52186848733 | 2016 | 50.40 | 41.80 | 6.19 |
+| 52186854331 | 2067 | 51.68 | 41.61 | 6.28 |
+| 52186859821 | 2151 | 53.78 | 39.06 | 7.37 |
+| 52184799646 | 2050 | 51.28 | 49.81 | 4.92 |
+| 52184801701 | 2070 | 51.75 | 35.71 | 3.77 |
+
+Mean 51.44 fps, spread **4.05 fps peak to peak** (sd about 1.4), p99 from 35.7 to 49.8 ms. The
+per-second series shows why: every run has a world-load dip in its first ten seconds (0 to 30 fps) and
+the shape of that dip differs run to run, which is where most of the spread comes from.
+
+A GC change on this hardware would plausibly be worth 1 to 3 fps. That is inside the rig's own spread,
+so a single run per arm cannot attribute a difference to the flag, and averaging two runs per arm
+(sd 1.4, n=2) still cannot separate 2 fps from noise. The earlier "2 fps noise floor" was two runs on
+unmatched windows and was too optimistic; six matched runs put it at roughly 4 fps peak to peak.
+
+## What was built and left in place
+
+`gc-arm-rig` carries a debug-only arm: the launcher reads `gc-arm` from the app's cache and adds
+exactly one flag (`serial` -> `-XX:+UseSerialGC`, `g1-pause20` -> `-XX:MaxGCPauseMillis=20`) plus
+`-Xlog:gc*:file=<cache>/gc.log` in the same launch, and the harness takes the arm as a workflow input.
+It is worth keeping: the same switch measures a GC change on real hardware, where the noise is not an
+emulator's.
+
+Two harness traps cost runs and are worth knowing before anyone repeats this:
+
+- `run-as` cannot write the app's private cache dir on this image (SELinux denies it, absolute path or
+  not), and `adb shell` cannot write `/sdcard/Android/data/<pkg>/` either. The arm file has to be
+  written by the app itself, from an intent extra, not pushed from the host.
+- 26.4.1 goes down the SDL path and dies in `libSDL3.so` with "Failed, there is no JavaVM" on this rig
+  base. 1.21.1 is the version that renders, and it is also the version every number above was taken on.
+
+## What would settle it
+
+A real device, or an emulator run long enough that the load dip is a small part of the window, with
+n >= 5 per arm and the same world. Until then the honest statement is: we did not ship a GC flag on a
+coin flip, and the launcher's GC stays at the JVM default.
