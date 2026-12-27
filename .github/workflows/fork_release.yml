@@ -145,23 +145,32 @@ jobs:
             - Everything else is the same in both files.
 
             In this build:
-            - Minified release builds no longer crash on Android 13 when the JVM
-              service reads its notification progress a second time (upstream bug
-              b/232589966, fixed the same way upstream did).
+            - LTW is in the renderer list like any other renderer. Pick it and
+              Minecraft 26.4 becomes selectable: LTW is MojoLauncher's desktop OpenGL
+              to OpenGL ES wrapper (LGPL-3.0), built from a pinned commit and shipped
+              as libltw.so for every architecture we build.
+            - A launch that draws nothing now says so instead of leaving you on a black
+              screen, and offers to go back to the launcher.
 
             في هذا الإصدار:
-            - لم تعد نسخ الإصدار المصغّرة تنهار على أندرويد 13 عند قراءة تقدّم
-              إشعار خدمة JVM للمرة الثانية (خطأ المنصّة b/232589966، وأُصلح كما
-              أصلحه المشروع الأصلي).
+            - محرّك LTW أصبح في قائمة العارضين مثل أي عارض آخر. اختاره فيصبح
+              Minecraft 26.4 قابلاً للاختيار: LTW هو غلاف MojoLauncher الذي يترجم
+              OpenGL المكتبي إلى OpenGL ES (رخصة LGPL-3.0)، ويُبنى من إصدار مثبّت
+              ويُشحن باسم libltw.so لكل معمارية نبنيها.
+            - التشغيل الذي لا يرسم شيئاً يقول ذلك الآن بدل أن يتركك أمام شاشة سوداء،
+              ويعرض عليك الرجوع إلى المشغّل.
 
-            Not in this build:
-            - LTW, the desktop-GL wrapper that would let Minecraft 26.4 run on phones
-              with Adreno or Mali graphics, is in the source tree but not proven yet,
-              so Minecraft 26.4 is not selectable in this build.
+            One thing to know about 26.4:
+            - Minecraft 26.4 with LTW needs a driver that offers OpenGL ES 3.2 or the
+              GL_EXT_texture_buffer extension. On a device whose driver cannot, the
+              launcher says so before the launch and suggests another renderer. We have
+              not proven 26.4 on phones, and this build does not claim it runs everywhere.
 
-            لم يكن في هذا الإصدار:
-            - محرّك LTW موجود في الشيفرة لكنه لم يُثبت بعد، لذلك لا يمكن اختيار
-              Minecraft 26.4 في هذا الإصدار.
+            شيء يجب معرفته عن 26.4:
+            - Minecraft 26.4 مع LTW يحتاج درايفر يدعم OpenGL ES 3.2 أو إضافة
+              GL_EXT_texture_buffer. على جهاز لا يستطيع ذلك، يقول المشغّل ذلك قبل
+              التشغيل ويقترح عارضاً آخر. لم نُثبت 26.4 على الهواتف، وهذا الإصدار
+              لا يدّعي أنه يعمل في كل مكان.
 
             The APKs are split per CPU architecture. Uninstall any previous build with
             the same package id before installing this one.
