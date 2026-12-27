@@ -117,6 +117,44 @@ bool gl_init() {
                 __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
                                     "wrapped EGL initialize ok=%d version=%d.%d err=%04x",
                                     ok, major, minor, ok ? 0 : eglGetError_p());
+                /* Probe the wrapped EGL directly: if it can create an ES3
+                 * context on this display, the wrapper is what rejects ours; if
+                 * it cannot, our display is not initialized as far as it is
+                 * concerned. One line in the log decides between the two. */
+                if (ok)
+                {
+                    typedef EGLBoolean (*choose_fn)(EGLDisplay, const EGLint*, EGLConfig*, EGLint, EGLint*);
+                    typedef EGLContext (*create_fn)(EGLDisplay, EGLConfig, EGLContext, const EGLint*);
+                    typedef EGLBoolean (*destroy_fn)(EGLDisplay, EGLContext);
+                    choose_fn host_choose = (choose_fn) dlsym(wrapped, "eglChooseConfig");
+                    create_fn host_create = (create_fn) dlsym(wrapped, "eglCreateContext");
+                    destroy_fn host_destroy = (destroy_fn) dlsym(wrapped, "eglDestroyContext");
+                    if (host_choose && host_create)
+                    {
+                        const EGLint probe_attrs[] = {
+                                EGL_RENDERABLE_TYPE, 0x0004 /* EGL_OPENGL_ES3_BIT */,
+                                EGL_SURFACE_TYPE, 0x0004 /* EGL_WINDOW_BIT */,
+                                EGL_NONE };
+                        EGLConfig cfg = NULL; EGLint n = 0;
+                        if (host_choose(g_EglDisplay, probe_attrs, &cfg, 1, &n) && n > 0)
+                        {
+                            const EGLint ctx_attrs[] = { 0x3098 /* CLIENT_VERSION */, 3, EGL_NONE };
+                            EGLContext probe = host_create(g_EglDisplay, cfg, EGL_NO_CONTEXT, ctx_attrs);
+                            __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                                                "host probe: config=%p context=%p err=%04x",
+                                                (void*) cfg, (void*) probe,
+                                                probe == EGL_NO_CONTEXT ? eglGetError_p() : 0);
+                            if (probe != EGL_NO_CONTEXT && host_destroy)
+                                host_destroy(g_EglDisplay, probe);
+                        }
+                        else
+                        {
+                            __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                                                "host probe: no ES3 config (n=%d err=%04x)",
+                                                n, eglGetError_p());
+                        }
+                    }
+                }
             }
         }
     }
