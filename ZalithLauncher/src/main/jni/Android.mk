@@ -66,7 +66,11 @@ LOCAL_SRC_FILES := \
 # mojoexec_shim supplies paths.h, which their sources include but their repo
 # never published (see the file's own header comment).
 LOCAL_C_INCLUDES := $(HERE_PATH)/mojoexec $(HERE_PATH)/mojoexec/include $(HERE_PATH)/mojoexec_shim
-LOCAL_CFLAGS += -DENABLE_VULKAN_OVERRIDE
+# Their C sources use bool/true/false without including <stdbool.h>
+# (driver_helper/fake_dlfcn.c); their own CMake target does not compile under
+# NDK clang's default C11 dialect either. Force-including the header fixes it
+# without editing their tree.
+LOCAL_CFLAGS += -DENABLE_VULKAN_OVERRIDE -include stdbool.h
 LOCAL_LDLIBS := -llog -ldl -landroid
 LOCAL_LDFLAGS += -Wl,--version-script=$(HERE_PATH)/mojoexec/version.script
 ifeq ($(TARGET_ARCH_ABI),arm64-v8a)
