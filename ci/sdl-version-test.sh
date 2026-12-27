@@ -79,6 +79,23 @@ sleep 4
 adb exec-out screencap > frame-b.raw 2>/dev/null || true
 GAME_LOG="/storage/emulated/0/Android/data/com.sindbad.launcher.app.debug/files/.minecraft/versions/$VERSION/logs/latest.log"
 adb shell run-as com.sindbad.launcher.app.debug cat "$GAME_LOG" > game-latest.log 2>/dev/null || true
+
+# 版本目录那份日志在带 SDL 的启动路径上一直是 0 字节，游戏自己的 log4j 很可能写在游戏主目录。
+# 缺了它就等于缺了着色器编译、纹理图集、字体这三类唯一会说人话的记录。
+MC_HOME="/storage/emulated/0/Android/data/com.sindbad.launcher.app.debug/files/.minecraft"
+for CANDIDATE in "$MC_HOME/logs/latest.log" "$MC_HOME/logs/debug.log"; do
+  NAME="mc-$(basename "$(dirname "$CANDIDATE")")-$(basename "$CANDIDATE")"
+  adb shell run-as com.sindbad.launcher.app.debug cat "$CANDIDATE" > "$NAME" 2>/dev/null || true
+  if [ -s "$NAME" ]; then
+    echo "=== $CANDIDATE: $(wc -c < "$NAME") bytes"
+    echo "--- shader / texture / font lines"
+    grep -aiE 'shader|atlas|texture|font|glyph|GL error|OpenGL' "$NAME" | tail -60 || true
+    echo "--- tail"
+    tail -80 "$NAME"
+  else
+    echo "=== $CANDIDATE: empty or unreadable"
+  fi
+done
 # JVM 崩溃时自己写的那份报告（含崩溃线程和 Java 栈）比 jli.log 的摘要有用得多
 HS_DIR="/storage/emulated/0/Android/data/com.sindbad.launcher.app.debug/files/.minecraft/versions/$VERSION"
 # 直接让远端 shell 展开通配符：先 ls 再 cat 的那套在 run-as 下拿不到文件
