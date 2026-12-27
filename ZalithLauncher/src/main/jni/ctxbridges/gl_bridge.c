@@ -65,6 +65,30 @@ bool gl_init() {
                             eglGetError_p());
         return false;
     }
+
+    /*
+     * A wrapping EGL (LTW) keeps its own display state and forwards context
+     * creation to the EGL it wraps, which has a display state of its own. Only
+     * the wrapper gets initialized by the call above, so the wrapped one answers
+     * EGL_NOT_INITIALIZED (0x3000) to every eglCreateContext. Initialize it too.
+     */
+    {
+        void* wrapped = mojoexec_acq_egl_handle();
+        if (wrapped != NULL)
+        {
+            typedef EGLBoolean (*egl_initialize_fn)(EGLDisplay, EGLint*, EGLint*);
+            egl_initialize_fn wrapped_initialize =
+                    (egl_initialize_fn) GLGetProcAddress(wrapped, "eglInitialize");
+            if (wrapped_initialize != NULL)
+            {
+                EGLint major = 0, minor = 0;
+                EGLBoolean ok = wrapped_initialize(g_EglDisplay, &major, &minor);
+                __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
+                                    "wrapped EGL initialize ok=%d version=%d.%d err=%04x",
+                                    ok, major, minor, ok ? 0 : eglGetError_p());
+            }
+        }
+    }
     return true;
 }
 
