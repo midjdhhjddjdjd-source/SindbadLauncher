@@ -29,12 +29,14 @@ extern jboolean Java_git_artdeell_mojoexec_MojoExec_prepareEgl(JNIEnv *env, jcla
                                                               jint gles_version);
 
 static int g_prepared = 0;
+static int g_wrapping = 0;
 
 void mojoexec_bridge_prepare(void) {
     if (g_prepared) return;
 
     const char *renderer = getenv("POJAV_RENDERER");
     int is_ltw = (renderer != NULL && strstr(renderer, "ltw") != NULL);
+    g_wrapping = is_ltw;
 
     const char *egl = getenv("LIBGL_EGL");
     if (egl == NULL || egl[0] == '\0') egl = "libEGL.so";
@@ -58,4 +60,10 @@ void mojoexec_bridge_prepare(void) {
     __android_log_print(ANDROID_LOG_INFO, "SindbadExec",
                         "prepare(%s) renderer=%s force_gles=%d ok=%d",
                         egl, renderer ? renderer : "(none)", is_ltw, ok);
+}
+
+/* True when the renderer wraps another EGL (LTW does), which changes how the
+ * display has to be obtained: a wrapper wants the platform display. */
+int mojoexec_bridge_is_wrapping(void) {
+    return g_wrapping;
 }
