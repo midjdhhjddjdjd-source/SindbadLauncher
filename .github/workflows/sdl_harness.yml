@@ -39,6 +39,10 @@ on:
         description: 'emulator -gpu mode: software (Lavapipe) or swiftshader_indirect'
         required: false
         default: 'swiftshader_indirect'
+      gc_arm:
+        description: 'GC measurement arm: serial (UseSerialGC), g1-pause20, or empty for the control run'
+        required: false
+        default: ''
       ltw_debug:
         description: 'true = build LTW with the debug instrumentation in ci/ltw-debug (never in a release)'
         required: false
@@ -207,6 +211,7 @@ jobs:
       SDL_TEST_VERSION: ${{ github.event.inputs.version || '26.4.1' }}
       NO_LWJGL_LIBRARYPATH: ${{ github.event.inputs.no_lwjgl_librarypath || 'false' }}
       SDL_TEST_RENDERER: ${{ github.event.inputs.renderer || 'opengles3' }}
+      GC_ARM: ${{ github.event.inputs.gc_arm || '' }}
     steps:
       - uses: actions/checkout@v6
 
@@ -273,5 +278,7 @@ jobs:
             sdl-harness-screen.png
             sdl-harness-screen2.png
             vulkan-icd.txt
+            gc-pulled.log
+            frames-pulled.txt
             mojosdl-out/libSDL3-x86_64.so
 

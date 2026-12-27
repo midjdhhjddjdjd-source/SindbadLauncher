@@ -33,6 +33,14 @@ adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
 # game process was already dead. Delete it before the launch.
 adb shell run-as com.sindbad.launcher.app.debug rm -f cache/jli.log >/dev/null 2>&1 || true
 adb logcat -c
+# GC 测量臂：把臂的名字写进 cacheDir，启动器在 debug 构建里读它并加对应参数；空表示对照臂
+adb shell run-as com.sindbad.launcher.app.debug sh -c "rm -f cache/gc-arm cache/gc.log" >/dev/null 2>&1 || true
+if [ -n "${GC_ARM:-}" ]; then
+  adb shell run-as com.sindbad.launcher.app.debug sh -c "echo ${GC_ARM} > cache/gc-arm" || true
+  echo "=== GC arm: ${GC_ARM}"
+else
+  echo "=== GC arm: control (no flag)"
+fi
 adb shell am start -n "com.sindbad.launcher.app.debug/com.movtery.zalithlauncher.sdlversion.SdlVersionTestActivity" \
   --es version "$VERSION" --es renderer "$RENDERER" \
   --ez no_lwjgl_librarypath "${NO_LWJGL_LIBRARYPATH:-false}" \
@@ -140,6 +148,14 @@ adb shell run-as com.sindbad.launcher.app.debug cat cache/jli.log > jli-pulled.t
 
 # 帧时间：native 侧每帧写一行时间戳，这里算 FPS 序列和 1% low。
 adb shell run-as com.sindbad.launcher.app.debug cat cache/frames.txt > frames-pulled.txt 2>/dev/null || true
+# GC 日志：暂停与帧时间的对应关系只在这份里
+adb shell run-as com.sindbad.launcher.app.debug cat cache/gc.log > gc-pulled.log 2>/dev/null || true
+if [ -s gc-pulled.log ]; then
+  echo "=== GC log: $(wc -l < gc-pulled.log) lines, pauses: $(grep -ac 'Pause' gc-pulled.log || echo 0)"
+  grep -a 'Pause' gc-pulled.log | tail -10 || true
+else
+  echo "=== GC log: absent"
+fi
 if [ -s frames-pulled.txt ]; then
   echo "frames recorded: $(wc -l < frames-pulled.txt)"
   python3 ci/frame-stats.py frames-pulled.txt || echo "FRAME-STATS stats failed"

@@ -391,6 +391,24 @@ abstract class Launcher(
         args.add("-Xms${ramAllocationString}M")
         args.add("-Xmx${ramAllocationString}M")
 
+        // GC 测量臂：只在 debug 构建里生效，靠 cacheDir 里的一个文件开，文件内容就是臂的名字。
+        // 这是量一次用的开关，不是要发出去的行为；量完要么进决策层，要么删掉。
+        if (BuildConfig.DEBUG) {
+            val armFile = File(PathManager.DIR_CACHE, "gc-arm")
+            if (armFile.isFile) {
+                val arm = runCatching { armFile.readText().trim() }.getOrDefault("")
+                when (arm) {
+                    "serial" -> args.add("-XX:+UseSerialGC")
+                    "g1-pause20" -> args.add("-XX:MaxGCPauseMillis=20")
+                }
+                if (arm.isNotEmpty()) {
+                    // 同一次启动里带上 GC 日志：掉帧到底是不是暂停，只能靠这一份对上
+                    args.add("-Xlog:gc*:file=${File(PathManager.DIR_CACHE, "gc.log").absolutePath}")
+                    LoggerBridge.appendInfo("GC-ARM arm=$arm log=${File(PathManager.DIR_CACHE, "gc.log").absolutePath}")
+                }
+            }
+        }
+
         args.add("-Dorg.lwjgl.openal.libname=${PathManager.DIR_NATIVE_LIB}/libopenal.so")
 
         // Force LWJGL to use the Freetype library intended for it, instead of using the one
