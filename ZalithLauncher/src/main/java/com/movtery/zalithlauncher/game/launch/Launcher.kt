@@ -211,6 +211,8 @@ abstract class Launcher(
 
         //游戏跑着的时候同时抓设备日志，崩溃时这一节就在用户复制的那份日志里
         DeviceLogCapture.start()
+        //debug 构建里问一次 CDS：这个运行时能不能 dump 出归档
+        runCatching { com.movtery.zalithlauncher.components.jre.CdsDumpProbe.runOnce(runtime.jreName) }
         val exitCode = try {
             VMLauncher.launchJVM(args.toTypedArray())
         } catch (t: Throwable) {
