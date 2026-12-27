@@ -265,11 +265,21 @@ fun otherLogin(
 ): Task? {
     if (TaskSystem.containsTask(account.uniqueUUID)) return null
 
+    //密码只在内存里活着：重载账号、从备份恢复的账号都没有它。
+    //这条路径做的就是密码登录，没有密码就没法登；以前这里用 !! 直接空指针，
+    //现在走“凭据失效、需要重新登录”的普通路径，界面会照常弹出重新登录。
+    val password = account.otherPassword
+    if (password.isNullOrBlank()) {
+        onFailed(AccountLoginException(LoginError.CredentialsExpired(LoginStage.AUTH_SERVER_AUTHENTICATE)))
+        onFinally()
+        return null
+    }
+
     return AuthServerHelper(
         baseUrl = account.otherBaseUrl!!,
         serverName = account.accountType!!,
         email = account.otherAccount!!,
-        password = account.otherPassword!!,
+        password = password,
         onSuccess = onSuccess,
         onFailed = onFailed,
         onFinally = onFinally

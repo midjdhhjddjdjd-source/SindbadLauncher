@@ -22,9 +22,12 @@ import android.app.ActivityManager
 import android.content.Context
 import android.provider.Settings
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.game.plugin.Plugin
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.utils.isLowerVer
+import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.logging.Logger
+import java.io.File
 
 private const val TAG = "RendererPreflight"
 
@@ -33,6 +36,10 @@ private const val TAG = "RendererPreflight"
  *
  * 现在的顺序是：先启动，画不出来再靠日志和用户反馈去猜。下面这几条不用启动就能知道，
  * 说在前面比说在后面便宜得多：
+ *  0. 渲染器要加载的 EGL 库不在这个 APK 里 —— 只有自己声明 missingEglIsFatal 的渲染器（LTW）
+ *     才拦死；别的只说一次，因为库也可能由别处提供：
+ *     进程一加载那个库就死，日志里只剩一句 dlopen 失败。LTW 的 libltw.so 只在
+ *     ci/build-ltw.sh 里编，本地按 README 构建出来的 APK 里没有它；
  *  1. 渲染器要求的 GLES 版本比设备报出来的高 —— 这一条拦住启动；
  *  2. 开发者选项里开着"强制启用 4x MSAA" —— 它会让游戏的帧缓冲走另一条路，很多驱动上直接黑屏；
  *  3. 需要 buffer texture 的渲染器配 26.4 及更高版本，而设备报的版本低于 3.2 —— 这一条不拦，
@@ -44,7 +51,15 @@ private const val TAG = "RendererPreflight"
  */
 object RendererPreflight {
 
-    enum class Level { BLOCK, WARN }
+    enum class Level {
+        /** 说清楚但可以继续：用户按“仍然启动”能过 */
+        BLOCK,
+
+        /** 继续也只会崩：不给“仍然启动”这个按钮 */
+        FATAL,
+
+        WARN
+    }
 
     data class Problem(
         val level: Level,
@@ -73,6 +88,30 @@ object RendererPreflight {
         detectedGlEs: Int,
     ): List<Problem> = buildList {
         val required = renderer.requiredGlEs.coerceIn(1, 3)
+
+        missingEglLibrary(renderer)?.let { missing ->
+            // 只有自己声明“没有退路”的渲染器才拦死（现在是 LTW）：其余只说一次，仍然启动照样能走
+            val fatal = renderer.missingEglIsFatal
+            add(
+                Problem(
+                    level = if (fatal) Level.FATAL else Level.WARN,
+                    title = context.getString(
+                        if (fatal) R.string.preflight_renderer_library_missing_title
+                        else R.string.preflight_renderer_library_missing_warn_title,
+                        renderer.getRendererName()
+                    ),
+                    message = context.getString(
+                        if (fatal) R.string.preflight_renderer_library_missing_body
+                        else R.string.preflight_renderer_library_missing_warn_body,
+                        renderer.getRendererName(),
+                        missing
+                    ),
+                    logLine = (if (fatal) "PREFLIGHT-FATAL" else "PREFLIGHT-WARN") +
+                            " renderer=${renderer.getRendererId()} missing-egl=$missing",
+                    onceKey = if (fatal) null else "missing-egl-${renderer.getRendererId()}",
+                )
+            )
+        }
 
         if (detectedGlEs in 1..2 && detectedGlEs < required) {
             add(
@@ -142,6 +181,25 @@ object RendererPreflight {
                         "device=ES$detectedGlEs version=${version.getVersionName()}"
             )
         }
+    }
+
+    /**
+     * 渲染器声明的 EGL 库在这个 APK 里找不到时返回它的名字。
+     *
+     * 裸名按 [com.movtery.zalithlauncher.game.launch.GameLauncher] 拼 SDL_EGL_LIBRARY 的同一套目录找：
+     * 插件渲染器的库在插件自己的目录里，内置的在应用的 nativeLibraryDir 里。
+     * 目录还没初始化时（单元测试、极早的调用）当作“有”，不凭空拦人。
+     */
+    private fun missingEglLibrary(renderer: RendererInterface): String? {
+        val eglName = renderer.getRendererEGL() ?: return null
+        if (eglName.startsWith("/")) {
+            return if (File(eglName).isFile) null else eglName
+        }
+        val dir = runCatching {
+            if (renderer is Plugin) renderer.getNativeLibPath() else PathManager.DIR_NATIVE_LIB
+        }.getOrNull()
+        if (dir.isNullOrBlank()) return null
+        return if (File(dir, eglName).isFile) null else eglName
     }
 
     /**

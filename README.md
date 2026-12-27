@@ -70,6 +70,7 @@
 
 - أندرويد 8.0 (API 26) أو أحدث
 - جهاز ARM 64-بت (يُوصى به بشدة؛ 32-بت يعمل لكن اللعبة ستكون بطيئة)
+- جافا 25 ليس لها حزمة لمعمارية x86 (32-بت): الإصدارات التي تحتاجها تحتاج جهازاً 64-بت
 - حساب Minecraft: Java Edition (مايكروسوفت)، أو حساب offline / ely.by للعب بدون إنترنت
 
 ### الإبلاغ عن مشكلة
@@ -83,8 +84,11 @@
 ```bash
 git clone https://github.com/midjdhhjddjdjd-source/SindbadLauncher.git
 cd SindbadLauncher
+ci/build-ltw.sh all   # libltw.so لعرض LTW
 ./gradlew :ZalithLauncher:assembleDebug
 ```
+
+عارض LTW يعتمد على `libltw.so`، وهذا الملف لا يبنيه gradle: يبنيه `ci/build-ltw.sh` من نسخة MojoLauncher/LTW المثبتة (يحتاج NDK واتصالاً بالشبكة). لو بنيت التطبيق من غير تشغيله، رفض المشغّل تشغيل LTW برسالة تسمّي الملف الناقص بدل أن يتوقف عند بدء اللعبة.
 
 نسخ الإصدار لكل المعماريات تُبنى بواسطة مسار `Build CI` على فرع `release-dual-apk`، وتُنشر بواسطة `Fork Release`.
 
@@ -172,6 +176,7 @@ This part is deliberately blunt:
 
 - Android 8.0 (API 26) or newer
 - A 64-bit ARM device is strongly recommended; 32-bit works but the game will be slow
+- Java 25 has no 32-bit x86 pack; versions that need it need a 64-bit device
 - A Minecraft: Java Edition account (Microsoft), or an offline / ely.by account for offline play
 
 ### Reporting a bug
@@ -195,8 +200,11 @@ You need JDK 21, the Android SDK with NDK 27, and Rust for the native parts.
 ```bash
 git clone https://github.com/midjdhhjddjdjd-source/SindbadLauncher.git
 cd SindbadLauncher
+ci/build-ltw.sh all   # libltw.so, for the LTW renderer
 ./gradlew :ZalithLauncher:assembleDebug
 ```
+
+The LTW renderer needs `libltw.so`, and Gradle does not build it: `ci/build-ltw.sh` compiles it from the pinned MojoLauncher/LTW commit (it needs the NDK and a network connection). If you build the app without running it, the launcher refuses to start LTW with a message naming the missing file instead of dying when the game starts.
 
 Release APKs for all five architectures are built by the `Build CI` workflow on `release-dual-apk` and published by `Fork Release`.
 

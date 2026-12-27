@@ -326,11 +326,14 @@ class GameLaunchFlow(scope: CoroutineScope) {
      */
     private suspend fun checkOtherAccount(task: Task, context: Context, account: Account) {
         task.updateMessage(androidText(R.string.account_logging_in, account.username))
+        //密码不落盘：从备份恢复的账号、以及重载过的账号，otherPassword 都是 null。
+        //validate 与 refresh 只用令牌，先把它们跑完；没有密码就交给重新登录对话框，
+        //不能在构造 helper 时对密码用 !! ——那会在启动前直接空指针，用户只看到启动失败。
         val helper = AuthServerHelper(
             baseUrl = account.otherBaseUrl!!,
             serverName = account.accountType!!,
             email = account.otherAccount!!,
-            password = account.otherPassword!!
+            password = account.otherPassword.orEmpty()
         )
         if (!helper.validateOrRefresh(context, account)) {
             //密码不保存，所以没法替用户静默重登，交给重新登录对话框

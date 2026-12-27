@@ -60,4 +60,7 @@ object LTWRenderer : RendererInterface {
 
     override fun getRendererEGL(): String = "libltw.so"
 
+    // libltw.so 只由 ci/build-ltw.sh 编出来放进 jniLibs，没有别的来源；缺了它进程一定死在 dlopen
+    override val missingEglIsFatal: Boolean get() = true
+
 }
