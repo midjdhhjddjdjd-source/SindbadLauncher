@@ -72,6 +72,20 @@ jobs:
               :ZalithLauncher:compileDebugKotlin \
               :ZalithLauncher:testDebugUnitTest
 
+      - name: Build the native libraries (ndk-build through gradle)
+        # compileDebugKotlin does not run ndk-build, so a green run there says
+        # nothing about jni/. This step is the native compile check.
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon :ZalithLauncher:externalNativeBuildDebug
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            for lib in libpojavexec.so libmojoexec.so; do
+              f=$(find ZalithLauncher/build -path "*$abi*" -name "$lib" | head -1)
+              if [ -z "$f" ]; then echo "MISSING $lib for $abi"; exit 1; fi
+              echo "built $f"
+            done
+          done
+
       - name: Print the diagnostic benchmark lines from the test reports
         if: always()
         run: |
