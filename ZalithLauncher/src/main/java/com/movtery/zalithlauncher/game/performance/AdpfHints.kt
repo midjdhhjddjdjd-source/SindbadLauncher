@@ -21,6 +21,7 @@ package com.movtery.zalithlauncher.game.performance
 import android.content.Context
 import android.os.Build
 import com.movtery.zalithlauncher.bridge.NativeLibraryLoader
+import com.movtery.zalithlauncher.bridge.LoggerBridge
 import com.movtery.zalithlauncher.utils.logging.Logger
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -56,6 +57,9 @@ object AdpfHints {
     @Volatile
     private var reportMethod: java.lang.reflect.Method? = null
 
+    @Volatile
+    private var hintsConfirmed = false
+
     init {
         NativeLibraryLoader.loadPojavLib()
     }
@@ -81,7 +85,16 @@ object AdpfHints {
                     val totalNs = stats.getOrNull(1) ?: 0L
                     if (frames <= 0L || totalNs <= 0L) continue
                     if (session == null && !createSession(appContext, targetFrameNanos)) continue
-                    runCatching { reportMethod?.invoke(session, totalNs / frames) }
+                    val reported = runCatching { reportMethod?.invoke(session, totalNs / frames) }
+                    if (!hintsConfirmed) {
+                        hintsConfirmed = true
+                        val line = if (reported.isSuccess) {
+                            "ADPF-SESSION hints=accepted frames=$frames avg_ms=${(totalNs / frames) / 1_000_000}"
+                        } else {
+                            "ADPF-SESSION hints=refused reason=${reported.exceptionOrNull()?.javaClass?.simpleName}"
+                        }
+                        LoggerBridge.appendInfo(line)
+                    }
                 }
             } catch (t: InterruptedException) {
                 //收工
@@ -101,6 +114,7 @@ object AdpfHints {
         val current = session
         session = null
         reportMethod = null
+        hintsConfirmed = false
         if (current != null) {
             runCatching { current.javaClass.getMethod("close").invoke(current) }
         }
@@ -130,6 +144,10 @@ object AdpfHints {
             reportMethod = report
             Logger.info(
                 TAG,
+                "ADPF-SESSION active=true tid=$tid target_ms=${targetFrameNanos / 1_000_000}"
+            )
+            //这一行也要进用户会复制的那份游戏日志：真机上它就是唯一证据
+            LoggerBridge.appendInfo(
                 "ADPF-SESSION active=true tid=$tid target_ms=${targetFrameNanos / 1_000_000}"
             )
             true
