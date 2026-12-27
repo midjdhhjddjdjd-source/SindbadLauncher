@@ -50,6 +50,14 @@ Two things about it are worth knowing:
 
 ## Build and licence
 
+`ci/build-ltw.sh [all|arm|arm64|x86|x86_64]` clones the pinned commit, applies
+`ci/ltw-patches/*.patch`, builds `libltw.so` with the NDK for those ABIs, and copies
+it into `ZalithLauncher/src/main/jniLibs/<abi>/`. CI runs it before the APK step, so
+the library in a build always comes from the pinned commit. Nothing of LTW's source
+lives in this repository. LGPL-3.0 obligations are attribution and notices, both in
+`NOTICE.md`, plus the patch below, which is the modified library's source; the
+library keeps its own embedded notice string.
+
 ## The patch we carry
 
 One patch, `ci/ltw-patches/01-es30-subimage-unpack-state.patch`, is applied to the
@@ -63,11 +71,3 @@ exactly a sub-image upload with a row length or skip, so on an ES 3.0 device tex
 not draw at all: the 1.21.1 menu rendered its textures and not one character. With
 the patch, 1.21.1 draws its full menu on a context that reports ES 3.0 (run
 52114091143 on the harness rig). Nothing else changes; the ES 3.1 path is untouched.
-
-`ci/build-ltw.sh [all|arm|arm64|x86|x86_64]` clones the pinned commit, applies
-`ci/ltw-patches/*.patch`, builds
-`libltw.so` with the NDK for those ABIs, and copies it into
-`ZalithLauncher/src/main/jniLibs/<abi>/`. CI runs it before the APK step, so the
-library in a build always comes from the pinned commit. Nothing of LTW's source
-lives in this repository. LGPL-3.0 obligations are attribution and notices, both
-in `NOTICE.md`; the library keeps its own embedded notice string.
