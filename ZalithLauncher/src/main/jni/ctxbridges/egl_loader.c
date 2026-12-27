@@ -9,6 +9,30 @@
 #include "egl_loader.h"
 #include <mojoexec.h>
 
+EGLBoolean (*eglMakeCurrent_p) (EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx);
+EGLBoolean (*eglDestroyContext_p) (EGLDisplay dpy, EGLContext ctx);
+EGLBoolean (*eglDestroySurface_p) (EGLDisplay dpy, EGLSurface surface);
+EGLBoolean (*eglTerminate_p) (EGLDisplay dpy);
+EGLBoolean (*eglReleaseThread_p) (void);
+EGLContext (*eglGetCurrentContext_p) (void);
+EGLDisplay (*eglGetDisplay_p) (NativeDisplayType display);
+EGLBoolean (*eglInitialize_p) (EGLDisplay dpy, EGLint *major, EGLint *minor);
+EGLBoolean (*eglChooseConfig_p) (EGLDisplay dpy, const EGLint *attrib_list, EGLConfig *configs, EGLint config_size, EGLint *num_config);
+EGLBoolean (*eglGetConfigAttrib_p) (EGLDisplay dpy, EGLConfig config, EGLint attribute, EGLint *value);
+EGLBoolean (*eglBindAPI_p) (EGLenum api);
+EGLSurface (*eglCreatePbufferSurface_p) (EGLDisplay dpy, EGLConfig config, const EGLint *attrib_list);
+EGLSurface (*eglCreateWindowSurface_p) (EGLDisplay dpy, EGLConfig config, NativeWindowType window, const EGLint *attrib_list);
+EGLBoolean (*eglSwapBuffers_p) (EGLDisplay dpy, EGLSurface draw);
+EGLint (*eglGetError_p) (void);
+EGLContext (*eglCreateContext_p) (EGLDisplay dpy, EGLConfig config, EGLContext share_list, const EGLint *attrib_list);
+EGLBoolean (*eglSwapInterval_p) (EGLDisplay dpy, EGLint interval);
+EGLSurface (*eglGetCurrentSurface_p) (EGLint readdraw);
+EGLBoolean (*eglQuerySurface_p)(EGLDisplay display, EGLSurface surface, EGLint attribute, EGLint * value);
+EGLContext (*sfpew_eglCreateContext_p) (EGLDisplay dpy, EGLConfig config, EGLContext share_list, const EGLint *attrib_list);
+EGLBoolean (*sfpew_eglDestroyContext_p) (EGLDisplay dpy, EGLContext ctx);
+EGLBoolean (*sfpew_eglMakeCurrent_p) (EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx);
+EGLBoolean (*sfpew_eglSwapBuffers_p) (EGLDisplay dpy, EGLSurface draw);
+
 void dlsym_EGL() {
     void* dl_handle = NULL;
     char* eglName = NULL;
@@ -30,10 +54,10 @@ void dlsym_EGL() {
 
     if (dl_handle == NULL) {
         /* Last resort, the order MojoLauncher/glfw uses in egl_context.c: the
-         * EGL the renderer published through mojoexec. native_egl_path is set
-         * by prepareEgl, and their version script keeps that global private, so
-         * ask the handle and then prove it is an EGL before trusting it: a
-         * dlopen(NULL) also returns a handle, and dlsym on it finds no EGL. */
+         * EGL the renderer published through mojoexec. native_egl_path is set by
+         * prepareEgl and their version script keeps that global private, so ask
+         * for the handle and then prove it is an EGL: dlopen(NULL) also returns
+         * a handle, and dlsym on it finds no EGL. */
         void* renderer_egl = mojoexec_acq_egl_handle();
         if (renderer_egl != NULL && GLGetProcAddress(renderer_egl, "eglBindAPI") != NULL) {
             dl_handle = renderer_egl;
