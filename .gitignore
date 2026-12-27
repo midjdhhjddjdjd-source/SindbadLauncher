@@ -41,3 +41,12 @@ rust/fmhash/target/
 # LTW source clone and build output (ci/build-ltw.sh); libltw.so lands in jniLibs
 .ltw-src/
 .ltw-build/
+
+# CI and local verification scratch, written at the repo root by the workflows
+# (release_ci, fork_release, emulator_smoke, lint_report) and by
+# scripts/verify-rules.sh. None of it belongs in a commit.
+/.verify-tools/
+/apks/
+/artifacts/
+/evidence/
+/build-report.txt
