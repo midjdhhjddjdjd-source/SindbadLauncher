@@ -53,6 +53,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # The asset-set check reads the archs matrix out of build.yml, so this job
+      # needs the repository as well as the artifacts.
+      - uses: actions/checkout@v6
+
       - name: Download APKs
         uses: actions/download-artifact@v8
         with:
