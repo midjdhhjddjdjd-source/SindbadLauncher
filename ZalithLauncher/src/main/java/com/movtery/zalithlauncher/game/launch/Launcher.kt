@@ -233,6 +233,8 @@ abstract class Launcher(
         ZLBridge.initializeGameExitHook()
         ZLBridge.chdir(chdir())
 
+        //debug 构建里问一次 CDS：这个运行时能不能 dump 出归档（真正可靠的位置就是这里）
+        runCatching { com.movtery.zalithlauncher.components.jre.CdsDumpProbe.runOnce(runtime.jreName) }
         val exitCode = VMLauncher.launchJVM(args.toTypedArray())
         LoggerBridge.append("Java Exit code: $exitCode")
         return exitCode
