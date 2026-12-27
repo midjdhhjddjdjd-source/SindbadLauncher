@@ -181,6 +181,12 @@ if [ "$IS_SDL" = "1" ]; then
   PROOF_CONTEXT=$(grep -a 'PROOF context=' logcat.txt | tail -1 || true)
   PROOF_FRAMES=$(grep -a 'PROOF frames=' logcat.txt | tail -1 || true)
   if [ -z "$PROOF_CONTEXT" ]; then
+    # 空日志和"没有上下文"是两件事：PROOF 只写进游戏进程的输出，输出没抓到的时候
+    # 这句话就变成了假结论。先把日志本身的状态说清楚，判据仍然是同一份证据。
+    if [ ! -s jli-pulled.txt ] && [ ! -s logcat.txt ]; then
+      echo "RESULT FAIL neither the game log nor logcat was captured, so the renderer proof could not be read (this is not evidence that no context was created)"
+      exit 1
+    fi
     echo "RESULT FAIL no PROOF context line from the game process: the renderer never created a GL context"
     exit 1
   fi
