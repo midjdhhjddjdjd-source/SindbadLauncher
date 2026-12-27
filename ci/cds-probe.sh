@@ -17,10 +17,19 @@ if [ -z "$JRE" ]; then
   exit 0
 fi
 echo "runtime under test: $JRE"
+echo "--- layout"
+adb shell run-as $PKG sh -c "cd files/games/runtimes/$JRE && ls -l | head -20" | head -22
+JAVA_PATH=$(adb shell run-as $PKG sh -c "cd files/games/runtimes/$JRE && find . -maxdepth 4 -name java -type f 2>/dev/null | head -3" | tr -d '\r' | head -1)
+echo "java at: ${JAVA_PATH:-<not found>}"
+if [ -z "$JAVA_PATH" ]; then
+  echo "CDS-PROBE no java binary in this runtime; layout above is the answer"
+  exit 0
+fi
+JRE_DIR="files/games/runtimes/$JRE"
 echo "--- java -version"
-adb shell run-as $PKG sh -c "cd files/games/runtimes/$JRE && LD_LIBRARY_PATH=lib:lib/$ARCH:. ./bin/java -version 2>&1" | head -6
+adb shell run-as $PKG sh -c "cd $JRE_DIR && LD_LIBRARY_PATH=lib:lib/$ARCH:. $JAVA_PATH -version 2>&1" | head -6
 echo "--- java -Xshare:dump -Xlog:cds=info"
-adb shell run-as $PKG sh -c "cd files/games/runtimes/$JRE && LD_LIBRARY_PATH=lib:lib/$ARCH:. ./bin/java -Xshare:dump -Xlog:cds=info 2>&1" | head -40
+adb shell run-as $PKG sh -c "cd $JRE_DIR && LD_LIBRARY_PATH=lib:lib/$ARCH:. $JAVA_PATH -Xshare:dump -Xlog:cds=info 2>&1" | head -40
 echo "--- archive on disk?"
-adb shell run-as $PKG sh -c "cd files/games/runtimes/$JRE && ls -l lib/$ARCH/server/*.jsa classes.jsa 2>&1" | head -5
+adb shell run-as $PKG sh -c "cd $JRE_DIR && ls -l lib/$ARCH/server/*.jsa classes.jsa lib/$ARCH/*.jsa 2>&1" | head -6
 echo "=== end CDS probe"
