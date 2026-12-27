@@ -261,13 +261,26 @@ class GameLauncher(
         RendererPluginManager.selectedRendererPlugin?.let { renderer ->
             val libs by renderer.getDlopenLibrary()
             libs.forEach { libPath ->
-                ZLBridge.dlopen(libPath)
+                // 插件声明的依赖库加载失败以前是无声的，后面所有符号都变成未定义
+                if (!ZLBridge.dlopen(libPath)) {
+                    Logger.error(TAG, "Plugin renderer library could not be loaded: $libPath")
+                    appendTitle("PLUGIN-LIB-FAILED $libPath")
+                }
             }
         }
 
         val rendererLib = getRendererLibrary() ?: return
-        if (!ZLBridge.dlopen(rendererLib) && !ZLBridge.dlopen(findInLdLibPath(rendererLib))) {
+        val rendererLibPath = File(rendererLib)
+        if (!rendererLibPath.isAbsolute || !rendererLibPath.isFile) {
+            // 只做记录，不改启动流程：库可能由 LWJGL 自己按名字加载
+            Logger.warning(TAG, "Renderer library is not a file on disk: $rendererLib")
+        }
+        val loaded = ZLBridge.dlopen(rendererLib) || ZLBridge.dlopen(findInLdLibPath(rendererLib))
+        if (!loaded) {
+            // 以前只写日志就继续，黑屏和崩溃在很远的地方出现。
+            // 启动日志标题里带上这一行，用户复制日志时就能看到是哪本库没加载。
             Logger.error(TAG, "Failed to load renderer $rendererLib")
+            appendTitle("RENDERER-LIB-FAILED $rendererLib")
         }
     }
 
@@ -642,6 +655,20 @@ private fun setRendererEnv(
         renderer.getRendererEnv().value
     }
 
+    // 渲染器声明的 ES 版本是唯一来源，没有声明就是 2。
+    // 这一段必须在插件提前返回之前算好：插件渲染器以前一条路都走不到这里，
+    // 于是永远拿到桥的默认值 2。
+    if (!envMap.containsKey("LIBGL_ES")) {
+        val declared = renderer.requiredGlEs.coerceIn(1, 3)
+        val glesMajor = getDetectedVersion()
+        if (glesMajor >= 0 && glesMajor < declared) {
+            //设备只报得出更低的版本：照旧按声明的版本请求，但把差距写进日志，
+            //不要像以前那样悄悄降级
+            Logger.warning(TAG, "Renderer ${renderer.getRendererId()} needs ES$declared, device reports ES$glesMajor")
+        }
+        envMap["LIBGL_ES"] = declared.toString()
+    }
+
     renderer.getRendererEGL()?.let { eglName ->
         envMap["POJAVEXEC_EGL"] = eglName
 
@@ -694,26 +721,6 @@ private fun setRendererEnv(
         envMap["allow_glsl_extension_directive_midshader"] = "true"
     }
 
-    if (!envMap.containsKey("LIBGL_ES")) {
-        val glesMajor = getDetectedVersion()
-        if (glesMajor < 0) {
-            //负值是 EGL 探测失败的错误码，最终会回退到 GLES 2
-            Logger.warning(TAG, "Failed to detect the GLES version (EGL error code $glesMajor), falling back to GLES 2")
-        } else {
-            Logger.info(TAG, "GLES version detected: $glesMajor")
-        }
-
-        envMap["LIBGL_ES"] = if (glesMajor < 3) {
-            //fallback to 2 since it's the minimum for the entire app
-            "2"
-        } else if (rendererId.startsWith("opengles")) {
-            rendererId.replace("opengles", "").replace("_5", "")
-        } else {
-            // TODO if can: other backends such as Vulkan.
-            // Sure, they should provide GLES 3 support.
-            "3"
-        }
-    }
 }
 
 private fun getRendererLibrary(): String? {

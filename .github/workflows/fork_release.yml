@@ -102,6 +102,13 @@ jobs:
             - Everything else is the same in both files.
 
             In this build:
+            - The game's foreground service creates its own notification channel, so a
+              launch can no longer be killed by a missing channel.
+            - The renderer's GLES version is declared explicitly instead of being
+              inferred from an environment default.
+            - A renderer library that fails to load now says so in the log as
+              RENDERER-LIB-FAILED (or PLUGIN-LIB-FAILED) with its path, and the launch
+              is kept alive instead of dying without a cause.
             - Full Arabic UI, and Arabic-first labels for the launcher's own screens.
             - Lighter defaults on phones with about 3 GB of RAM (render resolution and
               sustained performance, applied once and never over a value you set).
@@ -120,6 +127,11 @@ jobs:
               Java path, which was always the default.
 
             بالعربية:
+            - خدمة اللعبة في الخلفية تنشئ قناة إشعارها بنفسها، فلا يمكن إشعار ناقص أن
+              يقتل تشغيلاً.
+            - إصدار GLES للرسوميات صار معلنًا صراحة بدل أن يُستنتج من قيمة افتراضية.
+            - مكتبة رسوميات تفشل في التحميل تكتب ذلك في السجل باسم RENDERER-LIB-FAILED
+              (أو PLUGIN-LIB-FAILED) مع مسارها، ويستمر التشغيل بدل أن يموت بلا سبب.
             - اختيار الرسوميات تلقائياً عند كل تشغيل: المعالج الرسومي ونمط التشغيل ودقة
               العرض تُختار حسب الجهاز، والأجهزة التي لا نستطيع التعرف على معالجها الرسومي
               لا يُغيَّر لها شيء.
@@ -127,6 +139,18 @@ jobs:
               خيار Settings > Rust engine. عوالمك وموداتك لم تتأثر: المحرّك كان يستخدم
               نفس مجلد اللعبة ولم يكن له مجلد خاص، وكل شيء ما زال يعمل عبر مسار جافا
               وهو الافتراضي دائماً.
+
+            Not in this build:
+            - LTW, the desktop-GL wrapper that would let Minecraft 26.4 run on phones
+              with Adreno or Mali graphics, is in the source tree but not ready: our
+              launch path cannot give it a GL context yet. Minecraft 26.4 is therefore
+              not selectable in this build. It comes when LTW is proven.
+
+            لم يكن في هذا الإصدار:
+            - محرك LTW الذي كان سيتيح تشغيل Minecraft 26.4 على هواتف بمعالجات Adreno
+              أو Mali موجود في الشيفرة لكنه غير جاهز: مسار التشغيل عندنا لا يستطيع
+              إعطاءه سياق رسوميات بعد. لذلك لا يمكن اختيار 26.4 في هذا الإصدار،
+              وسيأتي عندما يثبت LTW.
 
             The APKs are split per CPU architecture. The build is debug-key signed, so
             uninstall any previous build with the same package id before installing.

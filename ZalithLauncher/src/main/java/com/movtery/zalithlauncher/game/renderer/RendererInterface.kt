@@ -50,6 +50,15 @@ interface RendererInterface {
     fun supportsSfpewByDefault(): Boolean = false
 
     /**
+     * 渲染器要求的 GLES 主版本（2 或 3）。
+     *
+     * 以前这个要求只藏在渲染器自己的环境变量里：谁忘了写 LIBGL_ES，桥就按 2 建 context，
+     * 失败要等到建窗口的时候才出现，而且看起来像是驱动的问题。声明在这里，
+     * 启动前就能和设备的实际版本对上。
+     */
+    val requiredGlEs: Int get() = 2
+
+    /**
      * 获取渲染器的名称
      */
     fun getRendererName(): String
