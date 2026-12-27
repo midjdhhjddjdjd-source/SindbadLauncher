@@ -39,6 +39,7 @@ LOCAL_SRC_FILES := \
     java_exec_hooks.c \
     lwjgl_dlopen_hook.c \
     mojoexec_bridge.c \
+    frame_marker.c \
 
 ifeq ($(TARGET_ARCH_ABI),arm64-v8a)
 LOCAL_CFLAGS += -DCUSTOM_VKDRIVER_POSSIBLE
