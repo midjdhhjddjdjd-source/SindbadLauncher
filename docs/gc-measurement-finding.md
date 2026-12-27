@@ -50,8 +50,23 @@ Two harness traps cost runs and are worth knowing before anyone repeats this:
 - 26.4.1 goes down the SDL path and dies in `libSDL3.so` with "Failed, there is no JavaVM" on this rig
   base. 1.21.1 is the version that renders, and it is also the version every number above was taken on.
 
+## What the finding is, and what it is not
+
+This is not "GC does not help". It is: **this rig cannot tell whether it helps.** A 4 fps spread
+between identical runs is larger than the effect being chased, so any difference measured here would
+be as likely to come from the world-load dip as from the collector. Those are different statements and
+only the second one is supported by the numbers above.
+
 ## What would settle it
 
 A real device, or an emulator run long enough that the load dip is a small part of the window, with
-n >= 5 per arm and the same world. Until then the honest statement is: we did not ship a GC flag on a
-coin flip, and the launcher's GC stays at the JVM default.
+n >= 5 per arm and the same world. The arm switch stays in the tree (`gc-arm-rig`) precisely so that
+question can be answered later on a phone without rebuilding it. Until then the launcher's GC stays at
+the JVM default: we did not ship a GC flag on a coin flip.
+
+One lesson worth keeping with the numbers. Three attempts at planting the arm file failed at the same
+boundary - the host shell cannot write where the app reads (`run-as` is denied by SELinux on the
+private cache dir, and `adb shell` is denied on the app's external data dir). Each attempt looked like
+it had worked, and only reading the flag back proved it had not. The same shape of mistake appeared
+twice more tonight: an `-Xlog` option that the VM rejected silently, and a probe built around a java
+binary the launcher never executes. Check what the code does, not what it looks like it does.
