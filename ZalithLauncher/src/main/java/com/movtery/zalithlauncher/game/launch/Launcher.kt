@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.IntSize
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.bridge.LoggerBridge
+import com.movtery.zalithlauncher.utils.logging.DeviceLogCapture
 import com.movtery.zalithlauncher.bridge.ZLBridge
 import com.movtery.zalithlauncher.bridge.ZLNativeInvoker
 import com.movtery.zalithlauncher.components.Components
@@ -208,8 +209,16 @@ abstract class Launcher(
         ZLBridge.initializeGameExitHook()
         ZLBridge.chdir(chdir())
 
-        val exitCode = VMLauncher.launchJVM(args.toTypedArray())
+        //游戏跑着的时候同时抓设备日志，崩溃时这一节就在用户复制的那份日志里
+        DeviceLogCapture.start()
+        val exitCode = try {
+            VMLauncher.launchJVM(args.toTypedArray())
+        } catch (t: Throwable) {
+            DeviceLogCapture.stop()
+            throw t
+        }
         LoggerBridge.append("Java Exit code: $exitCode")
+        DeviceLogCapture.stop()
         return exitCode
     }
 
