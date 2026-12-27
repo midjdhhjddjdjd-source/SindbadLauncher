@@ -137,6 +137,15 @@ grep -a 'SDLVERSION' logcat.txt | tail -40 || echo "(none)"
 
 # 游戏自己的输出在启动器的 JVM 日志里，logcat 只能看到我们打的标记
 adb shell run-as com.sindbad.launcher.app.debug cat cache/jli.log > jli-pulled.txt 2>/dev/null || true
+
+# 帧时间：native 侧每帧写一行时间戳，这里算 FPS 序列和 1% low。
+adb shell run-as com.sindbad.launcher.app.debug cat cache/frames.txt > frames-pulled.txt 2>/dev/null || true
+if [ -s frames-pulled.txt ]; then
+  echo "frames recorded: $(wc -l < frames-pulled.txt)"
+  python3 ci/frame-stats.py frames-pulled.txt || echo "FRAME-STATS stats failed"
+else
+  echo "FRAME-STATS no frames file pulled"
+fi
 if [ -s jli-pulled.txt ]; then
   echo "=== jli.log tail"
   tail -60 jli-pulled.txt
