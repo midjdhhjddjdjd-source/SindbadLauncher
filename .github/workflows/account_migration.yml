@@ -114,6 +114,9 @@ jobs:
           path: |
             logcat.txt
             logcat-launch.txt
+            java-stacks.txt
+            native-stacks.txt
+            root-identity.txt
             anr-traces.txt
             anr-listing.txt
             services.txt
