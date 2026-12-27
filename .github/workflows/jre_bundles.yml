@@ -40,11 +40,29 @@ jobs:
           done
           ls -l bundles | head -30
 
+      - name: Check the tag is not a launcher version
+        # 运行时包只能挂在运行时标签上。传一个 sindbad-X.Y.Z 进来就会把
+        # 运行时包发成一个版本发布，更新器看到的“新版本”里没有 APK。
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          case "$TAG" in
+            sindbad-*)
+              echo "::error::'$TAG' is a launcher version tag; runtime bundles belong on their own tag" >&2
+              exit 1
+              ;;
+          esac
+
       - name: Publish to the runtime release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.tag }}
           name: Java runtimes
+          # 应用读的是 /releases/latest，只认非预发布的最新发布。运行时包一旦成为
+          # “最新”，SindbadRelease.parse 会拒绝它，更新提示就此永远消失。两个开关
+          # 一起上：prerelease 让它进不了 latest，make_latest 明确表示永不设为最新。
+          prerelease: true
+          make_latest: false
           body: |
             Java runtimes for the light build of Sindbad Launcher, which downloads
             them on demand instead of shipping them inside the APK.

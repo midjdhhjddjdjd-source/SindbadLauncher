@@ -257,6 +257,10 @@
     <string name="agreement_update_title">Agreements Updated</string>
     <!-- Message asking returning users to review and accept the updated agreements -->
     <string name="agreement_update_message">The User Agreement or Privacy Policy has been updated. Please review and accept both documents again before continuing.</string>
+    <!-- Title of the agreement document built from the repository's NOTICE.md -->
+    <string name="agreement_notice_title">Unofficial modification notice</string>
+    <!-- Message shown to returning users when the bundled notice itself changed -->
+    <string name="agreement_notice_update_message">The notice in this build has changed. Please review and accept it again before continuing.</string>
     <!-- Button acknowledging the notice and continuing past the welcome screen -->
     <string name="welcome_screen_start">Get Started</string>
     <!-- Description on the first run screen explaining bundled files must be extracted -->

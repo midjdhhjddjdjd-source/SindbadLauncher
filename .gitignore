@@ -41,3 +41,16 @@ rust/fmhash/target/
 # LTW source clone and build output (ci/build-ltw.sh); libltw.so lands in jniLibs
 .ltw-src/
 .ltw-build/
+
+# Signing material must never be committed again. A real keystore in git is a
+# leaked key: it cannot be un-leaked, only rotated.
+*.jks
+*.p12
+*.keystore
+
+# The one deliberate exception: this is upstream's debug-only key, shared so that
+# every build of this fork signs debug APKs alike. It never signs a Release
+# (ZalithLauncher/build.gradle.kts refuses to fall back to it, and build.yml pins
+# the release certificate), and its store password in gradle.properties opens
+# nothing else. Do not add another .jks next to it.
+!ZalithLauncher/zalith_launcher_debug.jks

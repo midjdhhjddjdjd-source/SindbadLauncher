@@ -25,4 +25,3 @@ jobs:
       SINDBAD_KEYSTORE_B64: ${{ secrets.SINDBAD_KEYSTORE_B64 }}
       OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
       CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
-      LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}

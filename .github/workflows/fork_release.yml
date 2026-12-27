@@ -13,15 +13,28 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to publish the APKs under"
+        # 没有默认值：默认值只会在没人看的时候生效，而发布出去的标签要么是
+        # 应用能读的 sindbad-X.Y.Z，要么这一次运行就该停下来。
+        description: "Tag to publish the APKs under, as sindbad-X.Y.Z (the in-app updater reads nothing else)"
         required: true
-        default: "ar-light"
 
 permissions:
   contents: write
 
 jobs:
+  # 先验标签，再花两轮五架构的构建时间：一个 updater 读不到的标签
+  # 等于发了一个谁都看不到的版本
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: bash scripts/check-release-tag.sh "$TAG"
+
   build_offline:
+    needs: preflight
     uses: ./.github/workflows/build.yml
     with:
       variant: Release
@@ -32,10 +45,10 @@ jobs:
       SINDBAD_KEYSTORE_B64: ${{ secrets.SINDBAD_KEYSTORE_B64 }}
       OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
       CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
-      LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
 
 
   build_light:
+    needs: preflight
     uses: ./.github/workflows/build.yml
     with:
       variant: Release
@@ -46,7 +59,6 @@ jobs:
       SINDBAD_KEYSTORE_B64: ${{ secrets.SINDBAD_KEYSTORE_B64 }}
       OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
       CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
-      LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
 
   publish:
     needs: [build_offline, build_light]
