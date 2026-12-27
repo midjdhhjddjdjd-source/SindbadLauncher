@@ -46,9 +46,34 @@ internal class SecretBox(
     }
 
     fun seal(plaintext: String): String {
-        val iv = ByteArray(IV_BYTES).also { random.nextBytes(it) }
+        val key = keyProvider()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, keyProvider(), GCMParameterSpec(TAG_BITS, iv))
+        // AndroidKeyStore 的 GCM 钥匙默认 setRandomizedEncryptionRequired(true)，它拒绝
+        // 调用方提供的 IV（InvalidAlgorithmParameterException: Caller-provided IV not
+        // permitted）。所以先让 cipher 自己生成 IV 再读回来；少数 provider 反过来只接受
+        // 调用方给的 IV，那就自己生成一个。两条都不通时把两个原因一起抛出来，
+        // 不然只会看到“封不上”而不知道为什么。
+        fun ownIv(): ByteArray = ByteArray(IV_BYTES).also { random.nextBytes(it) }
+        val iv = try {
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            cipher.iv
+        } catch (noIv: java.security.InvalidKeyException) {
+            val own = ownIv()
+            try {
+                cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, own))
+                own
+            } catch (withIv: java.security.InvalidAlgorithmParameterException) {
+                throw IllegalStateException(
+                    "Neither IV route worked for a ${key.algorithm} key: " +
+                        "generated_iv='${noIv.message}' caller_iv='${withIv.message}'",
+                    noIv
+                )
+            }
+        } catch (e: java.security.InvalidAlgorithmParameterException) {
+            val own = ownIv()
+            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, own))
+            own
+        }
         val sealed = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
         return PREFIX + encode(iv) + ":" + encode(sealed)
     }

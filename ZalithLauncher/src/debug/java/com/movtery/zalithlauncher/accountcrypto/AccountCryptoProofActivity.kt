@@ -192,10 +192,23 @@ class AccountCryptoProofActivity : AppCompatActivity() {
         AccountSecretStorage.enabled = true
         val codec = AccountSecretStorage.writeCodec()
             ?: return fail("sealed", "no write codec (keystore unavailable on this image)")
+        // 先单独封一个值：把“密钥这条路本身通不通”和“迁移有没有走写路径”分开
+        val probe = runCatching {
+            codec.sealForStorage(Account(uniqueUUID = "probe", accessToken = "PROBE-PLAINTEXT"))
+        }
+        log(
+            "stage=sealprobe ok=${probe.isSuccess} " +
+                "error=${probe.exceptionOrNull()?.let { it.javaClass.name + ": " + it.message }}"
+        )
         AccountsManager.migrateAccountSecretsNow()
         val sealedRows = storedTokens(db)
         val envelope = sealedRows["proof-one"]?.get(0) ?: return fail("sealed", "row gone after migration")
-        if (envelope == SECRET_ONE) return fail("sealed", "the stored value is still the plaintext secret")
+        if (envelope == SECRET_ONE) {
+            val why = probe.exceptionOrNull()?.let { it.javaClass.name + ": " + it.message }
+                ?: "sealing works but the migration did not write it"
+            val told = AccountSecretStorage.report.value["proof-one"] == AccountSecretStorage.RowState.PLAINTEXT
+            return fail("sealed", "the stored value is still the plaintext secret; user_told=$told; seal=$why")
+        }
         if (!SecretBox.isSealed(envelope)) return fail("sealed", "the stored value is not a v1 envelope")
         val staleInWal = dbText().contains(SECRET_ONE) || dbText().contains(SECRET_TWO)
         checkpoint(db)

@@ -120,6 +120,7 @@ object AccountsManager {
         val rows = accountDao.getAllAccounts()
         var migrated = 0
         var refused = 0
+        var failed = 0
         for (row in rows) {
             if (!secrets.needsMigration(row)) continue
             // 测试接缝：只有 debug 源集会装拦截器，release 里恒为 null
@@ -130,10 +131,15 @@ object AccountsManager {
             }
             runCatching { accountDao.saveAccount(secrets.sealForStorage(row)) }
                 .onSuccess { migrated++ }
-                .onFailure { Logger.warning(TAG, "Could not seal an account row", it) }
+                .onFailure {
+                    // 密封抛异常的行也留在明文，和“被拒绝”一样必须报出来：
+                    // 一个打开着加密却什么都没封上的库，不能让用户以为自己是加密的
+                    failed++
+                    Logger.warning(TAG, "Could not seal account ${row.username}, the row stays plaintext", it)
+                }
         }
         if (migrated > 0) {
-            Logger.info(TAG, "Sealed $migrated account row(s), refused $refused")
+            Logger.info(TAG, "Sealed $migrated account row(s), refused $refused, failed $failed")
             // 封好的行在 WAL 里还留着迁移前的旧页：不 checkpoint 的话，这时候拷走
             // databases/ 目录仍然能读到旧令牌。密封保护的是行，收一下 WAL 才保护到文件。
             // 只在真的封过行之后做，不要每次启动都 checkpoint——那是没必要的写。
@@ -143,7 +149,10 @@ object AccountsManager {
                     .use { it.moveToFirst() }
             }.onFailure { Logger.warning(TAG, "Could not checkpoint the WAL after sealing rows", it) }
         }
-        if (migrated > 0 || refused > 0) {
+        if (failed > 0) {
+            Logger.warning(TAG, "$failed account row(s) could not be sealed and stay plaintext")
+        }
+        if (migrated > 0 || refused > 0 || failed > 0) {
             // 刷新一次，让报告和账号界面跟上这次迁移的结果
             suspendReloadAccounts()
         }
