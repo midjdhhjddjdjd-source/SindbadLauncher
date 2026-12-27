@@ -182,6 +182,14 @@ jobs:
           # 先留下列表再判红：失败的样子和失败本身一样重要
           exit $status
 
+      - name: Build the LTW renderer (libltw.so) for ${{ matrix.arch }}
+        # LTW 是 MojoLauncher 的桌面 GL 3.3 → GLES 转换层（LGPL-3.0），源码固定在
+        # MojoLauncher/LTW 的提交上，由 ci/build-ltw.sh 编出来放进 jniLibs。这里不带任何
+        # 调试开关：ci/ltw-patches 每次构建都应用，ci/ltw-debug 只有测试台的 workflow 会开。
+        run: |
+          chmod +x ci/build-ltw.sh
+          ci/build-ltw.sh ${{ matrix.arch }}
+          ls -l ZalithLauncher/src/main/jniLibs/*/libltw.so
       - name: Build APK for ${{ matrix.arch }}
         run: |
           chmod +x gradlew
