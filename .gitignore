@@ -54,3 +54,12 @@ rust/fmhash/target/
 # the release certificate), and its store password in gradle.properties opens
 # nothing else. Do not add another .jks next to it.
 !ZalithLauncher/zalith_launcher_debug.jks
+
+# CI and local verification scratch, written at the repo root by the workflows
+# (release_ci, fork_release, emulator_smoke, lint_report) and by
+# scripts/verify-rules.sh. None of it belongs in a commit.
+/.verify-tools/
+/apks/
+/artifacts/
+/evidence/
+/build-report.txt

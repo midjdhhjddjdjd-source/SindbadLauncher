@@ -21,7 +21,6 @@ or supported by the Zalith Launcher 2 project or its authors.
 - Backup and restore of settings, accounts, skins and capes (Settings > Backup).
 - Mod scanning opens each archive once instead of several times per scan and no
   longer reads mod icons on the launch path.
-  arm64 devices from Settings > Rust engine. The Java launch path is unchanged.
 
 Changes are marked in the git history of this repository. The GPL-3.0 licence
 text is in LICENSE; the copyright notices in the source files are kept as they
@@ -29,9 +28,15 @@ were.
 
 ## Third-party components added by this fork
 
-  third-party notices ship inside the app under `assets/horizon/`. That engine
-  bundles wgpu-hal and naga (MIT or Apache-2.0), and the Monocraft and Pixelify
-  Sans fonts (SIL Open Font License 1.1).
+Every component below is listed with its licence and the revision we pin. Where a
+component ships inside the APK, its licence text ships with it.
+
+- SDL2 and SDL3 (https://github.com/libsdl-org/SDL), zlib licence, shipped as
+  `libSDL2.so` and `libSDL3.so` from the prebuilt `libs/SDL-release.aar`. That AAR
+  carries `assets/licenses/sdl2-compat-zlib-license.txt` and
+  `assets/licenses/sdl3-zlib-license.txt`, which merge into the app's assets, and
+  the launcher's SDL bridge (`game/sdl/SdlBridge.kt`, the window and input path
+  for the 26.3+ game versions) loads them.
 
 - MojoLauncher (https://github.com/MojoLauncher/MojoLauncher), LGPL-3.0, branch
   v3_openjdk, commit 0a8e7042231e4fd45a08fb38d56b48a7655a94c7. The on-demand Java
@@ -45,12 +50,15 @@ were.
   permits; the ported file keeps a header naming the source, revision and changes.
 
 - MojoLauncher mojoexec (https://github.com/MojoLauncher/mojoexec), MIT, commit
-  9ec4b836e93900135bad823eaac16ebc81cf6b98 (the revision MojoLauncher pins as a
-  submodule; the branch tip 52e770a66 differs from it only by a README edit).
-  The tree is vendored unmodified at `ZalithLauncher/src/main/jni/mojoexec/` and
-  built by our NDK as `libmojoexec.so`; the MIT text ships in the app as
-  `assets/licenses/LICENSE-mojoexec`. Our own changes are outside their tree, in
-  `ctxbridges/egl_loader.c` (EGL discovery) and `ctxbridges/gl_bridge.c`
+  52e770a6699b44ed708f74316e01fc43a98666da (2026-11-16), the revision our
+  `ZalithLauncher/src/main/jni/Android.mk` and
+  `.github/workflows/compile_check.yml` both pin. (MojoLauncher's own submodule
+  points at 9ec4b836e93900135bad823eaac16ebc81cf6b98, whose tree differs from that
+  one only by `README.md`.) The sources are vendored unmodified at
+  `ZalithLauncher/src/main/jni/mojoexec/`, without that commit's `README.md` and
+  `.gitignore`, and built by our NDK as `libmojoexec.so`; the MIT text ships in
+  the app as `assets/licenses/LICENSE-mojoexec`. Our own changes are outside their
+  tree, in `ctxbridges/egl_loader.c` (EGL discovery) and `ctxbridges/gl_bridge.c`
   (context spec), plus a build-level `-include stdbool.h` their sources need.
 
 - LTW, Large Thin Wrapper (https://github.com/MojoLauncher/LTW), LGPL-3.0,

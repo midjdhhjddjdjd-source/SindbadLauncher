@@ -27,7 +27,8 @@ tree that includes them; the 5.7 MB source snapshot is not enough to build.
 
 ## Secrets the workflows read
 
-All optional in the sense that the build degrades instead of failing, except the legal-docs one.
+All of them are optional: the build degrades instead of failing, and none of them can block a release.
+There is no token for the agreement text any more - it is the repository's own `NOTICE.md` (see below).
 
 | Secret | Used for | If missing |
 | --- | --- | --- |
@@ -35,14 +36,18 @@ All optional in the sense that the build degrades instead of failing, except the
 | `STORE_PASSWORD` | keystore password | same |
 | `OAUTH_CLIENT_ID` | Microsoft sign-in | the account flow has no client id |
 | `CURSEFORGE_API_KEY` | mod search | CurseForge search returns nothing |
-| `LEGAL_DOCS_TOKEN` | fetching `ZalithLauncher/legal-docs` at the pinned ref | **the build throws** `LEGAL_DOCS_TOKEN is required to fetch legal docs.` |
 
-The legal documents are fetched from a **separate repository**, `ZalithLauncher/legal-docs`
-(overridable with `-Plegal_docs_repo=`), pinned by `-Plegal_docs_ref=`, and verified against
-`ZalithLauncher/legal-docs.sha256` in the release workflow. On a new host either that repository
-must be reachable with the token, or the build must be given `-Plegal_docs_local_dir=` pointing at
-a local copy. This is the single most likely reason a first release build fails for a reason that
-has nothing to do with our code.
+## The agreement text
+
+There is no separate legal-documents repository and no token. The build copies the repository's own
+`NOTICE.md` into the APK at `assets/notice/NOTICE.md` (`syncNoticeAsset` in
+`ZalithLauncher/build.gradle.kts`), and the welcome screen shows it as the unofficial-modification
+notice. The accepted version is derived from the notice's own hash, so the screen only comes back
+when the text actually changes.
+
+Two consequences for a new host: nothing to configure, and nothing that can fail at release time.
+A release whose APKs are missing that asset is a defect in the build, not a missing secret, and the
+unit tests cover the copy rather than a network fetch.
 
 ## Steps, in order
 
@@ -52,8 +57,9 @@ has nothing to do with our code.
    should be non-zero, and the clone should be roughly 900 MB. A 5 MB clone is missing them.
 3. Turn on Actions (or the equivalent CI) for the repository, and enable the two workflows:
    `Build CI` on push to `4.0-foundation` and `release-dual-apk`, `Fork Release` on release.
-4. Add the five secrets above. `LEGAL_DOCS_TOKEN` and the legal-docs repository are the two that
-   block a release; the rest degrade.
+4. Add the secrets above. All of them degrade rather than block: a release can be built and published
+   on a host with none of them set. There used to be a fifth, a token for the agreement text; it is
+   gone along with the separate repository, see "The agreement text" above.
 5. Check the runner image has JDK 21, Android platform 37 and NDK 27.0.12077973 available. If the
    image does not ship platform 37, the workflow's `sdkmanager` step only installs the NDK, so the
    platform has to be installed explicitly or the image swapped. **This is the second most likely
@@ -71,7 +77,8 @@ The distinction matters because both show up as a red build and only one of them
 - **Fails in under a minute, before any Kotlin compiles, with a plugin or dependency resolution
   error** naming a repository: network or mirror problem, not our code. Retry once; the workflow
   already stops the Gradle daemon and retries three times with a 60 second pause.
-- **Fails with `LEGAL_DOCS_TOKEN is required`**: secret or legal-docs repository missing.
+- **Fails with a missing `assets/notice/NOTICE.md`**: the `syncNoticeAsset` copy did not run, which
+  means `NOTICE.md` is missing from the tree rather than a secret being unset.
 - **Fails with `Failed to find target with hash string 'android-37'`** or an `sdkmanager` licence
   error: SDK platform missing on the runner.
 - **Fails with `cargo ndk` not found, or a missing Rust target**: the Rust setup step did not run
@@ -86,8 +93,8 @@ The distinction matters because both show up as a red build and only one of them
   and annotated: `VersionCompareTest`, `ContentManagerTest`, `FileTest.testCalculateFileSha1`,
   `MurmurHash2IncrementalTest.testTwoWay`.
 - The five-architecture matrix and the ten-file release only on a tag or a manual dispatch.
-- The release workflow's legal-document check passing for every APK, which needs the legal-docs
-  repository reachable.
+- Every APK carrying `assets/notice/NOTICE.md`, which the build now copies from the tree, so this
+  needs nothing reachable from outside.
 - Ten assets attached, and at least the arm64 light and offline APKs downloaded anonymously and
   hash-checked, with `versionName` read out of the APK manifest. That is how the 4.0.0 release was
   verified, and the release page has since become unreachable to strangers, so the check is worth

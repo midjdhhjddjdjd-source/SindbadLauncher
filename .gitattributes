@@ -1,0 +1,24 @@
+# Files the build treats as opaque bytes. Without this, git tries to diff and
+# merge prebuilt libraries and archives as text.
+*.aar binary
+*.apk binary
+*.jar binary
+*.so binary
+*.jks binary
+*.xz binary
+*.png binary
+*.webp binary
+*.ttf binary
+*.otf binary
+*.zip binary
+
+# Shell scripts and the Gradle wrapper keep LF in the working tree, so a
+# checkout on Windows cannot leave gradlew with CRLF line endings.
+*.sh text eol=lf
+gradlew text eol=lf
+
+# Git LFS: considered on 2026-12-28 and declined. The tree carries about 577 MB,
+# 540 MB of it in 66 files over 1 MB. Moving those to LFS means rewriting
+# history and requiring LFS in every clone, which is a permanent cost for every
+# contributor to solve a problem the repository is not having. Revisit only if
+# clone size or push time becomes the actual complaint.
