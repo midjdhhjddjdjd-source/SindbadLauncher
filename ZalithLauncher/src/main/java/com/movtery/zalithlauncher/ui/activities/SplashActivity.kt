@@ -271,11 +271,7 @@ class SplashActivity : BaseAppCompatActivity() {
         }
 
         unpackItems.forEach { item ->
-            val state = item.task.checkState()
-            item.updateState(state)
-            if (state == InstallableItem.State.FINISHED) {
-                finishedTaskCount.incrementAndGet()
-            }
+            item.updateState(item.task.checkState())
         }
     }
 
