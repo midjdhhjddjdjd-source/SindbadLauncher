@@ -1,5 +1,10 @@
 name: Compile check (no publish)
 
+# This check also compiles the vendored MojoLauncher/mojoexec tree in
+# ZalithLauncher/src/main/jni/mojoexec (module "mojoexec" in Android.mk),
+# pinned at commit 52e770a66 (2026-11-16, MIT). The copy is unmodified; a
+# change to it becomes a patch we own, never an edited tree.
+
 # Compile-and-test only. Nothing is published, uploaded or signed here:
 # permissions are read-only, no secrets are used, and this file contains no
 # upload-artifact, no release step and no external service call.

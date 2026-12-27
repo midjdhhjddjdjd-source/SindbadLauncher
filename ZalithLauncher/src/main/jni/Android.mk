@@ -45,6 +45,34 @@ LOCAL_LDLIBS += -lEGL -lGLESv2
 endif
 include $(BUILD_SHARED_LIBRARY)
 
+# --- vendored third-party source -------------------------------------------
+# MojoLauncher/mojoexec, commit 52e770a66 (2026-11-16), MIT licence.
+# https://github.com/MojoLauncher/mojoexec/tree/52e770a66
+# The tree in jni/mojoexec/ is an unmodified copy of that commit; this module
+# mirrors their CMakeLists.txt target "mojoexec" (same sources, same defines,
+# same version script) so their code is built by our NDK and not patched.
+# If a change is ever needed it is a patch file we own, never an edited copy.
+LOCAL_PATH := $(HERE_PATH)
+include $(CLEAR_VARS)
+LOCAL_MODULE := mojoexec
+LOCAL_SRC_FILES := \
+    mojoexec/mojoexec.c \
+    mojoexec/utils.c \
+    mojoexec/affinity.c \
+    mojoexec/vulkan_loader.c \
+    mojoexec/driver_helper/nsbypass.c \
+    mojoexec/driver_helper/fake_dlfcn.c \
+    mojoexec/driver_helper/func_locator.c
+LOCAL_C_INCLUDES := $(HERE_PATH)/mojoexec $(HERE_PATH)/mojoexec/include
+LOCAL_CFLAGS += -DENABLE_VULKAN_OVERRIDE
+LOCAL_LDLIBS := -llog -ldl -landroid
+LOCAL_LDFLAGS += -Wl,--version-script=$(HERE_PATH)/mojoexec/version.script
+ifeq ($(TARGET_ARCH_ABI),arm64-v8a)
+LOCAL_SRC_FILES += mojoexec/driver_helper/arm64_func_locator.c
+LOCAL_CFLAGS += -DUSE_ARM64_LOCATOR -DENABLE_QGL_REDIRECT
+endif
+include $(BUILD_SHARED_LIBRARY)
+
 
 include $(CLEAR_VARS)
 LOCAL_LDLIBS := -ldl -llog
