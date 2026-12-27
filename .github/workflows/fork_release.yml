@@ -80,6 +80,45 @@ jobs:
             echo "Both the light and the offline build must be attached." >&2
             exit 1
           fi
+          # 光看"两种都有至少一个"会放过半套矩阵：五个架构里少两个也满足上面的条件，
+          # 于是发布出去的文件看起来完整。期望的集合从 build.yml 声明的矩阵推导，
+          # 不写死数字：架构增减只改 build.yml 一处，这里跟着变。
+          python3 - <<'PYEOF'
+          import json, os, re, sys
+          build = open('.github/workflows/build.yml', encoding='utf-8').read()
+          m = re.search(r"archs:\s*\n(?:.*\n)*?\s*default:\s*'([^']+)'", build)
+          if not m:
+              sys.exit("could not read the archs default from build.yml")
+          archs = json.loads(m.group(1))
+          # arch（gradle 的 -Darch）到 APK 文件名里的 ABI 段；"all" 是通用包，名字里没有 ABI。
+          abi_of = {"all": None, "arm": "armeabi-v7a", "arm64": "arm64-v8a",
+                    "x86": "x86", "x86_64": "x86_64"}
+          unknown = [a for a in archs if a not in abi_of]
+          if unknown:
+              sys.exit("build.yml declares architectures this check has no ABI mapping for: %s" % unknown)
+          apks = sorted(os.listdir('./apks'))
+          missing = []
+          for arch in archs:
+              abi = abi_of[arch]
+              for mode in ("light", "offline"):
+                  if abi is None:
+                      hits = [f for f in apks if f.endswith("-%s.apk" % mode)
+                              and not any(x in f for x in ("arm64-v8a", "armeabi-v7a", "x86_64", "-x86-"))]
+                  else:
+                      # 按 "-<abi>-<mode>.apk" 精确匹配：x86 是 x86_64 的子串，
+                      # 用 in 会把 64 位的包当成 32 位的证据。
+                      hits = [f for f in apks if f.endswith("-%s-%s.apk" % (abi, mode))]
+                  if not hits:
+                      missing.append("%s-%s" % (arch, mode))
+          expected = 2 * len(archs)
+          print("expected pairs: %d (archs=%s), found %d APKs, missing:%s"
+                % (expected, ",".join(archs), len(apks), " " + " ".join(missing) if missing else " none"))
+          if missing:
+              sys.exit("these architecture/mode pairs are missing from the release: %s" % " ".join(missing))
+          if len(apks) != expected:
+              sys.exit("expected %d APKs (%d architectures x 2 modes), found %d"
+                       % (expected, len(archs), len(apks)))
+          PYEOF
 
       - name: Publish Release
         uses: softprops/action-gh-release@v3
