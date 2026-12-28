@@ -85,6 +85,31 @@ Two limits found while trying to exercise behaviour on it, both structural rathe
   from the failures - a network problem produces failed requests, not absent ones - and it is the shape
   a missing or unreadable asset index would take on a real first launch.
 
+## The harness itself is now a finding
+
+On 2026-12-28 the harness cost more runs than the code did. A main-based tree carrying the harness
+needed four fixes before it would build at all:
+
+1. `ci/mojosdl-probe-host.sh` was missing, and the build job runs it before any Kotlin compiles (exit 127).
+2. A conflict marker was committed in `SplashActivity.kt` - the resolution step, not the code.
+3. With `mojosdl_libs=stock` the staging step still copied `org.libsdl` into `src/debug`, and main
+   already carries `org/libsdl`: duplicate class, ten times.
+4. The rig's `Launcher`/`SdlBridge` surface (`harnessSkipLwjglLibraryPath`,
+   `nativePushMouseMotion`) exists only on the unrelated rig history, so a main-based branch has to
+   declare or drop it.
+
+And its results have to be read carefully rather than trusted:
+
+- It cannot produce the absence the LTW FATAL check exists for, because it compiles `libltw.so` in.
+- Its game launches crash unless the files are pre-seeded, and the one warning that looks like the
+  cause (`failures=all`) actually means "nothing needed downloading".
+- Its screenshots are evidence of what is on screen, not of what a check did: the notice and rotation
+  screenshots were both the welcome screen because nothing tapped "Get Started".
+
+So: a green harness run is not evidence that a behaviour works. It is evidence that a build installed
+and reached whatever screen the script photographed. Read the picture, and read the log line that
+proves the flag was actually applied.
+
 ## What would settle it
 
 A real device, or an emulator run long enough that the load dip is a small part of the window, with
