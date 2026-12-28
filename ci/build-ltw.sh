@@ -44,15 +44,8 @@ if [ ! -d "$SRC/.git" ]; then
   git -C "$SRC" init -q
   git -C "$SRC" remote add origin "$LTW_REPO"
 fi
-# A restored CI cache already holds the pinned commit; use it instead of the network.
-# The checkout is forced either way, so the patches below always apply to a clean tree,
-# and the pin check after it still fails the build if the wrong commit came back.
-if git -C "$SRC" cat-file -e "${LTW_COMMIT}^{commit}" 2>/dev/null; then
-  echo "LTW $LTW_COMMIT is already in $SRC, not fetching"
-else
-  git -C "$SRC" fetch -q --depth 1 origin "$LTW_COMMIT"
-fi
-git -C "$SRC" checkout -q --force "$LTW_COMMIT"
+git -C "$SRC" fetch -q --depth 1 origin "$LTW_COMMIT"
+git -C "$SRC" checkout -q --force FETCH_HEAD
 HEAD_SHA="$(git -C "$SRC" rev-parse HEAD)"
 if [ "$HEAD_SHA" != "$LTW_COMMIT" ]; then
   echo "LTW checkout is $HEAD_SHA, expected $LTW_COMMIT" >&2
