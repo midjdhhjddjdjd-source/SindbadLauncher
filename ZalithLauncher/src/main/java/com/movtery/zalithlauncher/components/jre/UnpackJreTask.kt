@@ -120,9 +120,12 @@ class UnpackJreTask(
             // 设备 ABI 是 arm64-v8a 这种名字，archAsString 给的是 arm64 短名，
             // 两者直接比较永远不相等，下载模式曾经因此一个运行时都装不上。
             val abi = Architecture.archAsStringAndroid(ZLApplication.DEVICE_ARCHITECTURE)
-            val supported = Build.SUPPORTED_ABIS.any { it == abi }
-            Logger.info(TAG, "Download mode, device arch $abi supported = $supported")
-            return supported
+            val deviceSupports = Build.SUPPORTED_ABIS.any { it == abi }
+            //设备支持这个 ABI 不等于清单里发布了这个 ABI 的包：x86 就没有 Java 25。
+            //以前这里只看 ABI，x86 上会把 JRE_25 当成可安装，一直下到 404 才失败。
+            val published = manifestPublishesPackFor(abi)
+            Logger.info(TAG, "Download mode, device arch $abi supported = $deviceSupports, pack published = $published")
+            return deviceSupports && published
         }
         return runCatching {
             val allPacks = assetManager.list(jre.jrePath) ?: return@runCatching false
@@ -258,6 +261,17 @@ class UnpackJreTask(
                 )
             }
         }
+    }
+
+    /**
+     * 固定清单里有没有这个 ABI 的包。
+     *
+     * 清单读不出来时按“有”处理：那是构建出错，让下载按原来的方式失败，
+     * 别把一个也许能装的运行时从列表里藏起来。
+     */
+    private fun manifestPublishesPackFor(abi: String): Boolean {
+        val entry = loadManifestEntry() ?: return true
+        return RuntimeResolver.supportsAbi(entry, abi)
     }
 
     private fun loadManifestEntry(): RuntimeEntry? {

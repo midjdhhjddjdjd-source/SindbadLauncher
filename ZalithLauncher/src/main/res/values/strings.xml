@@ -3497,4 +3497,11 @@
     <string name="preflight_buffer_textures_title">This version needs buffer textures</string>
     <!-- Body of the same check; %1$s is the Minecraft version, %2$s the renderer name, %3$s the version the device reports -->
     <string name="preflight_buffer_textures_body">Minecraft %1$s with %2$s needs a driver that offers OpenGL ES 3.2 or the GL_EXT_texture_buffer extension, and this device reports OpenGL ES %3$s. If the game starts and shows nothing, try another Minecraft version or choose another renderer.</string>
+    <!-- Title of the launch block shown when the renderer's EGL library is not in this build of the app; %1$s is the renderer name -->
+    <string name="preflight_renderer_library_missing_title">%1$s cannot start here</string>
+    <!-- Body of the same block; %1$s is the renderer name, %2$s is the missing library file name -->
+    <string name="preflight_renderer_library_missing_body">%1$s needs %2$s, and this build of the app does not contain it. Build that library with ci/build-ltw.sh and rebuild the APK, or pick another renderer. Starting anyway would only crash inside the renderer.</string>
+    <!-- Advisory form of the same finding, for a renderer whose library may come from somewhere else -->
+    <string name="preflight_renderer_library_missing_warn_title">%1$s may not start here</string>
+    <string name="preflight_renderer_library_missing_warn_body">%1$s needs %2$s, and this build of the app does not seem to contain it. If %1$s works on your device, start anyway; if it does not, pick another renderer.</string>
 </resources>

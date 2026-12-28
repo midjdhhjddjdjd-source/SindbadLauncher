@@ -127,4 +127,15 @@ interface RendererInterface {
      * 获取EGL名称
      */
     fun getRendererEGL(): String? = null
+
+    /**
+     * 这个渲染器的 EGL 库不在包里时，启动还有没有别的路可走。
+     *
+     * true 表示没有：库缺失就一定在 dlopen 里死，日志里只剩一行，preflight 直接拦死、不给“仍然启动”。
+     * 默认 false：库缺失只说一次，用户按“仍然启动”照样能进——库也可能由别处提供（例如随驱动下载），
+     * 我们自己的声明也错过，把用户关在本来能用的配置外面比黑屏更糟。
+     *
+     * 由渲染器自己声明，不要按 id 判断：下一个真的没有退路的渲染器自己说一声就行。
+     */
+    val missingEglIsFatal: Boolean get() = false
 }

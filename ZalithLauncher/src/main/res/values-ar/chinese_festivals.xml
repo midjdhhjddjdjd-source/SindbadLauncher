@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="festivals_spring">سنة صينية جديدة سعيدة!</string>
+    <string name="festivals_qing_ming">تحيات طيبة في يوم تشينغ مينغ</string>
+    <string name="festivals_dragon_boat">تحيات طيبة في مهرجان قوارب التنين</string>
+    <string name="festivals_mid_autumn">عيد منتصف الخريف سعيد!</string>
+    <string name="festivals_national_day">عيد وطني سعيد!</string>
+    <string name="festivals_qixi">ليلة تشي شي سعيدة!</string>
+</resources>

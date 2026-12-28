@@ -212,6 +212,12 @@ class GameLauncher(
                             "device=ES${getDetectedVersion()} version=${version.getVersionName()}"
                 )
             }
+            //缺库这一类没有“仍然启动”可给：继续也只会停在渲染器里，说清楚就到此为止
+            val fatal = problems.firstOrNull { it.level == RendererPreflight.Level.FATAL }
+            if (fatal != null) {
+                showFatalPreflight(fatal)
+                return -1
+            }
             val blocking = problems.firstOrNull { it.level == RendererPreflight.Level.BLOCK }
             if (blocking != null) {
                 val proceed = showPreflightDialog(blocking, problems.size > 1)
@@ -669,6 +675,23 @@ class GameLauncher(
                 .setNegativeButton(R.string.preflight_cancel) { dialog, _ ->
                     dialog.dismiss()
                     if (continuation.isActive) continuation.resume(false)
+                }
+                .setCancelable(false)
+                .showThemed()
+        }
+    }
+
+    /**
+     * 缺库这类问题的对话框：没有“仍然启动”，只有一个返回按钮。
+     */
+    private suspend fun showFatalPreflight(problem: RendererPreflight.Problem) = withContext(Dispatchers.Main) {
+        suspendCancellableCoroutine<Unit> { continuation ->
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(problem.title)
+                .setMessage(problem.message)
+                .setPositiveButton(R.string.preflight_cancel) { dialog, _ ->
+                    dialog.dismiss()
+                    if (continuation.isActive) continuation.resume(Unit)
                 }
                 .setCancelable(false)
                 .showThemed()

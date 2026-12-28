@@ -19,6 +19,7 @@
 package com.movtery.zalithlauncher.components.jre
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -80,6 +81,25 @@ class RuntimeManifestTest {
         assertNotNull(jre25.pack("bin-arm64.tar.xz"))
         assertNotNull(jre25.pack("bin-arm.tar.xz"))
         assertNotNull(jre25.pack("bin-x86_64.tar.xz"))
+    }
+
+    /**
+     * 下载模式靠这条判断“这个运行时在设备上装不装得上”。
+     * 以前只看 Build.SUPPORTED_ABIS，x86 上会把没有包的 Java 25 当成可安装，
+     * 用户要下到 404 才看到失败；现在清单里没包就算不支持。
+     */
+    @Test
+    fun supportsAbiFollowsThePacksInTheManifest() {
+        val entries = manifest()
+        val jre25 = entries.first { it.name == "Internal-25" }
+        assertTrue(RuntimeResolver.supportsAbi(jre25, "arm64-v8a"))
+        assertTrue(RuntimeResolver.supportsAbi(jre25, "armeabi-v7a"))
+        assertTrue(RuntimeResolver.supportsAbi(jre25, "x86_64"))
+        assertFalse("x86 has no Java 25 pack", RuntimeResolver.supportsAbi(jre25, "x86"))
+        assertFalse("an unknown architecture never has a pack", RuntimeResolver.supportsAbi(jre25, "mips"))
+
+        val jre21 = entries.first { it.name == "Internal-21" }
+        assertTrue(RuntimeResolver.supportsAbi(jre21, "x86"))
     }
 
     @Test

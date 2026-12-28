@@ -1873,4 +1873,10 @@
     <string name="preflight_buffer_textures_title">الإصدار ده محتاج buffer textures</string>
     <!-- Body of the same check; %1$s is the Minecraft version, %2$s the renderer name, %3$s the version the device reports -->
     <string name="preflight_buffer_textures_body">Minecraft %1$s مع %2$s محتاج درايفر بيدعم OpenGL ES 3.2 أو إضافة GL_EXT_texture_buffer، والجهاز ده بيقول إنه بيدعم OpenGL ES %3$s. لو اللعبة اشتغلت وما ظهرش حاجة، جرّب إصدار تاني من Minecraft أو اختار عارض تاني.</string>
+    <!-- Title of the launch block shown when the renderer's EGL library is not in this build of the app; %1$s is the renderer name -->
+    <string name="preflight_renderer_library_missing_title">%1$s مش هيعرف يشتغل هنا</string>
+    <!-- Body of the same block; %1$s is the renderer name, %2$s is the missing library file name -->
+    <string name="preflight_renderer_library_missing_body">%1$s محتاج %2$s، والنسخة دي من التطبيق مش فيها الملف ده. اعمله بـ ci/build-ltw.sh وابني الـAPK تاني، أو اختار عارض تاني. لو كملت، هيتوقف جوه العارض.</string>
+    <string name="preflight_renderer_library_missing_warn_title">%1$s ممكن ميشغلش هنا</string>
+    <string name="preflight_renderer_library_missing_warn_body">%1$s محتاج %2$s، والنسخة دي من التطبيق مش باين فيها الملف ده. لو %1$s بيشتغل عندك، كمّل عادي؛ لو مش بيشتغل، اختار عارض تاني.</string>
 </resources>

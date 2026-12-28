@@ -162,6 +162,17 @@ object RuntimeAbi {
  * 从清单里挑出某个运行时在本机架构上需要下载的两个包。
  */
 object RuntimeResolver {
+    /**
+     * 清单里这个运行时有没有该 ABI 的包。
+     *
+     * 架构不认识时返回 false。下载模式以前只看设备 ABI 在不在 Build.SUPPORTED_ABIS 里，
+     * 于是 x86 上把没有 bin-x86 包的 Java 25 当成可安装，一直下到 404 才失败。
+     */
+    fun supportsAbi(entry: RuntimeEntry, abi: String): Boolean {
+        val packName = RuntimeAbi.packFileName(abi) ?: return false
+        return entry.packs.containsKey(packName)
+    }
+
     fun resolve(
         entries: List<RuntimeEntry>,
         runtimeName: String,
