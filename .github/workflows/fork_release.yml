@@ -147,52 +147,60 @@ jobs:
             It is not affiliated with or endorsed by the upstream project. See NOTICE.md
             in the repository for what this fork changes.
 
+            What changed in 10.8.0:
+            - 10.6.3 through 10.7.3 could not start a game. That was our fault: a JVM boot
+              flag was removed on the belief that Java 25 refuses it. On the runtime we ship
+              it does not refuse it, and removing it left the game process dying before the
+              JVM wrote a single line. The flag is back. The launcher now also records that
+              it used the flag, and drops it on the next launch for that same Java runtime
+              only if the previous launch never reached the JVM at all.
+            - The "the game has not drawn a frame" dialog was appearing on games that were
+              drawing, at 60 fps, on screen. It no longer trusts a single pixel probe: it
+              waits for the game process to report that it is presenting frames, and only
+              warns when nothing is presented at all.
+            - The install lifecycle and the pre-launch asset check are in this build, as are
+              the security, documentation and renderer-preflight fixes from the audit work.
+
+            Verified where: every check behind the two fixes above ran on an x86_64 emulator.
+            We have not run this build on a real ARM device, and most of you are on one. If
+            the launcher fails to start a game for you, send the log file - it now carries
+            the device log as well.
+
             Which file do I need?
             - Pick your CPU architecture first; most modern phones are arm64-v8a.
-            - `...-offline.apk` has the four Java runtimes inside the APK. It is the
-              bigger file and works with no internet at all, including the first launch.
-            - `...-light.apk` is about 90 MB smaller and downloads the Java runtime it
-              needs the first time it launches a game. That first launch needs internet.
-              If the download fails the launcher names the runtime and offers Retry.
-            - Everything else is the same in both files.
+            - `...-offline.apk` has the Java runtimes inside the APK. It is the bigger file
+              and works with no internet at all, including the first launch.
+            - `...-light.apk` is about 90 MB smaller and downloads the Java runtime it needs
+              the first time it launches a game. That first launch needs internet. If the
+              download fails the launcher names the runtime and offers Retry.
 
-            In this build:
-            - LTW is in the renderer list like any other renderer. Pick it and
-              Minecraft 26.4 becomes selectable: LTW is MojoLauncher's desktop OpenGL
-              to OpenGL ES wrapper (LGPL-3.0), built from a pinned commit and shipped
-              as libltw.so for every architecture we build.
-            - A launch that draws nothing now says so instead of leaving you on a black
-              screen, and offers to go back to the launcher.
-            - The device log (logcat) now goes into the same log file you already copy, under
-              a heading of its own: warnings and errors from while the game ran, kept to a
-              fixed size, with a line saying where the section starts and ends. A report you
-              send now carries what the device itself saw, which is what a crash usually needs.
+            The APKs are split per CPU architecture. Uninstall any previous build with the
+            same package id before installing this one.
 
-            في هذا الإصدار:
-            - محرّك LTW أصبح في قائمة العارضين مثل أي عارض آخر. اختاره فيصبح
-              Minecraft 26.4 قابلاً للاختيار: LTW هو غلاف MojoLauncher الذي يترجم
-              OpenGL المكتبي إلى OpenGL ES (رخصة LGPL-3.0)، ويُبنى من إصدار مثبّت
-              ويُشحن باسم libltw.so لكل معمارية نبنيها.
-            - التشغيل الذي لا يرسم شيئاً يقول ذلك الآن بدل أن يتركك أمام شاشة سوداء،
-              ويعرض عليك الرجوع إلى المشغّل.
-            - سجل الجهاز (logcat) أصبح يُكتب في نفس ملف السجل الذي تنسخه، تحت عنوان خاص به:
-              التحذيرات والأخطاء أثناء تشغيل اللعبة، بحجم أقصى ثابت، مع سطر يوضح أين تبدأ
-              هذه الفقرة وأين تنتهي. التقرير الذي ترسله صار فيه ما رآه الجهاز نفسه، وهو
-              ما يحتاجه تقرير الانهيار عادةً.
+            ما تغيّر في 10.8.0:
+            - الإصدارات من 10.6.3 إلى 10.7.3 لم تكن تستطيع تشغيل اللعبة. الخطأ خطؤنا: أزلنا
+              مُعامل تشغيل من مُعاملات الـJVM بناءً على اعتقاد أن Java 25 ترفضه. على الـruntime
+              الذي نُشحنه هي لا ترفضه، وبإزالته صار عملية اللعبة يموت قبل أن يكتب الـJVM
+              سطراً واحداً. المُعامل عاد. وصار المشغّل يسجّل أنه استخدمه، ويحذفه في التشغيل
+              التالي لنفس إصدار Java فقط إذا كان التشغيل السابق لم يصل إلى الـJVM إطلاقاً.
+            - رسالة "اللعبة لم ترسم إطاراً" كانت تظهر على ألعاب كانت ترسم فعلاً، بستين إطاراً
+              في الثانية وعلى الشاشة. لم تعد تعتمد على قياس بكسلات واحد: تنتظر حتى يقول عملية
+              اللعبة إنه يعرض إطارات، ولا تحذّر إلا عندما لا يُعرض شيء على الإطلاق.
+            - دورة التثبيت وفحص ملفات اللعبة قبل التشغيل موجودان في هذا الإصدار، ومعهما
+              إصلاحات الأمان والتوثيق وفحص العارض من عمل التدقيق.
 
-            One thing to know about 26.4:
-            - Minecraft 26.4 with LTW needs a driver that offers OpenGL ES 3.2 or the
-              GL_EXT_texture_buffer extension. On a device whose driver cannot, the
-              launcher says so before the launch and suggests another renderer. We have
-              not proven 26.4 on phones, and this build does not claim it runs everywhere.
+            أين تحققنا: كل فحص وراء الإصلاحين أعلاه جرى على محاكي x86_64. لم نُشغّل هذا
+            الإصدار على جهاز ARM حقيقي، ومعظمكم عليه. إذا فشل تشغيل اللعبة عندك، أرسل ملف
+            السجل - صار يحتوي سجل الجهاز أيضاً.
 
-            شيء يجب معرفته عن 26.4:
-            - Minecraft 26.4 مع LTW يحتاج درايفر يدعم OpenGL ES 3.2 أو إضافة
-              GL_EXT_texture_buffer. على جهاز لا يستطيع ذلك، يقول المشغّل ذلك قبل
-              التشغيل ويقترح عارضاً آخر. لم نُثبت 26.4 على الهواتف، وهذا الإصدار
-              لا يدّعي أنه يعمل في كل مكان.
+            أي ملف أحتاج؟
+            - اختر معمارية المعالج أولاً؛ معظم الهواتف الحديثة arm64-v8a.
+            - `...-offline.apk` فيه بيئات Java داخل الحزمة. حجمه أكبر ويعمل بلا إنترنت
+              إطلاقاً، بما في ذلك أول تشغيل.
+            - `...-light.apk` أصغر بنحو 90 ميجابايت وينزّل بيئة Java التي يحتاجها أول مرة
+              يشغّل فيها لعبة. ذلك التشغيل الأول يحتاج إنترنت. وإذا فشل التنزيل، يسمّي
+              المشغّل البيئة ويعرض إعادة المحاولة.
 
-            The APKs are split per CPU architecture. Uninstall any previous build with
-            the same package id before installing this one.
+            الحزم مقسّمة حسب معمارية المعالج. أزل أي إصدار سابق بنفس معرّف الحزمة قبل تثبيت هذا.
           files: ./apks/*.apk
           fail_on_unmatched_files: true
