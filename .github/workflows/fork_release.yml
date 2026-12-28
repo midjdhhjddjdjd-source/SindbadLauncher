@@ -170,7 +170,7 @@ jobs:
             - Pick your CPU architecture first; most modern phones are arm64-v8a.
             - `...-offline.apk` has the Java runtimes inside the APK. It is the bigger file
               and works with no internet at all, including the first launch.
-            - `...-light.apk` is about 90 MB smaller and downloads the Java runtime it needs
+            - `...-light.apk` is more than 100 MB smaller and downloads the Java runtime it needs
               the first time it launches a game. That first launch needs internet. If the
               download fails the launcher names the runtime and offers Retry.
 
@@ -197,7 +197,7 @@ jobs:
             - اختر معمارية المعالج أولاً؛ معظم الهواتف الحديثة arm64-v8a.
             - `...-offline.apk` فيه بيئات Java داخل الحزمة. حجمه أكبر ويعمل بلا إنترنت
               إطلاقاً، بما في ذلك أول تشغيل.
-            - `...-light.apk` أصغر بنحو 90 ميجابايت وينزّل بيئة Java التي يحتاجها أول مرة
+            - `...-light.apk` أصغر بأكثر من 100 ميجابايت وينزّل بيئة Java التي يحتاجها أول مرة
               يشغّل فيها لعبة. ذلك التشغيل الأول يحتاج إنترنت. وإذا فشل التنزيل، يسمّي
               المشغّل البيئة ويعرض إعادة المحاولة.
 
