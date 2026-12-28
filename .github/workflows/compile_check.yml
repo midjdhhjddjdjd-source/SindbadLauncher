@@ -60,8 +60,14 @@ jobs:
 
       - name: Build the host fmhash library for the parity test
         run: |
-          cargo build --release --manifest-path rust/fmhash/Cargo.toml
-          cargo test --manifest-path rust/fmhash/Cargo.toml
+          cargo build --locked --release --manifest-path rust/fmhash/Cargo.toml
+          cargo test --locked --manifest-path rust/fmhash/Cargo.toml
+
+      - name: Run PetLib's Rust tests
+        # PetLib 的 cargo test 一直不在任何 workflow 里，所以它的测试从来没有被执行过。
+        # 两个读 Blender 导出的 rig 测试已经删掉，剩下的 108 个在本机就能过，这里把它们钉住。
+        run: |
+          cargo test --locked --manifest-path PetLib/rust/Cargo.toml
 
       - name: Compile debug sources and run the JVM unit tests
         run: |
