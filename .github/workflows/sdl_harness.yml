@@ -105,9 +105,10 @@ jobs:
           fi
 
       - name: Stage MojoSDL libraries and host (release binary or our own build)
-        # behaviour 模式走正常启动路径，不需要 MojoSDL 的 host 类；照搬会与主源集里的
-        # org/libsdl 撞成 duplicate class（这一版就是这么失败的）
-        if: ${{ (github.event.inputs.mode || 'native') != 'behaviour' }}
+        # 只有 mojo 那一套（rm -rf 掉 debug 里的 org/libsdl 再换成主源集那份）才自洽。
+        # stock + 任何模式都会把模板拷进 debug，和主源集的 org/libsdl 撞成 duplicate class；
+        # behaviour 模式干脆不需要 MojoSDL，所以这两种情况都跳过这一步。
+        if: ${{ (github.event.inputs.mode || 'native') != 'behaviour' && (github.event.inputs.mojosdl_libs || 'mojo') == 'mojo' }}
         env:
           MOJOSDL_SOURCE: ${{ github.event.inputs.mojosdl_source || 'source' }}
           MOJOSDL_LIBS: ${{ github.event.inputs.mojosdl_libs || 'mojo' }}
