@@ -237,6 +237,18 @@ jobs:
             [ "$pkg" = "$EXPECTED_PACKAGE" ] || { echo "Unexpected package name." >&2; exit 1; }
           done
 
+      - name: Check the R8 mapping keeps every name we look up
+        # 只有 Release 会混淆（debug 的 minify 是关的），所以只有这里能查。
+        # 一条 keep 规则可以写漏，也可以写了却指错类名（10.3.1 就是这样）；mapping.txt
+        # 记录的是构建之后真正留下来的名字，所以查产物而不是查规则。
+        # 这个检查还没有在真实的 mapping.txt 上跑过一次：类名的断言是确定的，成员行的
+        # 断言是对格式的一种解读。在它真跑通一次之前，不让它挡住发布。
+        if: inputs.variant == 'Release'
+        continue-on-error: true
+        run: |
+          chmod +x ci/check-r8-mapping.sh
+          ci/check-r8-mapping.sh ZalithLauncher/build/outputs/mapping/release/mapping.txt
+
       - name: Upload Release APK for ${{ matrix.arch }}
         if: inputs.variant == 'Release'
         continue-on-error: true

@@ -10,6 +10,11 @@ android {
 
     defaultConfig {
         minSdk = 26
+        // proguard-rules.pro below keeps the names libterracotta.so looks up (native methods,
+        // onVpnServiceStateChanged, and the callback/request interfaces). A library module's
+        // proguardFiles are only applied when the library itself is optimised, so without this
+        // line those rules never reach the app's release R8 run and the names get renamed.
+        consumerProguardFiles("proguard-rules.pro")
     }
 
     lint {
