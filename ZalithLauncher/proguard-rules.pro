@@ -15,6 +15,10 @@
 
 # SDL
 -keep class org.libsdl.app.** { *; }
+# SDL 桥：这四个 native 方法对应 input_bridge_v3.c 里的
+# Java_com_movtery_zalithlauncher_game_sdl_SdlBridge_*。类上已经有 @Keep，今天靠的是 AGP 的
+# 默认规则；SDL 还没进过正式版，第一个带它的版本不该只靠默认规则兜底，所以这里显式写一条。
+-keep class com.movtery.zalithlauncher.game.sdl.SdlBridge { *; }
 
 # Launcher
 -keep class org.lwjgl.glfw.CallbackBridge {
