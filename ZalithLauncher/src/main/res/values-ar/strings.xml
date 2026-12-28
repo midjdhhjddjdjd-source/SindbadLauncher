@@ -1879,4 +1879,7 @@
     <string name="preflight_renderer_library_missing_body">%1$s محتاج %2$s، والنسخة دي من التطبيق مش فيها الملف ده. اعمله بـ ci/build-ltw.sh وابني الـAPK تاني، أو اختار عارض تاني. لو كملت، هيتوقف جوه العارض.</string>
     <string name="preflight_renderer_library_missing_warn_title">%1$s ممكن ميشغلش هنا</string>
     <string name="preflight_renderer_library_missing_warn_body">%1$s محتاج %2$s، والنسخة دي من التطبيق مش باين فيها الملف ده. لو %1$s بيشتغل عندك، كمّل عادي؛ لو مش بيشتغل، اختار عارض تاني.</string>
+    <string name="preflight_assets_title">ملفات اللعبة ناقصة</string>
+    <string name="preflight_assets_index_missing_body">فهرس أصول %1$s ناقص أو مايتقريش (%2$s). ماينكرافت بينزله أول تشغيل، فأول تشغيل محتاج نت شغال ووقت أطول.</string>
+    <string name="preflight_assets_objects_body">%1$s ناقصه %2$d من %3$d من ملفات اللعبة. ماينكرافت بينزلها أول تشغيل، فأول تشغيل محتاج نت شغال ووقت أطول، وعلى نت ضعيف ممكن يفشل بخطأ تنزيل.</string>
 </resources>
