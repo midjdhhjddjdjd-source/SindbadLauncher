@@ -106,6 +106,13 @@ And its results have to be read carefully rather than trusted:
 - Its screenshots are evidence of what is on screen, not of what a check did: the notice and rotation
   screenshots were both the welcome screen because nothing tapped "Get Started".
 
+A fifth shape, found on the last attempt of the night: on a **main-based** tree the MojoSDL staging step
+and main's own ndk-build both produce `lib/x86_64/libmojoexec.so`, and `mergeDebugNativeLibs` refuses
+with "2 files found with path 'lib/x86_64/libmojoexec.so'". The rig history does not have that
+collision; a main-based tree does. The combination that has not yet been tried is `mode=version` with
+`mojosdl_libs=stock` on the commit that skips the staging step for stock - that is the next experiment,
+and it is a build question before it is a crash question.
+
 So: a green harness run is not evidence that a behaviour works. It is evidence that a build installed
 and reached whatever screen the script photographed. Read the picture, and read the log line that
 proves the flag was actually applied.
