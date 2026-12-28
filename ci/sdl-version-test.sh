@@ -145,6 +145,21 @@ if [ -n "$GAME_PID_MAPS" ]; then
 fi
 echo "=== game log: $(wc -c < game-latest.log 2>/dev/null || echo 0) bytes"
 tail -40 game-latest.log 2>/dev/null || echo "(no game log)"
+# 崩溃的原始证据：jli.log 可能是空的（游戏自己一行都没写就死了），
+# 那就只能靠 crash buffer 和 tombstone 说明它是怎么死的
+adb logcat -b crash -d > crash-buffer.txt 2>/dev/null || true
+echo "=== crash buffer"
+tail -40 crash-buffer.txt 2>/dev/null || echo "(empty)"
+adb root >/dev/null 2>&1 || true
+sleep 3
+adb shell 'ls -lt /data/tombstones 2>/dev/null | head -5' > tombstones-list.txt 2>&1 || true
+cat tombstones-list.txt
+TB=$(adb shell 'ls -t /data/tombstones/tombstone_* 2>/dev/null | head -1' | tr -d '\r')
+if [ -n "$TB" ]; then
+  adb pull "$TB" tombstone-latest.txt >/dev/null 2>&1 || adb shell "cat $TB" > tombstone-latest.txt 2>/dev/null || true
+  echo "=== tombstone $TB"
+  head -60 tombstone-latest.txt 2>/dev/null || true
+fi
 adb logcat -d > logcat.txt
 echo "=== [SDLVERSION] lines"
 grep -a 'SDLVERSION' logcat.txt | tail -40 || echo "(none)"
