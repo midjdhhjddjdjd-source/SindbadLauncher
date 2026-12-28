@@ -28,6 +28,13 @@ for d in /tmp/apkdex/classes*.dex; do
 done
 
 adb install -r "$APK" || { echo "RESULT FAIL install"; exit 1; }
+# Capture the game process's own stderr. The VM writes "Unrecognized option: ..." and its
+# other startup refusals to fd 2 before any Java code runs, so jli.log stays empty and logcat
+# never sees them. AndroidRuntime sends a freshly started process's stdout/stderr to logcat
+# when log.redirect-stdio is true, and it reads that property when the process starts, which
+# is why it is set here, before the launch, and why the app is force-stopped first below.
+adb shell setprop log.redirect-stdio true >/dev/null 2>&1 || true
+echo "log.redirect-stdio=$(adb shell getprop log.redirect-stdio | tr -d '\r')"
 # A jli.log left over from an earlier run reads as evidence for this one. The gate
 # below looks for "Setting user" in it, and a stale file once passed a run whose
 # game process was already dead. Delete it before the launch.
