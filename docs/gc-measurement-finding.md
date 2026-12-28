@@ -57,6 +57,19 @@ between identical runs is larger than the effect being chased, so any difference
 be as likely to come from the world-load dip as from the collector. Those are different statements and
 only the second one is supported by the numbers above.
 
+## A constraint that will trip the next person
+
+`perf-rig`, `gc-arm-rig` and the other measurement branches are an **unrelated history** to `main`:
+`git merge main` there fails with "refusing to merge unrelated histories". So a rig branch can never take
+main on top, and any code that has to be exercised on the rig has to be carried onto a main-based branch
+(either copied, or the harness pieces copied the other way). Trying the obvious thing - merging main
+into the rig branch - costs an attempt and a run before it fails.
+
+Two related traps, both paid for: a rig branch needs the whole of `ci/`, not the files that look
+relevant, because the build job runs `ci/mojosdl-probe-host.sh` before any Kotlin compiles; and the
+harness debug activities depend on rig-only surfaces (`SdlBridge.nativePushMouseMotion`,
+`Launcher.harnessSkipLwjglLibraryPath`), which a main-based branch has to declare or drop.
+
 ## What would settle it
 
 A real device, or an emulator run long enough that the load dip is a small part of the window, with
