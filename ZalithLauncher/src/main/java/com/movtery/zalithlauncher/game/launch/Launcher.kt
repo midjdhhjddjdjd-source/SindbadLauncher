@@ -63,6 +63,13 @@ import java.util.TimeZone
 
 private const val TAG = "Launcher"
 
+/**
+ * 测试台专用：跳过 org.lwjgl.librarypath，让 LWJGL 按库名走 System.loadLibrary，
+ * 从而在 :game 进程里加载 SDL。默认 false，正常启动路径不变。
+ */
+@Volatile
+var harnessSkipLwjglLibraryPath: Boolean = false
+
 abstract class Launcher(
     val onExit: (code: Int, isSignal: Boolean) -> Unit,
     val openPath: (folder: File) -> Unit
@@ -244,7 +251,7 @@ abstract class Launcher(
             put("org.lwjgl.vulkan.libname", "libvulkan.so")
             // LWJGL 3.4 的 Library.loadSystem 通过该属性定位 native 库。
             // 指向 per-version natives 目录，保证 3.4.x 游戏加载对应版本的 liblwjgl.so 等。
-            put("org.lwjgl.librarypath", lwjglNativesDir)
+            if (!harnessSkipLwjglLibraryPath) put("org.lwjgl.librarypath", lwjglNativesDir)
             put("glfwstub.windowWidth", screenSize.width.toString())
             put("glfwstub.windowHeight", screenSize.height.toString())
             put("glfwstub.initEgl", "false")
