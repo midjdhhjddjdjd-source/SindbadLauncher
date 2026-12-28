@@ -70,6 +70,21 @@ relevant, because the build job runs `ci/mojosdl-probe-host.sh` before any Kotli
 harness debug activities depend on rig-only surfaces (`SdlBridge.nativePushMouseMotion`,
 `Launcher.harnessSkipLwjglLibraryPath`), which a main-based branch has to declare or drop.
 
+## What the rig cannot do, even with the harness on top of main
+
+Two limits found while trying to exercise behaviour on it, both structural rather than bugs:
+
+- **It cannot test the LTW FATAL preflight.** The harness build job compiles `libltw.so` into its own
+  APK, so the library is always present and the preflight correctly reports `PREFLIGHT-OK
+  renderer=opengles3_ltw`. The absence that path exists for cannot be produced on this rig without a
+  build that skips the LTW step.
+- **Its asset downloads fail wholesale.** In the behaviour run the launcher logged
+  `BatchDownloader/WARNING Completed-count mismatch: requests=0 finished=3955 failures=all` and then
+  recorded the launch as a crash: zero requests issued, every file counted as failed. Any game launch
+  on the rig therefore crashes unless the files are pre-seeded. The zero is worth noting separately
+  from the failures - a network problem produces failed requests, not absent ones - and it is the shape
+  a missing or unreadable asset index would take on a real first launch.
+
 ## What would settle it
 
 A real device, or an emulator run long enough that the load dip is a small part of the window, with
