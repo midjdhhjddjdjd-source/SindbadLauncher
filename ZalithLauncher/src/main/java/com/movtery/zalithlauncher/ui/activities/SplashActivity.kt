@@ -69,11 +69,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-<<<<<<< HEAD
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicInteger
-=======
->>>>>>> review-fixes-2
 
 private const val TAG = "SplashActivity"
 
