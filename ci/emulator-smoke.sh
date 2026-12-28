@@ -7,7 +7,11 @@ ACT=$PKG/com.movtery.zalithlauncher.ui.activities.SplashActivity
 DIR=${1:-apks}; OUT=${2:-evidence}; mkdir -p "$OUT"
 adb wait-for-device
 echo "boot_completed=$(adb shell getprop sys.boot_completed | tr -d '\r')"
+# 这个脚本只证明应用能打开并停在前台。它不启动游戏，不创建 GL context，
+# 所以它的绿灯不能当成任何渲染器的结果。
+echo "SCOPE: this run proves the app opens; it does not test any renderer"
 fail=0
+installed=0
 for apk in "$DIR"/*.apk; do
   name=$(basename "$apk"); echo "===== $name"
   if ! adb install -r "$apk" > "$OUT/$name.install.txt" 2>&1; then
@@ -15,6 +19,7 @@ for apk in "$DIR"/*.apk; do
     if grep -qi "NO_MATCHING_ABIS" "$OUT/$name.install.txt"; then echo "SKIP_ABI: this emulator cannot host that ABI"; continue; fi
     fail=1; continue
   fi
+  installed=$((installed + 1))
   adb logcat -c
   adb shell am force-stop "$PKG" || true
   adb shell am start -W -n "$ACT" > "$OUT/$name.start.txt" 2>&1 || true
@@ -33,4 +38,9 @@ for apk in "$DIR"/*.apk; do
   else fail=1; echo "---- app log lines ----"; grep -iE "sindbad|FATAL|AndroidRuntime|Fatal signal|ANR in" "$OUT/$name.logcat.txt" | tail -n 40 || true; fi
   adb uninstall "$PKG" > /dev/null 2>&1 || true
 done
+if [ "$installed" -eq 0 ]; then
+  echo "RESULT FAIL no APK was installed at all, so nothing was tested"
+  exit 1
+fi
+echo "SCOPE: $installed APK(s) started; renderer untested"
 exit "$fail"
