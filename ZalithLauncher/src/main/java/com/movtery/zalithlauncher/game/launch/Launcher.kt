@@ -613,11 +613,24 @@ fun getCacioJavaArgs(
     // -Xbootclasspath/p 只有 Java 8 认；-Xbootclasspath/a 在 Java 25 上已经不存在，
     // 传过去 JVM 直接拒绝启动（Unrecognized option），游戏根本起不来。
     // 25 起 cacio 由 -javaagent 带上，不再需要这个开关。
+    // 10.6.3 把 Java 25 上的这个开关去掉了，理由是"Java 25 不认它"。实测不成立：
+    // 10.6.2 在同一个 runtimes/Internal-25 上带着它启动到主菜单（FPS 59），10.6.3 去掉它
+    // 之后进程在 JLI_Launch 之前就死了（SIGABRT，jli.log 0 字节，logcat 里没有任何 VM 输出），
+    // 把开关放回去又能启动（10.7.3 + 这个改动，主菜单 FPS 60）。所以默认带上，
+    // 只有同一个 runtime 上一次带着它没能把 JVM 起起来时，这一次才不带。
+    val rejectedBefore = !isJava8 && CacioBootClasspath.isUnconfirmed(javaVersion)
     val bootClasspathFlag = when {
         isJava8 -> "-Xbootclasspath/p"
-        javaVersion < 25 -> "-Xbootclasspath/a"
-        else -> null
+        rejectedBefore -> null
+        else -> "-Xbootclasspath/a"
     }
+    Logger.info(
+        TAG,
+        "cacio bootclasspath: runtime=" + javaVersion + " " +
+                (bootClasspathFlag?.let { "flag=" + it }
+                    ?: "omitted, a previous launch with it never reached the JVM")
+    )
+    if (bootClasspathFlag != null) CacioBootClasspath.markAttempt(javaVersion)
     if (bootClasspathFlag != null) {
         val cacioClassPath = StringBuilder(bootClasspathFlag)
         val cacioFiles = if (isJava8) LibPath.CACIO_8 else LibPath.CACIO_17

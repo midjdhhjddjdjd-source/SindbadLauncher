@@ -25,6 +25,10 @@
 #define PROBE_BYTES (PROBE_W * PROBE_H * 4)
 #define SAMPLE_AT_SWAP_A 5
 #define SAMPLE_AT_SWAP_B 35
+/* 帧真的在换的证据：交换链推进到这个数，就写下 frames-presented。
+ * 像素探针只取窗口正中一块样本，某些渲染路径上两次读到同一张图，first-frame 就永远不写，
+ * 启动器会据此说"没画面"——而画面明明在。这个路标只数帧，和启动器显示的帧率同源。 */
+#define FRAMES_PRESENTED_AT 30
 #define MIN_NONBLACK 0.02f
 #define MIN_COLOURS 40
 
@@ -83,6 +87,7 @@ void frame_marker_on_swap(int width, int height) {
     if (marker_dir() == NULL || g_decided) return;
 
     g_swaps++;
+    if (g_swaps == FRAMES_PRESENTED_AT) frame_marker_touch("frames-presented");
     if (g_swaps != SAMPLE_AT_SWAP_A && g_swaps != SAMPLE_AT_SWAP_B) return;
     if (width <= 0 || height <= 0) return;
 

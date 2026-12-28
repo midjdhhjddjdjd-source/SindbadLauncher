@@ -44,12 +44,21 @@ private const val TAG = "LaunchWatch"
 class LaunchWatch(
     private val markerDir: File,
     private val rendererName: String,
+    /** JVM 起来了（窗口或上下文出现了）：开关有没有被认下来，就看这一步 */
+    private val onJvmStarted: () -> Unit = {},
     private val onNoFrame: (waitedSeconds: Int) -> Unit,
 ) {
     companion object {
         const val MARKER_WINDOW = "window-created"
         const val MARKER_CONTEXT = "context-created"
         const val MARKER_FIRST_FRAME = "first-frame"
+
+        /**
+         * 游戏进程真的在换帧了（交换链在推进）。像素探针只取窗口正中一块 64x36 的样本，
+         * 在某些渲染路径上它两次读到的是同一张图（模拟器上实测 hash 相同、colours=30），
+         * 于是 first-frame 永远不写。这个路标用的是帧计数，和启动器显示的那个帧率同源。
+         */
+        const val MARKER_FRAMES = "frames-presented"
 
         /** 从进程起来到窗口/上下文出现：给足时间，冷启动加驱动初始化并不快 */
         private const val CONTEXT_BUDGET_MS = 180_000L
@@ -146,6 +155,7 @@ class LaunchWatch(
                     frameDeadline = now + FRAME_BUDGET_MS
                     val which = if (hasWindow) MARKER_WINDOW else MARKER_CONTEXT
                     appendTitle("RENDERER-MILESTONE $which after=${secondsSince(startedAt, now)}s")
+                    onJvmStarted()
                     continue
                 }
 
@@ -163,6 +173,17 @@ class LaunchWatch(
             }
 
             if (now < frameDeadline) continue
+
+            // 帧在换，只是像素探针没认出来：这是探针的局限，不是"没画面"，不该问用户换渲染器
+            if (markerExists(MARKER_FRAMES)) {
+                appendTitle(
+                    "RENDERER-FRAMES-NO-PIXEL-PROOF renderer=$rendererName " +
+                            "frames-presented after=${secondsSince(milestoneAt, now)}s " +
+                            "(the game is presenting frames; the centre-of-window probe did not " +
+                            "confirm a drawn frame, so no renderer dialog is shown)"
+                )
+                return
+            }
 
             waitedSeconds = secondsSince(milestoneAt, now)
             appendTitle(
