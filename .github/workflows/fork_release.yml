@@ -153,7 +153,7 @@ jobs:
             - A 403 from Microsoft sign-in now says that the server refused this launcher's sign-in application rather than telling you to sign in again: a refusal that a re-login cannot fix no longer sends you round that loop, and when the server's answer does not say whether it refused your account or the launcher, the message says so instead of guessing.
 
             What was verified, and what was not:
-            - Verified: the launcher installs and starts on the emulator, on both 10.8.0 and this build, and this release is signed with the same key as 10.8.0.
+            - Verified: this release is signed with the same key as 10.8.0, and the native library it ships exports the same libffi symbols as upstream LWJGL's own arm64 build, name for name.
             - Not verified: 26.4 starting on a real phone. The crash came from a real device and the fix has not been confirmed on one yet. That is the next thing we will know.
 
             ما تغيّر في 10.8.1:
@@ -162,7 +162,7 @@ jobs:
             - الخطأ 403 من تسجيل دخول مايكروسوفت صار يقول إن الخادم رفض تطبيق تسجيل الدخول الخاص بالمشغّل بدل أن يطلب منك تسجيل الدخول من جديد: الرفض الذي لا يُصلحه تسجيل الدخول لم يعد يدخلك في تلك الحلقة، وإذا كان رد الخادم لا يوضّح هل رفض حسابك أم المشغّل، تقول الرسالة ذلك بدل أن تخمّن.
 
             ما تم التحقق منه وما لم يتم:
-            - تم التحقق: المشغّل يُثبَّت ويبدأ على المحاكي، على نسخة 10.8.0 وعلى هذه النسخة، وهذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0.
+            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0، والمكتبة التي يشحنها تصدّر نفس رموز libffi التي تصدّرها نسخة arm64 الرسمية من LWJGL، رمزًا برمز.
             - لم يتم التحقق: بدء نسخة 26.4 على هاتف حقيقي. الانهيار جاء من جهاز حقيقي والإصلاح لم يُؤكَّد على جهاز بعد. وهذا ما سنعرفه لاحقًا.
 
             Which file do I need?
