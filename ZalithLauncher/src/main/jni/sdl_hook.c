@@ -197,10 +197,40 @@ static int sdlGlesMajorVersion(void) {
 }
 
 static bool sForcedEsProfile = false;
+static bool sLastWindowIsProbe = false;
 
 static bool shouldReusePrimaryWindow(void) {
     const char *value = getenv("POJAV_SDL_REUSE_WINDOW");
     if (value != NULL) return strcmp(value, "1") == 0;
+    return true;
+}
+
+// RenderPearl 的 GL/Vulkan 后端用隐藏工具窗口做能力探测。
+// 这些窗口需要自己的真实窗口和自己的 GL profile，不能复用游戏主窗口。
+// POJAV_SDL_REUSE_WINDOW=1 是逃生开关，恢复隐藏窗口也复用的旧行为。
+#define SDL_WINDOW_HIDDEN_FLAG 0x00000008u
+#define SDL_PROP_WINDOW_CREATE_HIDDEN "SDL.window.create.hidden"
+
+typedef bool (*sdlGetBooleanProperty_t)(uint32_t props, const char *name, bool default_value);
+static sdlGetBooleanProperty_t sGetBooleanProperty = NULL;
+static bool sGetBooleanPropertyResolved = false;
+
+static bool propsAreHidden(uint32_t props) {
+    if (!sGetBooleanPropertyResolved) {
+        sGetBooleanPropertyResolved = true;
+        void *handle = dlopen("libSDL3.so", RTLD_NOLOAD);
+        if (handle != NULL) {
+            sGetBooleanProperty = (sdlGetBooleanProperty_t) dlsym(handle, "SDL_GetBooleanProperty");
+        }
+    }
+    if (sGetBooleanProperty == NULL) return false;
+    return sGetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN, false);
+}
+
+static bool isProbeWindow(bool hidden) {
+    if (!hidden) return false;
+    const char *value = getenv("POJAV_SDL_REUSE_WINDOW");
+    if (value != NULL && strcmp(value, "1") == 0) return false;
     return true;
 }
 
@@ -219,7 +249,7 @@ static void *proxyEglCreateContext(EGLDisplay dpy, EGLConfig config, void *share
     void *ctx = sOrigEglCreateContext(dpy, config, share, attrib_list);
     if (ctx != NULL || !sdlGlesCompatEnabled()) return ctx;
 
-    bool esSemantics = sForcedEsProfile;
+    bool esSemantics = sForcedEsProfile && !sLastWindowIsProbe;
     EGLint fixed[64];
     int version = normalizeEglContextAttribs(attrib_list, fixed, 64, esSemantics);
     if (version == 0) return ctx;
@@ -445,9 +475,16 @@ static SDL_Window *reusePrimaryWindow(void) {
 }
 
 static SDL_Window *custom_SDL_CreateWindow_Func(const char *title, int w, int h, uint32_t flags) {
-    forceEglProfileEs();
-    const bool reuse = shouldReusePrimaryWindow();
-    LOG_TO_I("SDL_Hook: primary window reuse=%s", reuse ? "enabled" : "disabled");
+    const bool probe = isProbeWindow((flags & SDL_WINDOW_HIDDEN_FLAG) != 0);
+    if (probe) {
+        // 探测窗口保留它自己请求的 profile
+        sForcedEsProfile = false;
+    } else {
+        forceEglProfileEs();
+    }
+    sLastWindowIsProbe = probe;
+    const bool reuse = shouldReusePrimaryWindow() && !probe;
+    LOG_TO_I("SDL_Hook: primary window reuse=%s (probe=%s)", reuse ? "enabled" : "disabled", probe ? "yes" : "no");
     if (reuse && sPrimaryWindow != NULL) {
         return reusePrimaryWindow();
     }
@@ -462,9 +499,15 @@ static SDL_Window *custom_SDL_CreateWindow_Func(const char *title, int w, int h,
 }
 
 static SDL_Window *custom_SDL_CreateWindowWithProperties_Func(uint32_t props) {
-    forceEglProfileEs();
-    const bool reuse = shouldReusePrimaryWindow();
-    LOG_TO_I("SDL_Hook: primary window reuse=%s", reuse ? "enabled" : "disabled");
+    const bool probe = isProbeWindow(propsAreHidden(props));
+    if (probe) {
+        sForcedEsProfile = false;
+    } else {
+        forceEglProfileEs();
+    }
+    sLastWindowIsProbe = probe;
+    const bool reuse = shouldReusePrimaryWindow() && !probe;
+    LOG_TO_I("SDL_Hook: primary window reuse=%s (probe=%s)", reuse ? "enabled" : "disabled", probe ? "yes" : "no");
     if (reuse && sPrimaryWindow != NULL) {
         return reusePrimaryWindow();
     }
@@ -487,6 +530,7 @@ typedef bool (*sdlInitSubSystem_t)(SDL_InitFlags);
 typedef SDL_Window *(*sdlCreateWindow_t)(const char *, int, int, uint32_t);
 typedef SDL_Window *(*sdlCreateWindowWithProperties_t)(uint32_t);
 typedef void (*sdlDestroyWindow_t)(SDL_Window *);
+typedef void (*sdlShowWindow_t)(SDL_Window *);
 typedef SDL_Window *(*sdlGetWindowFromEvent_t)(const void *);
 typedef SDL_Window *(*sdlGetWindowFromID_t)(uint32_t);
 typedef void *(*sdlLoadObject_t)(const char *);
@@ -497,6 +541,7 @@ static sdlInitSubSystem_t realSdlInitSubSystem = NULL;
 static sdlCreateWindow_t realSdlCreateWindow = NULL;
 static sdlCreateWindowWithProperties_t realSdlCreateWindowWithProperties = NULL;
 static sdlDestroyWindow_t realSdlDestroyWindow = NULL;
+static sdlShowWindow_t realSdlShowWindow = NULL;
 static sdlGetWindowFromEvent_t realSdlGetWindowFromEvent = NULL;
 static sdlGetWindowFromID_t realSdlGetWindowFromID = NULL;
 static sdlLoadObject_t realSdlLoadObject = NULL;
@@ -514,10 +559,18 @@ static bool proxy_SDL_InitSubSystem(SDL_InitFlags flags) {
 }
 
 static SDL_Window *proxy_SDL_CreateWindow(const char *title, int w, int h, uint32_t flags) {
-    forceEglProfileEs();
-    if (shouldReusePrimaryWindow() && sPrimaryWindow != NULL) return reusePrimaryWindow();
+    const bool probe = isProbeWindow((flags & SDL_WINDOW_HIDDEN_FLAG) != 0);
+    if (probe) {
+        sForcedEsProfile = false;
+    } else {
+        forceEglProfileEs();
+    }
+    sLastWindowIsProbe = probe;
+    const bool reuse = shouldReusePrimaryWindow() && !probe;
+    LOG_TO_I("SDL_Hook: primary window reuse=%s (probe=%s)", reuse ? "enabled" : "disabled", probe ? "yes" : "no");
+    if (reuse && sPrimaryWindow != NULL) return reusePrimaryWindow();
     SDL_Window *window = realSdlCreateWindow(title, w, h, flags);
-    if (window != NULL && shouldReusePrimaryWindow()) {
+    if (window != NULL && reuse) {
         sPrimaryWindow = window;
         sPrimaryWindowRefs = 1;
         sdlBridgeSetPrimaryWindow(window);
@@ -526,10 +579,18 @@ static SDL_Window *proxy_SDL_CreateWindow(const char *title, int w, int h, uint3
 }
 
 static SDL_Window *proxy_SDL_CreateWindowWithProperties(uint32_t props) {
-    forceEglProfileEs();
-    if (shouldReusePrimaryWindow() && sPrimaryWindow != NULL) return reusePrimaryWindow();
+    const bool probe = isProbeWindow(propsAreHidden(props));
+    if (probe) {
+        sForcedEsProfile = false;
+    } else {
+        forceEglProfileEs();
+    }
+    sLastWindowIsProbe = probe;
+    const bool reuse = shouldReusePrimaryWindow() && !probe;
+    LOG_TO_I("SDL_Hook: primary window reuse=%s (probe=%s)", reuse ? "enabled" : "disabled", probe ? "yes" : "no");
+    if (reuse && sPrimaryWindow != NULL) return reusePrimaryWindow();
     SDL_Window *window = realSdlCreateWindowWithProperties(props);
-    if (window != NULL && shouldReusePrimaryWindow()) {
+    if (window != NULL && reuse) {
         sPrimaryWindow = window;
         sPrimaryWindowRefs = 1;
         sdlBridgeSetPrimaryWindow(window);
@@ -539,6 +600,18 @@ static SDL_Window *proxy_SDL_CreateWindowWithProperties(uint32_t props) {
 
 static void proxy_SDL_DestroyWindow(SDL_Window *window) {
     if (releasePrimaryWindow(window)) realSdlDestroyWindow(window);
+}
+
+// 游戏主窗口可能以隐藏状态创建、之后再显示；显示时把它认成主窗口，
+// 这样探测窗口先出现也不会抢走主窗口的位置。
+static void proxy_SDL_ShowWindow(SDL_Window *window) {
+    if (realSdlShowWindow != NULL) realSdlShowWindow(window);
+    if (window != NULL && sPrimaryWindow == NULL) {
+        sPrimaryWindow = window;
+        sPrimaryWindowRefs = 1;
+        sdlBridgeSetPrimaryWindow(window);
+        LOG_TO_I("SDL_Hook: adopting shown window %p as primary", window);
+    }
 }
 
 static SDL_Window *proxy_SDL_GetWindowFromEvent(const void *event) {
@@ -619,6 +692,10 @@ void *sdlDlsymProxy(const char *symbol, void *real) {
     if (strcmp(symbol, "SDL_CreateWindowWithProperties") == 0) {
         if (realSdlCreateWindowWithProperties == NULL) realSdlCreateWindowWithProperties = (sdlCreateWindowWithProperties_t) real;
         return (void *) proxy_SDL_CreateWindowWithProperties;
+    }
+    if (strcmp(symbol, "SDL_ShowWindow") == 0) {
+        if (realSdlShowWindow == NULL) realSdlShowWindow = (sdlShowWindow_t) real;
+        return (void *) proxy_SDL_ShowWindow;
     }
     if (strcmp(symbol, "SDL_DestroyWindow") == 0) {
         if (realSdlDestroyWindow == NULL) realSdlDestroyWindow = (sdlDestroyWindow_t) real;

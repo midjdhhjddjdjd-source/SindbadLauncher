@@ -75,9 +75,15 @@ class LaunchArgs(
         argsList.addAll(NativePluginManager.getJVMEnv())
 
         if (runtime.javaVersion > 8) {
-            argsList.add("--add-exports")
-            val pkg: String = gameManifest.mainClass.substring(0, gameManifest.mainClass.lastIndexOf("."))
-            argsList.add("$pkg/$pkg=ALL-UNNAMED")
+            //主类没有包名时 substring 会抛 StringIndexOutOfBoundsException
+            val mainClass = gameManifest.mainClass
+            val pkgEnd = mainClass.lastIndexOf('.')
+            val pkg = if (pkgEnd > 0) mainClass.substring(0, pkgEnd) else ""
+            //--add-exports 只对 JDK 自己的模块有效，其他包名会让 JVM 打印 Unknown module
+            if (pkg.startsWith("java.") || pkg.startsWith("jdk.")) {
+                argsList.add("--add-exports")
+                argsList.add("$pkg/$pkg=ALL-UNNAMED")
+            }
         }
 
         argsList.add("mio.Wrapper")
@@ -262,6 +268,8 @@ class LaunchArgs(
         val launchClassPath = buildList {
             add(getLWJGL3ClassPath())
             add(LibPath.MIO_LAUNCH_WRAPPER.absolutePath)
+            //MioLibPatcher 改写的 oshi 类要在游戏类加载器里解析到自己的 stub
+            add(LibPath.MIO_LIB_PATCHER.absolutePath)
             putLaunchClassPath(gameManifest)
             //空元素在 classpath 里代表当前目录，会把游戏目录当类路径用
         }.filter { it.isNotBlank() }.joinToString(":")
@@ -369,6 +377,24 @@ class LaunchArgs(
         return path
     }
 
+    /**
+     * 版本 JSON 里可能有启动器不提供的占位符（例如 ${clientid}）。
+     * 原样传给游戏只会得到字面量，所以连同它前面的参数名一起丢弃。
+     */
+    private fun dropUnresolvedPlaceholders(args: Array<String>): Array<String> {
+        val kept = ArrayList<String>(args.size)
+        for (arg in args) {
+            if (arg.contains("\${")) {
+                if (kept.isNotEmpty() && kept.last().startsWith("--")) {
+                    kept.removeAt(kept.size - 1)
+                }
+                continue
+            }
+            kept.add(arg)
+        }
+        return kept.toTypedArray()
+    }
+
     private fun getMinecraftClientArgs(): Array<String> {
         val varArgMap: MutableMap<String, String> = ArrayMap()
         varArgMap["auth_session"] = account.accessToken
@@ -392,11 +418,13 @@ class LaunchArgs(
             game.forEach { if (it is String) minecraftArgs.add(it) }
         }
 
-        return insertJSONValueList(
-            splitAndFilterEmpty(
-                gameManifest.minecraftArguments ?:
-                minecraftArgs.toTypedArray().joinToString(" ")
-            ), varArgMap
+        return dropUnresolvedPlaceholders(
+            insertJSONValueList(
+                splitAndFilterEmpty(
+                    gameManifest.minecraftArguments ?:
+                    minecraftArgs.toTypedArray().joinToString(" ")
+                ), varArgMap
+            )
         )
     }
 

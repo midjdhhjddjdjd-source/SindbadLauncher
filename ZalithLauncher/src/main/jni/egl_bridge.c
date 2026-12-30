@@ -149,6 +149,11 @@ void load_vulkan() {
 
 int pojavInitOpenGL() {
     const char *renderer = getenv("POJAV_RENDERER");
+    //缺少渲染器环境变量时不能解引用 NULL
+    if (renderer == NULL) {
+        printf("OSMDroid: POJAV_RENDERER is not set, using default renderer\n");
+        renderer = "";
+    }
 
     if (!strncmp("opengles", renderer, 8))
     {
@@ -260,6 +265,7 @@ EXTERNAL_API void pojavSetWindowHint(int hint, int value) {
             break;
         case GLFW_OPENGL_API: {
             const char *renderer = getenv("POJAV_RENDERER");
+            if (renderer == NULL) renderer = "";
             if (!strncmp("opengles", renderer, 8)) {
                 pojav_environ->config_renderer = RENDERER_GL4ES;
             } else if (!strcmp(renderer, "vulkan_zink")) {
@@ -270,8 +276,9 @@ EXTERNAL_API void pojavSetWindowHint(int hint, int value) {
             break;
         }
         default:
-            printf("GLFW: Unimplemented API 0x%x\n", value);
-            abort();
+            //未知的 GLFW_CLIENT_API 只记录，不能 abort 掉整个进程
+            printf("GLFW: Unimplemented API 0x%x, keeping current renderer\n", value);
+            break;
     }
 }
 

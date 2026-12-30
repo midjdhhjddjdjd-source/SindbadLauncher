@@ -96,6 +96,11 @@ class GameHandler(
 
         MCOptions.setup(activity, version)
 
+        val versionInfo = version.getVersionInfo()
+            ?: throw IllegalStateException(
+                "Version ${version.getVersionName()} has no version info; cannot apply game options."
+            )
+
         MCOptions.apply {
             set("fullscreen", "false")
             set("touchscreen", "false")
@@ -104,7 +109,7 @@ class GameHandler(
 //            set("options.narrator", "0")
 //            set("narrator", "0")
 
-            if (version.getVersionInfo()!!.minecraftVersion.isLowerVer("1.13")) {
+            if (versionInfo.minecraftVersion.isLowerVer("1.13")) {
                 //fix: 牢版本按键事件
                 //shift + w -> 87 错误的触发了F11，切换全屏
                 set("key_key.fullscreen", "0")
@@ -127,7 +132,7 @@ class GameHandler(
                 else -> set(graphicsOption, graphicsApi.option)
             }
 
-            loadLanguage(version.getVersionInfo()!!.minecraftVersion)
+            loadLanguage(versionInfo.minecraftVersion)
             save()
         }
 

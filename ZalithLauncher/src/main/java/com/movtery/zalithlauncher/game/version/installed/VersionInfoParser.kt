@@ -132,6 +132,20 @@ private fun getGameManifest(
             inheritsManifest.arguments.game = totalArgList
         }
 
+        //继承版本只合并了 game 参数，jvm 参数也要合并：
+        //原版 26.x 把 --enable-native-access、--add-exports java.base/jdk.internal.misc、
+        //-XX:StackShadowPages=32 写在父版本的 jvm 列表里，Fabric/NeoForge 的 JSON 只带自己的，
+        //不合并就会把这些 JVM 参数整段丢掉
+        if (inheritsManifest.arguments != null && gameManifest0.arguments != null) {
+            val totalJvmArgs: MutableList<Any?> = ArrayList<Any?>(
+                inheritsManifest.arguments.jvm ?: emptyList<Any?>()
+            )
+            gameManifest0.arguments.jvm?.forEach { arg ->
+                if (!totalJvmArgs.contains(arg)) totalJvmArgs.add(arg)
+            }
+            inheritsManifest.arguments.jvm = totalJvmArgs
+        }
+
         gameManifest0 = inheritsManifest
     }
 

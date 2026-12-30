@@ -108,11 +108,12 @@ object Renderers {
     fun setCurrentRenderer(uniqueIdentifier: String, retryToFirstOnFailure: Boolean = true): RendererInterface {
         if (!isInitialized) throw IllegalStateException("Uninitialized renderer!")
         currentRenderer = renderers.find { it.getUniqueIdentifier() == uniqueIdentifier } ?: run {
-            if (retryToFirstOnFailure) {
-                val renderer = renderers[0]
+            //渲染器列表为空时不能回退到 renderers[0]，否则 IndexOutOfBounds
+            val renderer = if (retryToFirstOnFailure) renderers.firstOrNull() else null
+            if (renderer != null) {
                 Logger.warning(TAG, "Incompatible renderer $uniqueIdentifier will be replaced with ${renderer.getUniqueIdentifier()} (${renderer.getRendererName()})")
-                renderer
-            } else null
+            }
+            renderer
         }
         return getCurrentRenderer()
     }
@@ -122,8 +123,18 @@ object Renderers {
      */
     fun getCurrentRenderer(): RendererInterface {
         if (!isInitialized) throw IllegalStateException("Uninitialized renderer!")
-        return currentRenderer ?: throw IllegalStateException("Current renderer not set")
+        return currentRenderer ?: throw IllegalStateException(
+            "No renderer is selected and the renderer list is empty. " +
+                    "Choose or install a renderer in Settings - Renderer and launch again."
+        )
     }
+
+    /**
+     * 当前渲染器，未设置时返回 null。
+     * 用于启动信息这类不该因为渲染器缺失而中断的路径。
+     */
+    fun getCurrentRendererOrNull(): RendererInterface? =
+        if (isInitialized) currentRenderer else null
 
     /**
      * 当前是否设置了渲染器

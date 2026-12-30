@@ -565,15 +565,15 @@ class GameLauncher(
     ) {
         var mcInfo = version.getVersionName()
         version.getVersionInfo()?.let { info -> mcInfo = info.getInfoString() }
-        val renderer = Renderers.getCurrentRenderer()
+        val renderer = Renderers.getCurrentRendererOrNull()
 
         appendTitle("Launch Minecraft")
         appendInfo("Launcher version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), runtimes: ${if (BuildConfig.BUNDLED_RUNTIMES) "bundled" else "downloaded on demand"}")
         appendInfo("Architecture: ${Architecture.archAsString(ZLApplication.DEVICE_ARCHITECTURE)}")
         appendInfo("Device model: ${Build.MANUFACTURER}, ${Build.MODEL}")
         appendInfo("API version: ${Build.VERSION.SDK_INT}")
-        appendInfo("Renderer: ${renderer.getRendererName()}")
-        renderer.getRendererSummary()?.let { summary ->
+        appendInfo("Renderer: ${renderer?.getRendererName() ?: "none selected"}")
+        renderer?.getRendererSummary()?.let { summary ->
             appendInfo("Renderer Summary: $summary")
         }
         appendInfo("Selected Minecraft version: ${version.getVersionName()}")
@@ -870,7 +870,10 @@ private fun setRendererEnv(
     version: Version,
     configuredRenderer: RendererLaunchConfig?,
 ) {
-    val renderer = Renderers.getCurrentRenderer()
+    val renderer = Renderers.getCurrentRendererOrNull() ?: run {
+        Logger.warning("GameLauncher", "No renderer selected; skipping renderer environment setup")
+        return
+    }
     val rendererId = renderer.getRendererId()
 
     // SDL 环境变量
