@@ -19,7 +19,9 @@
 package com.movtery.zalithlauncher.game.launch
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -48,5 +50,29 @@ class CacioBootClasspathArgTest {
     fun `no jars means no bootclasspath so the agent is dropped too`() {
         assertNull(cacioBootClasspathArg(25, emptyList()))
         assertNull(cacioBootClasspathArg(8, emptyList()))
+    }
+
+    @Test
+    fun `the JVM's own unrecognized-option line is the only thing that disables cacio`() {
+        assertTrue(
+            jvmRejectedBootclasspath(
+                "Unrecognized option: -Xbootclasspath/a\nError: Could not create the Java Virtual Machine."
+            )
+        )
+        assertTrue(jvmRejectedBootclasspath("Unrecognized option: -Xbootclasspath/p"))
+        assertFalse(jvmRejectedBootclasspath("Unrecognized option: -XX:+UseZGC"))
+        assertFalse(jvmRejectedBootclasspath(""))
+    }
+
+    @Test
+    fun `tonight's premain failure is not read as a rejected flag`() {
+        // 10.8.0 真机上的那一份：agent 找不到 CTCToolkit，JVM 死在 premain。
+        // 这不是"JVM 不认这个开关"，重来一次也不会好，所以不能被当成 fallback 的触发条件。
+        val log = """
+            java.lang.NoClassDefFoundError: com/github/caciocavallosilano/cacio/ctc/CTCToolkit
+            Caused by: java.lang.ClassNotFoundException: com/github/caciocavallosilano/cacio/ctc/CTCToolkit
+            FATAL ERROR in native method: processing of -javaagent failed, processJavaStart failed
+        """.trimIndent()
+        assertFalse(jvmRejectedBootclasspath(log))
     }
 }

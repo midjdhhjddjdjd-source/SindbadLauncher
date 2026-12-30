@@ -580,9 +580,39 @@ internal fun cacioBootClasspathArg(javaVersion: Int, jars: List<String>): String
     return jars.joinToString(separator = ":", prefix = flag + ":")
 }
 
+/**
+ * JVM 自己说不认识这个开关。libjli 在启动前打印 `Unrecognized option: -Xbootclasspath/a`，
+ * 后面跟一行 `Error: Could not create the Java Virtual Machine.`。
+ * 只认这一行：窗口没出来、agent 失败、别的参数不认识，都不算。
+ */
+internal fun jvmRejectedBootclasspath(log: String): Boolean {
+    return log.lineSequence().any { line ->
+        line.contains("Unrecognized option", ignoreCase = true) &&
+                (line.contains("-Xbootclasspath/a") || line.contains("-Xbootclasspath/p"))
+    }
+}
+
+/**
+ * 读游戏日志的末尾一段（最多 1 MB）。每次启动前 [com.movtery.zalithlauncher.bridge.LoggerBridge.start]
+ * 都会用 O_TRUNC 重新打开这个文件，所以文件里就是这一次启动写下的一切。
+ */
+internal fun readLogTail(logFile: File): String = runCatching {
+    if (!logFile.exists()) return ""
+    java.io.RandomAccessFile(logFile, "r").use { raf ->
+        val length = raf.length()
+        if (length <= 0L) return ""
+        val size = length.coerceAtMost(1L shl 20).toInt()
+        val bytes = ByteArray(size)
+        raf.seek(length - size)
+        raf.readFully(bytes)
+        String(bytes, Charsets.UTF_8)
+    }
+}.getOrDefault("")
+
 fun getCacioJavaArgs(
     screenSize: IntSize,
-    javaVersion: Int
+    javaVersion: Int,
+    cacioEnabled: Boolean = true
 ): List<String> {
     val isJava8 = javaVersion == 8
     val argsList: MutableList<String> = ArrayList()
@@ -596,8 +626,8 @@ fun getCacioJavaArgs(
         ?.map { it.absolutePath }
         ?.sorted()
         .orEmpty()
-    val cacioBootClasspath = cacioBootClasspathArg(javaVersion, cacioJars)
-    if (cacioBootClasspath == null) {
+    val cacioBootClasspath = if (cacioEnabled) cacioBootClasspathArg(javaVersion, cacioJars) else null
+    if (cacioEnabled && cacioBootClasspath == null) {
         Logger.error(
             TAG,
             "cacio jars are missing in " + cacioDir.absolutePath +
@@ -657,7 +687,11 @@ fun getCacioJavaArgs(
     Logger.info(
         TAG,
         "cacio bootclasspath: runtime=" + javaVersion + " jars=" + cacioJars.size + " " +
-                (cacioBootClasspath?.let { "flag=" + it.substringBefore(':') } ?: "omitted, no jars")
+                when {
+                    !cacioEnabled -> "disabled for this launch, the JVM rejected the flag"
+                    cacioBootClasspath != null -> "flag=" + cacioBootClasspath.substringBefore(':')
+                    else -> "omitted, no jars"
+                }
     )
     if (cacioBootClasspath != null) argsList.add(cacioBootClasspath)
 
