@@ -391,7 +391,7 @@ class GameLauncher(
         //初始化运行环境
         this.runtime = runtime
 
-        fun buildArgs(cacioEnabled: Boolean): List<String> = LaunchArgs(
+        fun buildArgs(): List<String> = LaunchArgs(
             runtimeLibraryPath = getRuntimeLibraryPath(),
             account = usingAccount,
             offlineServer = offlineServer,
@@ -403,40 +403,24 @@ class GameLauncher(
             runtime = runtime,
             readAssetsFile = { path -> activity.readAssetFile(path) },
             getCacioJavaArgs = { javaVersion ->
-                getCacioJavaArgs(screenSize, javaVersion, cacioEnabled)
+                getCacioJavaArgs(screenSize, javaVersion)
             }
         ).getAllArgs()
 
-        tryStartTouchProxy()
+        // cacio 的 jar 必须在构造参数之前就在盘上，否则 bootclasspath 会缺 jar
+        ensureCacioComponent(activity, runtime.javaVersion)
 
-        val logFile = getLogFile()
+        tryStartTouchProxy()
 
         startLaunchWatch()
         return try {
-            var exitCode = launchJvm(
+            launchJvm(
                 context = activity,
-                jvmArgs = buildArgs(cacioEnabled = true),
+                jvmArgs = buildArgs(),
                 userHome = version.getGameHome(),
                 userArgs = customArgs,
                 screenSize = screenSize
             )
-            // 只在 JVM 自己说不认识这个开关时重来一次，而且这一次两样都不带。
-            // 这个判断只看这一次启动写下的日志，不落盘、不记住，下一次启动照旧带上。
-            if (jvmRejectedBootclasspath(readLogTail(logFile))) {
-                Logger.warning(
-                    TAG,
-                    "the JVM rejected -Xbootclasspath; relaunching once without cacio's " +
-                            "bootclasspath and without its agent"
-                )
-                exitCode = launchJvm(
-                    context = activity,
-                    jvmArgs = buildArgs(cacioEnabled = false),
-                    userHome = version.getGameHome(),
-                    userArgs = customArgs,
-                    screenSize = screenSize
-                )
-            }
-            exitCode
         } finally {
             // JVM 已经退出：崩溃或正常退出都是 VMActivity 的事，这里不再说话
             stopLaunchWatch()
