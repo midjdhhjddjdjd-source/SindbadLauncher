@@ -396,7 +396,11 @@ abstract class Launcher(
         val architecture = runtime.arch?.let { arch ->
             if (Architecture.archAsInt(arch) == ARCH_X86) "i386/i486/i586"
             else arch
-        } ?: throw IOException("Unsupported runtime environment: ${runtime.name}, arch is null!")
+        } ?: run {
+            // arch 未知时不再直接抛异常：退回运行时的 lib 根目录，让 dlopen 给出真正的错因
+            Logger.warning(TAG, "Runtime " + runtime.name + " reports no arch; falling back to lib/")
+            ""
+        }
 
         var libDir = "/lib"
         architecture.split("/").forEach { arch ->
@@ -535,7 +539,10 @@ abstract class Launcher(
             if (RendererSettings.dumpShaders.getValue()) map["LIBGL_VGPU_DUMP"] = "1"
             if (RendererSettings.vsyncInZink.getValue()) map["POJAV_VSYNC_IN_ZINK"] = "1"
 
-            if (FFmpegPluginManager.isAvailable) map["POJAV_FFMPEG_PATH"] = FFmpegPluginManager.executablePath!!
+            // executablePath 可能为空：可用但路径还没解析出来时，!! 会在构造环境变量时崩
+            if (FFmpegPluginManager.isAvailable) {
+                FFmpegPluginManager.executablePath?.let { map["POJAV_FFMPEG_PATH"] = it }
+            }
         }
     }
 

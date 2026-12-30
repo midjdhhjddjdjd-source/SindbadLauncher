@@ -329,10 +329,18 @@ class GameLaunchFlow(scope: CoroutineScope) {
         //密码不落盘：从备份恢复的账号、以及重载过的账号，otherPassword 都是 null。
         //validate 与 refresh 只用令牌，先把它们跑完；没有密码就交给重新登录对话框，
         //不能在构造 helper 时对密码用 !! ——那会在启动前直接空指针，用户只看到启动失败。
+        // 三个字段都可能为空（迁移过来或手工改过的账号）：以前这里用 !! 会在启动前抛空指针，
+        // 用户只看到启动失败。缺字段就没法替用户验证，直接交给重新登录对话框。
+        val baseUrl = account.otherBaseUrl
+        val serverName = account.accountType
+        val email = account.otherAccount
+        if (baseUrl.isNullOrBlank() || serverName.isNullOrBlank() || email.isNullOrBlank()) {
+            throw LaunchReloginRequired(account)
+        }
         val helper = AuthServerHelper(
-            baseUrl = account.otherBaseUrl!!,
-            serverName = account.accountType!!,
-            email = account.otherAccount!!,
+            baseUrl = baseUrl,
+            serverName = serverName,
+            email = email,
             password = account.otherPassword.orEmpty()
         )
         if (!helper.validateOrRefresh(context, account)) {
