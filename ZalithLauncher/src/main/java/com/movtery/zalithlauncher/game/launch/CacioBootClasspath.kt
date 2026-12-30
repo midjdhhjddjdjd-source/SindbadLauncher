@@ -23,40 +23,29 @@ import com.movtery.zalithlauncher.utils.logging.Logger
 
 private const val TAG = "CacioBootClasspath"
 
-/** 按 runtime 版本记的"带着开关但 JVM 没起来"标记 */
-private const val KEY_PREFIX = "cacioBootClasspathUnconfirmed"
+/** 10.8.0 记下的"这个 runtime 带着 -Xbootclasspath/a 起不来"标记的前缀 */
+private const val LEGACY_PREFIX = "cacioBootClasspathUnconfirmed"
 
 /**
- * 记着 cacio 的 -Xbootclasspath/a 在某个 runtime 上到底行不行。
+ * 10.8.0 在这里按 runtime 记过一个标记：带着 -Xbootclasspath/a 启动、但没能把 JVM 起起来，
+ * 下一次就不带这个开关。
  *
- * 一个 keep 规则可以写漏，一个 JVM 参数也一样：同一条参数在不同的 JVM 上，有的认、有的
- * 直接不启动。这里不猜，只看上一次带着它有没有真的把 JVM 起起来：
- * - 启动前 [markAttempt]：带着开关了，等一个"JVM 起来了"的证据；
- * - 起来了 [confirm]：清掉标记，下次照旧带着；
- * - 没起来（进程在 JLI_Launch 之前就死了）：标记留着，同一个 runtime 的下一次启动
- *   [isUnconfirmed] 为 true，[getCacioJavaArgs] 就不再带这个开关，并记一行日志。
+ * 那个判断从一开始就是错的。它把"没写出窗口路标"当成"开关害死了 JVM"，可是写出路标要等到
+ * 窗口出现，而任何在窗口出现之前死掉的启动（真机上第一次是 LWJGL 的 libffi 崩溃）都会留下
+ * 标记；标记一旦留下就是单向的：下一次启动不带开关、却照样传 -javaagent，premain 在
+ * CTCToolkit 上必然失败，JVM 根本起不来，于是再也走不到 confirm()，标记永远清不掉。
+ * 真机上就是这样从"一个能启动的 launcher"变成"每次启动都死在 premain"的。
+ *
+ * 现在开关默认就带着，不再根据历史猜，这个对象只负责把旧版本留下的标记清掉：升级后第一次
+ * 启动就能恢复，用户不需要清数据。
  */
 object CacioBootClasspath {
-    private fun key(javaVersion: Int) = KEY_PREFIX + "-" + javaVersion
-
-    /** 这个 runtime 上一次带着开关没能把 JVM 起起来 */
-    fun isUnconfirmed(javaVersion: Int): Boolean {
-        if (javaVersion <= 0) return false
-        return launcherMMKV().getBoolean(key(javaVersion), false)
-    }
-
-    /** 这次带着开关启动，等一个"JVM 起来了"的证据 */
-    fun markAttempt(javaVersion: Int) {
-        if (javaVersion <= 0) return
-        if (isUnconfirmed(javaVersion)) return
-        launcherMMKV().putBoolean(key(javaVersion), true)
-    }
-
-    /** JVM 起来了：开关没问题，清掉标记 */
-    fun confirm(javaVersion: Int) {
-        if (javaVersion <= 0) return
-        if (!isUnconfirmed(javaVersion)) return
-        launcherMMKV().putBoolean(key(javaVersion), false)
-        Logger.info(TAG, "runtime " + javaVersion + " started with -Xbootclasspath/a; keeping it")
+    /** 清掉 10.8.0 留下的标记；没有就什么都不做 */
+    fun clearLegacyState() {
+        val mmkv = launcherMMKV()
+        val stale = mmkv.allKeys()?.filter { it.startsWith(LEGACY_PREFIX) }.orEmpty()
+        if (stale.isEmpty()) return
+        stale.forEach { mmkv.removeValueForKey(it) }
+        Logger.info(TAG, "cleared " + stale.size + " stale cacio bootclasspath marker(s)")
     }
 }

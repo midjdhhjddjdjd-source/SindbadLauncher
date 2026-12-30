@@ -44,8 +44,6 @@ private const val TAG = "LaunchWatch"
 class LaunchWatch(
     private val markerDir: File,
     private val rendererName: String,
-    /** JVM 起来了（窗口或上下文出现了）：开关有没有被认下来，就看这一步 */
-    private val onJvmStarted: () -> Unit = {},
     private val onNoFrame: (waitedSeconds: Int) -> Unit,
 ) {
     companion object {
@@ -155,7 +153,6 @@ class LaunchWatch(
                     frameDeadline = now + FRAME_BUDGET_MS
                     val which = if (hasWindow) MARKER_WINDOW else MARKER_CONTEXT
                     appendTitle("RENDERER-MILESTONE $which after=${secondsSince(startedAt, now)}s")
-                    onJvmStarted()
                     continue
                 }
 

@@ -437,13 +437,7 @@ class GameLauncher(
         }
         val watch = LaunchWatch(
             markerDir = LaunchWatch.directory(),
-            rendererName = rendererName,
-            onJvmStarted = {
-                // runtime 是父类的 lateinit；还没设过就读会抛异常，这里只关心"读到了没有"
-                runCatching { runtime.javaVersion }.getOrNull()?.let {
-                    CacioBootClasspath.confirm(it)
-                }
-            }
+            rendererName = rendererName
         ) { waitedSeconds ->
             showNoFrameDialog(rendererName, waitedSeconds)
         }

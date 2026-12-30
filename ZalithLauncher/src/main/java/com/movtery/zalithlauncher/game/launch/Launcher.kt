@@ -569,12 +569,42 @@ abstract class Launcher(
     }
 }
 
+/**
+ * cacio 的 bootclasspath 参数。返回 null 表示这一趟不带（jar 不全），调用方也就不能再传 agent：
+ * 只有 -javaagent 没有 bootclasspath，premain 找不到 CTCToolkit，JVM 根本起不来。
+ * 这两样东西永远同进同退，这是 10.8.0 在真机上付出代价换来的约束。
+ */
+internal fun cacioBootClasspathArg(javaVersion: Int, jars: List<String>): String? {
+    if (jars.isEmpty()) return null
+    val flag = if (javaVersion == 8) "-Xbootclasspath/p" else "-Xbootclasspath/a"
+    return jars.joinToString(separator = ":", prefix = flag + ":")
+}
+
 fun getCacioJavaArgs(
     screenSize: IntSize,
     javaVersion: Int
 ): List<String> {
     val isJava8 = javaVersion == 8
     val argsList: MutableList<String> = ArrayList()
+
+    // 升级后第一次启动把 10.8.0 留下的旧标记清掉，卡住的设备不用清数据就能恢复
+    CacioBootClasspath.clearLegacyState()
+
+    val cacioDir = if (isJava8) LibPath.CACIO_8 else LibPath.CACIO_17
+    val cacioJars = cacioDir.listFiles()
+        ?.filter { it.isFile && it.name.endsWith(".jar") }
+        ?.map { it.absolutePath }
+        ?.sorted()
+        .orEmpty()
+    val cacioBootClasspath = cacioBootClasspathArg(javaVersion, cacioJars)
+    if (cacioBootClasspath == null) {
+        Logger.error(
+            TAG,
+            "cacio jars are missing in " + cacioDir.absolutePath +
+                    "; launching without -javaagent as well, because an agent without its " +
+                    "bootclasspath fails in premain and the JVM never starts"
+        )
+    }
 
     // Caciocavallo config AWT-enabled version
     argsList.add("-Djava.awt.headless=false")
@@ -588,7 +618,10 @@ fun getCacioJavaArgs(
     } else {
         argsList.add("-Dawt.toolkit=com.github.caciocavallosilano.cacio.ctc.CTCToolkit")
         argsList.add("-Djava.awt.graphicsenv=com.github.caciocavallosilano.cacio.ctc.CTCGraphicsEnvironment")
-        argsList.add("-javaagent:${LibPath.CACIO_17_AGENT.absolutePath}")
+        // 只有带着 bootclasspath 才传 agent：agent 的 premain 靠它找 CTCToolkit
+        if (cacioBootClasspath != null) {
+            argsList.add("-javaagent:${LibPath.CACIO_17_AGENT.absolutePath}")
+        }
 
         argsList.add("--add-exports=java.desktop/java.awt=ALL-UNNAMED")
         argsList.add("--add-exports=java.desktop/java.awt.peer=ALL-UNNAMED")
@@ -610,35 +643,23 @@ fun getCacioJavaArgs(
         argsList.add("--add-opens=java.base/java.net=ALL-UNNAMED")
     }
 
-    // -Xbootclasspath/p 只有 Java 8 认；-Xbootclasspath/a 在 Java 25 上已经不存在，
-    // 传过去 JVM 直接拒绝启动（Unrecognized option），游戏根本起不来。
-    // 25 起 cacio 由 -javaagent 带上，不再需要这个开关。
-    // 10.6.3 把 Java 25 上的这个开关去掉了，理由是"Java 25 不认它"。实测不成立：
-    // 10.6.2 在同一个 runtimes/Internal-25 上带着它启动到主菜单（FPS 59），10.6.3 去掉它
-    // 之后进程在 JLI_Launch 之前就死了（SIGABRT，jli.log 0 字节，logcat 里没有任何 VM 输出），
-    // 把开关放回去又能启动（10.7.3 + 这个改动，主菜单 FPS 60）。所以默认带上，
-    // 只有同一个 runtime 上一次带着它没能把 JVM 起起来时，这一次才不带。
-    val rejectedBefore = !isJava8 && CacioBootClasspath.isUnconfirmed(javaVersion)
-    val bootClasspathFlag = when {
-        isJava8 -> "-Xbootclasspath/p"
-        rejectedBefore -> null
-        else -> "-Xbootclasspath/a"
-    }
+    // -Xbootclasspath/p 只有 Java 8 认；Java 9 起是 -Xbootclasspath/a。
+    // cacio 的类必须经由它进 bootclasspath，agent 的 premain 才找得到 CTCToolkit：只传
+    // -javaagent 不传这个开关，premain 在 CTCToolkit 上抛 ClassNotFoundException，JVM 以
+    // "processing of -javaagent failed" 结束（10.8.0 在真机上出现过）。
+    // 10.6.3 曾以"Java 25 不认它"为由整个去掉，实测不成立：10.6.2 带着它在同一个
+    // runtimes/Internal-25 上启动到主菜单（FPS 59），去掉之后进程在 JLI_Launch 之前就死了，
+    // 放回去又能启动（10.7.3，主菜单 FPS 60）。
+    // 10.8.0 改成"同一个 runtime 上一次带着它没起来，这次就不带"的猜测，结果更糟：任何一次在
+    // 写出窗口路标之前死掉的启动（例如 LWJGL 的 libffi 崩溃）都会留下标记，之后每次启动都不带
+    // 开关、却照样传 agent，于是必然死在 premain，而且再也走不到清标记的那一步。
+    // 现在不猜了：默认带上，和 agent 同进同退；jar 不齐时不带开关，也不传 agent。
     Logger.info(
         TAG,
-        "cacio bootclasspath: runtime=" + javaVersion + " " +
-                (bootClasspathFlag?.let { "flag=" + it }
-                    ?: "omitted, a previous launch with it never reached the JVM")
+        "cacio bootclasspath: runtime=" + javaVersion + " jars=" + cacioJars.size + " " +
+                (cacioBootClasspath?.let { "flag=" + it.substringBefore(':') } ?: "omitted, no jars")
     )
-    if (bootClasspathFlag != null) CacioBootClasspath.markAttempt(javaVersion)
-    if (bootClasspathFlag != null) {
-        val cacioClassPath = StringBuilder(bootClasspathFlag)
-        val cacioFiles = if (isJava8) LibPath.CACIO_8 else LibPath.CACIO_17
-        cacioFiles.listFiles()?.onEach {
-            if (it.name.endsWith(".jar")) cacioClassPath.append(":").append(it.absolutePath)
-        }
-        argsList.add(cacioClassPath.toString())
-    }
+    if (cacioBootClasspath != null) argsList.add(cacioBootClasspath)
 
     return argsList
 }
