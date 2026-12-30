@@ -129,4 +129,45 @@ class LoginErrorParserTest {
         assertNull(response.message)
         assertEquals(LoginApiError(), response)
     }
+
+    @Test
+    fun `a 403 at the Minecraft login stage is the application being refused`() {
+        // login_with_xbox refuses an app registration that Mojang has not approved; the body is
+        // allowed to say nothing at all, and it is still not an expired credential.
+        val error = LoginError.Api(LoginStage.MINECRAFT_LOGIN, 403, LoginApiError())
+        assertEquals(LoginFailureReason.MINECRAFT_APPLICATION_REJECTED, error.reason)
+    }
+
+    @Test
+    fun `a 403 at the profile stage names the application when the body does`() {
+        val response = LoginApiError(code = "invalid_client", message = "The application is not approved")
+        val error = LoginError.Api(LoginStage.MINECRAFT_PROFILE, 403, response)
+        assertEquals(LoginFailureReason.MINECRAFT_APPLICATION_REJECTED, error.reason)
+    }
+
+    @Test
+    fun `a 403 at the profile stage says it cannot tell when the body does not`() {
+        val response = LoginApiError(message = "Forbidden")
+        val error = LoginError.Api(LoginStage.MINECRAFT_PROFILE, 403, response)
+        assertEquals(LoginFailureReason.MINECRAFT_PROFILE_FORBIDDEN_UNCLEAR, error.reason)
+    }
+
+    @Test
+    fun `a 403 never sends the user round the re-login loop`() {
+        // 401 and 404 mean this credential is no longer accepted, so signing in again can help.
+        assertEquals(true, shouldForceRelogin(LoginStage.MINECRAFT_PROFILE, 401, LoginApiError()))
+        assertEquals(true, shouldForceRelogin(LoginStage.MINECRAFT_PROFILE, 404, LoginApiError()))
+        // 403 means the server refused the account or our application; re-login helps with neither
+        // when it is the application, and we do not guess when we cannot tell.
+        assertEquals(false, shouldForceRelogin(LoginStage.MINECRAFT_PROFILE, 403, LoginApiError()))
+        assertEquals(
+            false,
+            shouldForceRelogin(
+                LoginStage.MINECRAFT_PROFILE,
+                403,
+                LoginApiError(code = "invalid_client")
+            )
+        )
+        assertEquals(false, shouldForceRelogin(LoginStage.MINECRAFT_LOGIN, 403, LoginApiError()))
+    }
 }
