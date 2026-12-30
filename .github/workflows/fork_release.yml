@@ -147,23 +147,33 @@ jobs:
             It is not affiliated with or endorsed by the upstream project. See NOTICE.md
             in the repository for what this fork changes.
 
-            What changed in 10.8.2:
-            - 10.8.1 could still refuse to start a game. Its launch code decided whether to pass one of the JVM options the launcher needs by looking at what happened last time, and in some states it passed the cacio agent without the option that agent needs, so the JVM died before the game could start. This build passes both again, exactly as 10.8.0 did, and unpacks the cacio component before the arguments are built, so nothing can drop one without the other.
-            - The LWJGL native library now carries libffi. That is what 10.8.0 was missing when 26.4 crashed on a real phone while opening its window, and it is unchanged from 10.8.1: the symbols the native exports match upstream LWJGL's own arm64 build, name for name. Every Minecraft version loads this native, not only 26.4.
-            - A 403 from Microsoft sign-in says that the server refused this launcher's sign-in application rather than telling you to sign in again, and when the server's answer does not say whether it refused your account or the launcher, the message says so instead of guessing.
+            What changed in 10.8.3:
+            - Minecraft 26.4's new renderer layer opens small hidden SDL windows to probe GL and Vulkan. The launcher was handing every SDL window the same single window, so a probe and the game window ended up as the same window and the probe failed. A hidden probe window now gets its own real window and its own GL profile, and the game's own window still reuses the primary window as before.
+            - Minecraft 26.x asks the JVM for three options from its own version file: --enable-native-access=ALL-UNNAMED, --add-exports java.base/jdk.internal.misc=ALL-UNNAMED and -XX:StackShadowPages=32. When a version is built on top of another version (Fabric, NeoForge, Quilt), only the base version's game arguments were merged, so those three were dropped. The base version's JVM arguments are merged now, so they reach the JVM.
+            - The oshi patch the launcher loads could not find its own stub class from inside the game, so crash reports came out with empty CPU, memory and operating system sections. That jar is on the launch classpath now.
+            - The launcher no longer asks the JVM to export a package of a module that does not exist, which is where the "Unknown module: net.fabricmc.loader.impl.launch.knot" line in the log came from.
+            - A version file that names an argument the launcher cannot fill (for example --clientId ${clientid}) no longer passes the placeholder through to the game.
+            - Several ways to die before the game starts are gone. A third-party account with a missing field, a missing FFMPEG path, a runtime of unknown architecture, a version with no version info, and an empty renderer list now each produce a message instead of a crash.
+            - The native GL bridge no longer crashes when POJAV_RENDERER is missing, and an unknown window API hint no longer aborts the process.
+            - The buffer-texture warning now appears for every renderer that declares OpenGL ES 3, MobileGlues included, not only for LTW.
 
             What was verified, and what was not:
-            - Verified: this release is signed with the same key as 10.8.0 and 10.8.1, and the native library it ships exports the same libffi symbols as upstream LWJGL's own arm64 build, name for name.
-            - Not verified: 26.4 starting on a real phone. That is the next thing we will know.
+            - Verified: this release is signed with the same key as 10.8.0 through 10.8.2, and its versionCode is 100803.
+            - Not verified: any of this on a phone. There was no device test. Every change here comes from reading the code and from the logs already sent, so 26.4 starting is still the thing we do not know.
 
-            ما تغيّر في 10.8.2:
-            - نسخة 10.8.1 كان يمكن أن تظل رافضة لتشغيل اللعبة. كود التشغيل فيها كان يقرّر هل يمرّر أحد خيارات الـJVM التي يحتاجها المشغّل بناءً على ما حدث في المرة السابقة، وفي بعض الحالات كان يمرّر وكيل cacio بدون الخيار الذي يحتاجه ذلك الوكيل، فيموت الـJVM قبل أن تبدأ اللعبة. هذه النسخة تمرّر الاثنين معًا من جديد، تمامًا كما فعلت 10.8.0، وتفكّ ضغط مكوّن cacio قبل بناء الوسائط، فلا يمكن أن يسقط أحدهما دون الآخر.
-            - مكتبة LWJGL صارت تحمل libffi. هذا ما كان ناقصًا في 10.8.0 عندما كانت 26.4 تنهار على هاتف حقيقي أثناء فتح نافذتها، وهو نفسه في 10.8.1: الرموز التي تصدّرها المكتبة تطابق نسخة arm64 الرسمية من LWJGL، رمزًا برمز. كل نسخ ماينكرافت تحمّل هذه المكتبة، وليس 26.4 وحدها.
-            - الخطأ 403 من تسجيل دخول مايكروسوفت يقول إن الخادم رفض تطبيق تسجيل الدخول الخاص بالمشغّل بدل أن يطلب منك تسجيل الدخول من جديد، وإذا كان رد الخادم لا يوضّح هل رفض حسابك أم المشغّل، تقول الرسالة ذلك بدل أن تخمّن.
+            ما تغيّر في 10.8.3:
+            - طبقة الريندر الجديدة في 26.4 تفتح شبابيك SDL مخفية صغيرة لتقيس GL وVulkan. المشغّل كان يرجّع كل نافذة SDL لنفس النافذة الواحدة، فالنافذة المخفية ونافذة اللعبة كانوا يبقوا نفس النافذة والقياس يفشل. النافذة المخفية دلوقتي بتاخد نافذتها الحقيقية وبروفايل GL الخاص بيها، ونافذة اللعبة نفسها بتفضل تعيد استخدام النافذة الأساسية زي الأول.
+            - ماينكرافت 26.x بتطلب من الـJVM ثلاث خيارات من ملف النسخة بتاعها: --enable-native-access=ALL-UNNAMED و--add-exports java.base/jdk.internal.misc=ALL-UNNAMED و-XX:StackShadowPages=32. لما النسخة تكون مبنية فوق نسخة تانية (Fabric أو NeoForge أو Quilt) كان بيتدمج وسائط اللعبة بس من النسخة الأساسية، فالتلاتة كانوا بيضيعوا. دلوقتي وسائط الـJVM بتاعة النسخة الأساسية بتتدمج كمان، فبتوصل للـJVM.
+            - باتش oshi اللي المشغّل بيحمّله ما كانش بيلاقي كلاس الـstub بتاعه من جوه اللعبة، فتقارير الكراش كانت بتطلع بقسم CPU وذاكرة ونظام تشغيل فاضي. الجار ده بقى على كلاس باث التشغيل.
+            - المشغّل بقى ما بيطلبش من الـJVM يصدّر باكدج لموديول مش موجود، وده كان مصدر سطر "Unknown module: net.fabricmc.loader.impl.launch.knot" في اللوج.
+            - ملف نسخة بيطلب وسيط المشغّل ما يعرفش يملاه (زي --clientId ${clientid}) بقى ما بيمرّرش النص الحرفي للعبة.
+            - كذا طريق للموت قبل ما اللعبة تبدأ اتشال. حساب طرف تالت فيه خانة ناقصة، ومسار FFMPEG ناقص، ورانتايم معمارية غير معروفة، ونسخة بدون معلومات نسخة، وقائمة ريندررات فاضية، كلهم بقوا بيطلّعوا رسالة بدل كراش.
+            - الجسر الأصلي بتاع GL بقى ما بينهارش لو POJAV_RENDERER ناقص، وإشارة API نافذة غير معروفة بقيت ما بتوقفش العملية.
+            - تحذير buffer texture بقى يظهر لكل ريندرر بيعلن OpenGL ES 3، بما فيهم MobileGlues، مش LTW بس.
 
             ما تم التحقق منه وما لم يتم:
-            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 و10.8.1، والمكتبة التي يشحنها تصدّر نفس رموز libffi التي تصدّرها نسخة arm64 الرسمية من LWJGL، رمزًا برمز.
-            - لم يتم التحقق: بدء نسخة 26.4 على هاتف حقيقي. وهذا ما سنعرفه لاحقًا.
+            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 حتى 10.8.2، وversionCode بتاعه 100803.
+            - لم يتم التحقق: أي من ده على هاتف. مفيش اختبار على جهاز. كل تغيير هنا جاي من قراءة الكود ومن اللوجات اللي وصلت، فبدء 26.4 هو اللي لسه ما نعرفهوش.
 
             Which file do I need?
             - Pick your CPU architecture first; most modern phones are arm64-v8a.
