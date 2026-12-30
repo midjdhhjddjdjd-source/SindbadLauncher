@@ -70,9 +70,6 @@ object RendererPreflight {
         val onceKey: String? = null,
     )
 
-    /** 需要 buffer texture 才能画 26.4 的渲染器 */
-    private const val LTW_RENDERER_ID = "opengles3_ltw"
-
     /** 26.x 起这些渲染器要靠 buffer texture */
     private const val BUFFER_TEXTURE_VERSION = "26.4"
 
@@ -147,7 +144,10 @@ object RendererPreflight {
             null -> detectedGlEs < 3
             else -> parsed.first < 3 || (parsed.first == 3 && parsed.second < 2)
         }
-        if (renderer.getRendererId() == LTW_RENDERER_ID &&
+        // 26.x 起所有 ES3 渲染器（LTW、MobileGlues、Zink、VirGL 等）都要靠 buffer texture，
+        // 以前这里只认 LTW 的 id，于是用 MobileGlues 跑 26.4 的人拿不到任何提示，
+        // 而 26.4 画不出来的正是这一类设备。仍然只是"说一次"，不拦启动。
+        if (required >= 3 &&
             belowBufferTextures &&
             !version.getVersionName().isLowerVer(BUFFER_TEXTURE_VERSION)
         ) {
