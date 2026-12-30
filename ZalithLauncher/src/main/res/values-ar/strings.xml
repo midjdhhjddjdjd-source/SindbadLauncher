@@ -512,6 +512,8 @@
     <string name="account_logging_frequent">محاولات تسجيل الدخول متكررة جداً. يرجى المحاولة مرة أخرى لاحقاً.</string>
     <string name="account_logging_profile_not_exists">يرجى إنشاء ملف تعريف لاعب Minecraft أولاً، ثم حاول تسجيل الدخول مرة أخرى!</string>
     <string name="account_logging_not_purchased_minecraft">لم يتم التحقق من ملكية Minecraft. يرجى شراؤها من موقع Mojang الرسمي.</string>
+    <string name="account_login_application_rejected">رفض الخادم تطبيق تسجيل الدخول الخاص بهذا المشغّل، وليس حسابك. تسجيل الدخول مرة أخرى لن يفيد حتى يُحدَّث المشغّل — أرسل هذه الرسالة إلى مطوّر المشغّل.</string>
+    <string name="account_login_profile_forbidden_unclear">رفض الخادم هذا الطلب بالرمز 403، وردّه لا يوضّح هل رفض حسابك أم تطبيق تسجيل الدخول الخاص بالمشغّل. قد لا يفيد تسجيل الدخول مرة أخرى؛ وإذا تكرّر ذلك، أرسل هذه الرسالة إلى مطوّر المشغّل.</string>
     <string name="account_login_service_rejected">رفضت خدمة المصادقة هذا الطلب. المعلومات التالية وردت من الخدمة:</string>
     <string name="account_login_unexpected_error">حدث خطأ محلي غير متوقع منع تسجيل الدخول. حاول مرة أخرى أو راجع سجلات المشغّل.</string>
     <string name="account_login_error_stage">الخطوة التي فشلت: %s</string>

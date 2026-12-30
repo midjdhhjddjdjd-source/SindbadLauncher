@@ -973,6 +973,8 @@
     <!-- Error message in the login failed dialog when Minecraft ownership is not verified -->
     <string name="account_logging_not_purchased_minecraft">Minecraft ownership not verified. Please purchase it from Minecraft\'s official website.</string>
     <!-- Login error dialog fallback when the service rejects a request for an unknown reason -->
+    <string name="account_login_application_rejected">The server refused this launcher\'s sign-in application, not your account. Signing in again will not help until the launcher is updated - please send this message to the launcher\'s author.</string>
+    <string name="account_login_profile_forbidden_unclear">The server refused this request with HTTP 403, and its answer does not say whether it refused your account or this launcher\'s sign-in application. Signing in again may not help; if this keeps happening, send this message to the launcher\'s author.</string>
     <string name="account_login_service_rejected">The authentication service rejected this request. The information below came from the service:</string>
     <!-- Login error dialog safe fallback for an unexpected exception without showing its message -->
     <string name="account_login_unexpected_error">An unexpected local error prevented sign-in. Please try again or check the launcher logs.</string>

@@ -134,6 +134,8 @@ private fun failureReasonText(reason: LoginFailureReason): AndroidStringText = a
         LoginFailureReason.MICROSOFT_DEVICE_CODE_EXPIRED -> R.string.account_login_device_code_expired
         LoginFailureReason.MICROSOFT_CREDENTIALS_EXPIRED -> R.string.account_relogin_microsoft_message
         LoginFailureReason.MINECRAFT_ACCOUNT_SUSPENDED -> R.string.account_login_minecraft_suspended
+        LoginFailureReason.MINECRAFT_APPLICATION_REJECTED -> R.string.account_login_application_rejected
+        LoginFailureReason.MINECRAFT_PROFILE_FORBIDDEN_UNCLEAR -> R.string.account_login_profile_forbidden_unclear
         LoginFailureReason.MINECRAFT_PROFILE_NOT_FOUND -> R.string.account_logging_profile_not_exists
         LoginFailureReason.YGGDRASIL_ACCOUNT_MIGRATED -> R.string.account_login_yggdrasil_migrated
         LoginFailureReason.YGGDRASIL_INVALID_CREDENTIALS -> R.string.account_login_yggdrasil_invalid_credentials

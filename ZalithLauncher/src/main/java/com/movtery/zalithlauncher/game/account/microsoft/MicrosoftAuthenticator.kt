@@ -260,7 +260,9 @@ suspend fun validateAccessToken(account: Account): Boolean = try {
     true
 } catch (e: AccountLoginException) {
     val apiError = e.error as? LoginError.Api
-    if (apiError?.stage == LoginStage.MINECRAFT_PROFILE && apiError.httpStatus in listOf(401, 403, 404)) {
+    // 401/404 是"这份凭据不再被接受"，重新登录有用。403 不是：它可能是账号被拒，也可能是
+    // 我们的应用注册被拒，后者重新登录一万次也不会变。所以 403 交给用户看，不在这里吞掉。
+    if (apiError != null && shouldForceRelogin(apiError.stage, apiError.httpStatus, apiError.response)) {
         false
     } else {
         throw e

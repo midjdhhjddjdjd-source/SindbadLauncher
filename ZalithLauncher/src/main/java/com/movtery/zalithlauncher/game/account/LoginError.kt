@@ -152,6 +152,8 @@ enum class LoginFailureReason {
     MICROSOFT_DEVICE_CODE_EXPIRED,
     MICROSOFT_CREDENTIALS_EXPIRED,
     MINECRAFT_ACCOUNT_SUSPENDED,
+    MINECRAFT_APPLICATION_REJECTED,
+    MINECRAFT_PROFILE_FORBIDDEN_UNCLEAR,
     MINECRAFT_PROFILE_NOT_FOUND,
     YGGDRASIL_ACCOUNT_MIGRATED,
     YGGDRASIL_INVALID_CREDENTIALS,
@@ -214,11 +216,67 @@ internal fun resolveLoginFailureReason(
         }
     }
 
+    // 403 出现在登录换票这一步：服务端拒绝的是"这个启动器的应用注册"，不是这个人的账号。
+    // 10.6.3 之前我们把它当成"凭据被拒"，于是把用户推进一个永远不会成功的重新登录循环。
+    // 参考：Mojang 对第三方启动器的应用注册审核（aka.ms/mce-reviewappid）。
+    if (stage == LoginStage.MINECRAFT_LOGIN && httpStatus == 403) {
+        return LoginFailureReason.MINECRAFT_APPLICATION_REJECTED
+    }
+    // 403 出现在读档案这一步：可能是账号，也可能是应用注册。只有当响应体里点名了应用或客户端
+    // （"application"、"app registration"、"client_id"、"invalid_client"、"unauthorized_client"）
+    // 才判定为应用被拒；否则明确说"分不清"，不猜。
+    if (stage == LoginStage.MINECRAFT_PROFILE && httpStatus == 403) {
+        return if (namesTheApplication(response)) {
+            LoginFailureReason.MINECRAFT_APPLICATION_REJECTED
+        } else {
+            LoginFailureReason.MINECRAFT_PROFILE_FORBIDDEN_UNCLEAR
+        }
+    }
     if (stage == LoginStage.MINECRAFT_PROFILE && httpStatus == 404) {
         return LoginFailureReason.MINECRAFT_PROFILE_NOT_FOUND
     }
     if (httpStatus == 429) return LoginFailureReason.RATE_LIMITED
     return LoginFailureReason.UNKNOWN
+}
+
+/**
+ * 响应体是否点名了"应用/客户端"这一侧的问题。
+ *
+ * 只认 OAuth 与 Mojang 文档里表示客户端凭据问题的字面标识；认不出来就说认不出来，
+ * 不靠状态码猜是账号的问题还是应用的问题。
+ */
+internal fun namesTheApplication(response: LoginApiError): Boolean {
+    val haystack = listOfNotNull(
+        response.code,
+        response.message,
+        response.cause,
+        response.detailReason,
+        response.suberror
+    ).joinToString(" ").lowercase()
+    if (haystack.isEmpty()) return false
+    return haystack.contains("application") ||
+            haystack.contains("app registration") ||
+            haystack.contains("client_id") ||
+            haystack.contains("invalid_client") ||
+            haystack.contains("unauthorized_client")
+}
+
+/**
+ * 这个 403/401/404 是否意味着"本地凭据已失效，必须重新登录"。
+ *
+ * 403 一律不算：它可能是账号被拒，也可能是我们的应用注册被拒，而重新登录只对前者有意义，
+ * 对后者是让用户永远转圈。分不清的时候按"不强制重新登录"处理，把话交给用户看。
+ */
+internal fun shouldForceRelogin(
+    stage: LoginStage,
+    httpStatus: Int,
+    response: LoginApiError
+): Boolean {
+    if (stage != LoginStage.MINECRAFT_PROFILE) return false
+    return when (httpStatus) {
+        401, 404 -> true
+        else -> false
+    }
 }
 
 private fun LoginStage.isYggdrasil(): Boolean = this == LoginStage.AUTH_SERVER_AUTHENTICATE ||
