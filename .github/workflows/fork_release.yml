@@ -147,60 +147,25 @@ jobs:
             It is not affiliated with or endorsed by the upstream project. See NOTICE.md
             in the repository for what this fork changes.
 
-            What changed in 10.8.0:
-            - 10.6.3 through 10.7.3 could not start a game. That was our fault: a JVM boot
-              flag was removed on the belief that Java 25 refuses it. On the runtime we ship
-              it does not refuse it, and removing it left the game process dying before the
-              JVM wrote a single line. The flag is back. The launcher now also records that
-              it used the flag, and drops it on the next launch for that same Java runtime
-              only if the previous launch never reached the JVM at all.
-            - The "the game has not drawn a frame" dialog was appearing on games that were
-              drawing, at 60 fps, on screen. It no longer trusts a single pixel probe: it
-              waits for the game process to report that it is presenting frames, and only
-              warns when nothing is presented at all.
-            - The install lifecycle and the pre-launch asset check are in this build, as are
-              the security, documentation and renderer-preflight fixes from the audit work.
+            What changed in 10.8.1:
+            - A launcher that currently refuses to start any game now recovers by itself. 10.8.0 added a check that could decide, after one failed launch, that this device does not accept one of the JVM options the launcher passes. From then on it started games without that option while still loading the part that needs it, so every later launch died before the game could start and nothing ever cleared the decision. This build passes the option again, clears the old decision on the first launch, and no longer makes that decision at all.
+            - 26.4 could not start on a real phone. The core LWJGL native library the launcher ships was missing its libffi part, so a version that reached it crashed while opening its window. Every Minecraft version loads that native, not only 26.4, so this changes it for all of them. Verified on the emulator across three Minecraft versions, including the one that crashed. Not yet verified on a real phone.
+            - A 403 from Microsoft sign-in now says that the server refused this launcher's sign-in application rather than telling you to sign in again: a refusal that a re-login cannot fix no longer sends you round that loop, and when the server's answer does not say whether it refused your account or the launcher, the message says so instead of guessing.
 
-            Verified where: every check behind the two fixes above ran on an x86_64 emulator.
-            We have not run this build on a real ARM device, and most of you are on one. If
-            the launcher fails to start a game for you, send the log file - it now carries
-            the device log as well.
+            ما تغيّر في 10.8.1:
+            - المشغّل الذي صار يرفض تشغيل أي لعبة يُصلح نفسه الآن. نسخة 10.8.0 أضافت فحصًا قد يستنتج، بعد فشل تشغيل واحد، أن هذا الجهاز لا يقبل أحد خيارات الـJVM التي يمرّرها المشغّل. من بعدها كان يشغّل الألعاب بدون ذلك الخيار مع استمراره في تحميل الجزء الذي يحتاجه، فكان كل تشغيل لاحق يموت قبل أن تبدأ اللعبة، ولا شيء يمسح ذلك الاستنتاج. هذه النسخة تمرّر الخيار دائمًا، وتمسح الاستنتاج القديم عند أول تشغيل، ولم تعد تتخذ ذلك القرار إطلاقًا.
+            - نسخة 26.4 لم تكن تبدأ على هاتف حقيقي. مكتبة LWJGL الأساسية التي يشحنها المشغّل كانت ناقصة جزء libffi، فكانت أي نسخة تصل إليه تنهار أثناء فتح نافذتها. كل نسخ ماينكرافت تحمّل هذه المكتبة، وليس 26.4 وحدها، فهذا الإصلاح يخصها جميعًا. تم التحقق منه على المحاكي مع ثلاث نسخ من ماينكرافت، منها النسخة التي كانت تنهار. لم يتم التحقق منه على هاتف حقيقي بعد.
+            - الخطأ 403 من تسجيل دخول مايكروسوفت صار يقول إن الخادم رفض تطبيق تسجيل الدخول الخاص بالمشغّل بدل أن يطلب منك تسجيل الدخول من جديد: الرفض الذي لا يُصلحه تسجيل الدخول لم يعد يدخلك في تلك الحلقة، وإذا كان رد الخادم لا يوضّح هل رفض حسابك أم المشغّل، تقول الرسالة ذلك بدل أن تخمّن.
 
             Which file do I need?
             - Pick your CPU architecture first; most modern phones are arm64-v8a.
             - `...-offline.apk` has the Java runtimes inside the APK. It is the bigger file
               and works with no internet at all, including the first launch.
-            - `...-light.apk` is more than 100 MB smaller and downloads the Java runtime it needs
-              the first time it launches a game. That first launch needs internet. If the
+            - `...-light.apk` is more than 100 MB smaller and downloads the Java runtime it
+              needs the first time it launches a game. That first launch needs internet. If the
               download fails the launcher names the runtime and offers Retry.
 
             The APKs are split per CPU architecture. Uninstall any previous build with the
             same package id before installing this one.
-
-            ما تغيّر في 10.8.0:
-            - الإصدارات من 10.6.3 إلى 10.7.3 لم تكن تستطيع تشغيل اللعبة. الخطأ خطؤنا: أزلنا
-              مُعامل تشغيل من مُعاملات الـJVM بناءً على اعتقاد أن Java 25 ترفضه. على الـruntime
-              الذي نُشحنه هي لا ترفضه، وبإزالته صار عملية اللعبة يموت قبل أن يكتب الـJVM
-              سطراً واحداً. المُعامل عاد. وصار المشغّل يسجّل أنه استخدمه، ويحذفه في التشغيل
-              التالي لنفس إصدار Java فقط إذا كان التشغيل السابق لم يصل إلى الـJVM إطلاقاً.
-            - رسالة "اللعبة لم ترسم إطاراً" كانت تظهر على ألعاب كانت ترسم فعلاً، بستين إطاراً
-              في الثانية وعلى الشاشة. لم تعد تعتمد على قياس بكسلات واحد: تنتظر حتى يقول عملية
-              اللعبة إنه يعرض إطارات، ولا تحذّر إلا عندما لا يُعرض شيء على الإطلاق.
-            - دورة التثبيت وفحص ملفات اللعبة قبل التشغيل موجودان في هذا الإصدار، ومعهما
-              إصلاحات الأمان والتوثيق وفحص العارض من عمل التدقيق.
-
-            أين تحققنا: كل فحص وراء الإصلاحين أعلاه جرى على محاكي x86_64. لم نُشغّل هذا
-            الإصدار على جهاز ARM حقيقي، ومعظمكم عليه. إذا فشل تشغيل اللعبة عندك، أرسل ملف
-            السجل - صار يحتوي سجل الجهاز أيضاً.
-
-            أي ملف أحتاج؟
-            - اختر معمارية المعالج أولاً؛ معظم الهواتف الحديثة arm64-v8a.
-            - `...-offline.apk` فيه بيئات Java داخل الحزمة. حجمه أكبر ويعمل بلا إنترنت
-              إطلاقاً، بما في ذلك أول تشغيل.
-            - `...-light.apk` أصغر بأكثر من 100 ميجابايت وينزّل بيئة Java التي يحتاجها أول مرة
-              يشغّل فيها لعبة. ذلك التشغيل الأول يحتاج إنترنت. وإذا فشل التنزيل، يسمّي
-              المشغّل البيئة ويعرض إعادة المحاولة.
-
-            الحزم مقسّمة حسب معمارية المعالج. أزل أي إصدار سابق بنفس معرّف الحزمة قبل تثبيت هذا.
           files: ./apks/*.apk
           fail_on_unmatched_files: true
