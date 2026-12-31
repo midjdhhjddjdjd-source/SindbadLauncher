@@ -582,6 +582,13 @@ class GameLauncher(
             existing = MCOptions.peek(version, GraphicsApiChoice.OPTION_KEY)
         )
         GraphicsApiChoice.describe(graphicsDecision).forEach { appendInfo(it) }
+        //SDL 窗口策略：隐藏的探测窗口自己开窗口，游戏主窗口照旧复用（和 sdl_hook.c 一致）
+        val reuseEnv = System.getenv("POJAV_SDL_REUSE_WINDOW")
+        appendInfo(
+            "SDL windows: hidden probe windows get their own window and their own profile; " +
+                    "primary reuse=${if (reuseEnv == "0") "off" else "on"}" +
+                    (reuseEnv?.let { " (POJAV_SDL_REUSE_WINDOW=$it)" } ?: "")
+        )
         appendInfo("Selected Minecraft version: ${version.getVersionName()}")
         appendInfo("Minecraft Info: $mcInfo")
         appendInfo("Game Path: ${version.getGameDir().absolutePath} (Isolation: ${version.isIsolation()})")

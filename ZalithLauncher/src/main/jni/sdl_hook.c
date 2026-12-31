@@ -484,7 +484,8 @@ static SDL_Window *custom_SDL_CreateWindow_Func(const char *title, int w, int h,
     }
     sLastWindowIsProbe = probe;
     const bool reuse = shouldReusePrimaryWindow() && !probe;
-    LOG_TO_I("SDL_Hook: primary window reuse=%s (probe=%s)", reuse ? "enabled" : "disabled", probe ? "yes" : "no");
+    LOG_TO_I("SDL_Hook: create window '%s' %dx%d flags=0x%x probe=%s reuse=%s",
+             title != NULL ? title : "", w, h, flags, probe ? "yes" : "no", reuse ? "yes" : "no");
     if (reuse && sPrimaryWindow != NULL) {
         return reusePrimaryWindow();
     }
@@ -507,7 +508,8 @@ static SDL_Window *custom_SDL_CreateWindowWithProperties_Func(uint32_t props) {
     }
     sLastWindowIsProbe = probe;
     const bool reuse = shouldReusePrimaryWindow() && !probe;
-    LOG_TO_I("SDL_Hook: primary window reuse=%s (probe=%s)", reuse ? "enabled" : "disabled", probe ? "yes" : "no");
+    LOG_TO_I("SDL_Hook: create window from properties %u probe=%s reuse=%s",
+             props, probe ? "yes" : "no", reuse ? "yes" : "no");
     if (reuse && sPrimaryWindow != NULL) {
         return reusePrimaryWindow();
     }
@@ -567,7 +569,8 @@ static SDL_Window *proxy_SDL_CreateWindow(const char *title, int w, int h, uint3
     }
     sLastWindowIsProbe = probe;
     const bool reuse = shouldReusePrimaryWindow() && !probe;
-    LOG_TO_I("SDL_Hook: primary window reuse=%s (probe=%s)", reuse ? "enabled" : "disabled", probe ? "yes" : "no");
+    LOG_TO_I("SDL_Hook: create window '%s' %dx%d flags=0x%x probe=%s reuse=%s",
+             title != NULL ? title : "", w, h, flags, probe ? "yes" : "no", reuse ? "yes" : "no");
     if (reuse && sPrimaryWindow != NULL) return reusePrimaryWindow();
     SDL_Window *window = realSdlCreateWindow(title, w, h, flags);
     if (window != NULL && reuse) {
@@ -587,7 +590,8 @@ static SDL_Window *proxy_SDL_CreateWindowWithProperties(uint32_t props) {
     }
     sLastWindowIsProbe = probe;
     const bool reuse = shouldReusePrimaryWindow() && !probe;
-    LOG_TO_I("SDL_Hook: primary window reuse=%s (probe=%s)", reuse ? "enabled" : "disabled", probe ? "yes" : "no");
+    LOG_TO_I("SDL_Hook: create window from properties %u probe=%s reuse=%s",
+             props, probe ? "yes" : "no", reuse ? "yes" : "no");
     if (reuse && sPrimaryWindow != NULL) return reusePrimaryWindow();
     SDL_Window *window = realSdlCreateWindowWithProperties(props);
     if (window != NULL && reuse) {
