@@ -11,6 +11,19 @@ import java.util.zip.ZipFile
  * 把 ELF 里的一个字符串（这里用 SONAME）原地改短，用 NUL 补齐。
  * 长度不能变长：字符串表大小和所有偏移都保持不变，所以这样改是安全的。
  */
+/**
+ * 只有 LWJGL 3.4 及以后的版本带 org.lwjgl.util.spvc 这个模块，也只有它会去 dlopen
+ * "spirv-cross"（也就是 libspirv-cross.so）。3.3.3 里根本没有这个类，那份库放进去
+ * 只是让离线包每个 ABI 多背一份重复文件，所以按版本决定要不要放。
+ */
+fun lwjglNeedsSpirvCross(dirName: String): Boolean {
+    val parts = dirName.split(".")
+    if (parts.size < 2) return false
+    val major = parts[0].toIntOrNull() ?: return false
+    val minor = parts[1].toIntOrNull() ?: return false
+    return major > 3 || (major == 3 && minor >= 4)
+}
+
 fun rewriteElfString(input: ByteArray, oldName: String, newName: String): ByteArray {
     require(newName.length <= oldName.length) { "the new name must not be longer than the old one" }
     val needle = oldName.toByteArray(Charsets.US_ASCII)
@@ -373,7 +386,11 @@ androidComponents {
                         // libspirv-cross.so，保证 dlopen 的名字和库自己的 soname 是同一个。
                         val spirvCrossAar = File(projectDir, "libs/spirv-cross-natives.aar")
                         if (spirvCrossAar.isFile) {
-                            File(assetsDir, "app_runtime/lwjgl").listFiles()?.forEach { lwjglDir ->
+                            File(assetsDir, "app_runtime/lwjgl").listFiles()?.forEach lwjglDirLoop@{ lwjglDir ->
+                                if (!lwjglNeedsSpirvCross(lwjglDir.name)) {
+                                    logger.lifecycle("[$tag] no spvc module in LWJGL ${lwjglDir.name}, leaving its natives dir alone")
+                                    return@lwjglDirLoop
+                                }
                                 File(lwjglDir, "natives").listFiles()?.forEach nativesDirLoop@{ abiDir ->
                                     if (!abiDir.isDirectory) return@nativesDirLoop
                                     val target = File(abiDir, "libspirv-cross.so")

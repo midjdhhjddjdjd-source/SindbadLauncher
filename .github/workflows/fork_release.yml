@@ -147,29 +147,31 @@ jobs:
             It is not affiliated with or endorsed by the upstream project. See NOTICE.md
             in the repository for what this fork changes.
 
-            What changed in 10.8.6:
+            What changed in 10.8.7:
             - The pre-launch checks now run before the game screen opens. A stop dialog no longer appears on top of a running game view, and nothing of the launch keeps running behind it.
             - The renderer is chosen before the checks, so the dialog names the renderer that will actually launch, not the one that was selected a moment earlier.
             - "Switch to ..." in that dialog now restarts the launch with the new renderer's own configuration, instead of continuing a launch that was prepared for the previous renderer. It ends in a launch or a clear message, never a launcher crash.
             - "Go back" now returns to your instance list inside the launcher, with the instance still there to configure. Before, it dropped you on the home screen.
             - Everything from 10.8.4 and 10.8.5 is included: the buffer-texture stop, the renderer compatibility switch, the graphics API log with the Auto option, the per-window SDL log lines, and the cancelled-launch result.
             - The LWJGL native set now carries libspirv-cross.so in every ABI. Minecraft 26.4's renderer loads that library by that exact name to validate its shaders, and we only shipped the same library under a different name, so the load would have failed the way the missing libffi symbols did.
+            - That library is now carried once per CPU architecture instead of twice. 10.8.6 put a copy in both bundled LWJGL version folders, but only the 3.4 one has the module that loads it, so the copy in the 3.3.3 folder was weight and nothing else. The offline APK is smaller by one compressed copy of it (about 8 MB); nothing else about this build differs from 10.8.6.
 
             What was verified, and what was not:
-            - Verified: this release is signed with the same key as 10.8.0 through 10.8.5, and its versionCode is 100806.
+            - Verified: this release is signed with the same key as 10.8.0 through 10.8.6, and its versionCode is 100807.
             - Verified on an emulator, not a phone: on 10.8.4 the buffer-texture stop fired before the JVM started. On 10.8.5 the same device pass showed the launcher crash on "Switch to ..." and the home-screen exit on "Go back"; both are what this build changes.
             - Not verified: Minecraft 26.4.1 reaching a game window on a real phone, and this build on a device at all. That verification runs after this release.
 
-            ما تغيّر في 10.8.6:
+            ما تغيّر في 10.8.7:
             - فحوصات ما قبل التشغيل بقت تشتغل قبل ما شاشة اللعبة تتفتح. نافذة الإيقاف ما بقتش تظهر فوق شاشة لعبة شغالة، وما بقاش فيه حاجة من التشغيل ماشية وراها.
             - الريندرر بيتحدد قبل الفحوصات، فالنافذة بتسمّي الريندرر اللي هيتشغّل فعلاً، مش اللي كان متحدد قبلها بلحظة.
             - زر "بدّل إلى ..." بقى يعيد التشغيل بإعدادات الريندرر الجديد نفسه، بدل ما يكمّل تشغيل كان متجهّز للريندرر القديم. بينتهي بتشغيل أو برسالة واضحة، مش بكراش للمشغّل.
             - "رجوع" بقى يرجّعك لقائمة الإصدارات جوه المشغّل، والإصدار موجود تقدر تظبطه. قبل كده كان بيرميك على الشاشة الرئيسية للأندرويد.
             - كل اللي في 10.8.4 و10.8.5 موجود: وقفة buffer texture، وتبديل الريندرر، وتقرير graphics API مع خيار Auto، وسطوح SDL لكل نافذة، ونتيجة الإلغاء.
             - مجموعة مكتبات LWJGL بقت بتحتوي libspirv-cross.so في كل معمارية. ريندرر ماينكرافت 26.4 بيحمّل المكتبة دي بالاسم ده بالظبط عشان يتحقق من الشيدرز، وإحنا كنا بنشحن نفس المكتبة باسم تاني، فالتحميل كان هيفشل بنفس طريقة رموز libffi الناقصة.
+            - المكتبة دي بقت متشحونة مرة واحدة لكل معمارية بدل مرتين. 10.8.6 حطتها في مجلدين LWJGL، والوحيد اللي فيه الموديول اللي بيحمّلها هو 3.4، فنسخة مجلد 3.3.3 كانت وزن زيادة ومش أكتر. الـAPK الأوفلاين بقى أصغر بنسخة مضغوطة واحدة منها (حوالي 8 ميجا)؛ مفيش أي حاجة تانية مختلفة عن 10.8.6.
 
             ما تم التحقق منه وما لم يتم:
-            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 حتى 10.8.5، وversionCode بتاعه 100806.
+            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 حتى 10.8.6، وversionCode بتاعه 100807.
             - تم التحقق على محاكي، مش على هاتف: في 10.8.4 وقفة buffer texture اشتغلت قبل الـJVM. وفي 10.8.5 نفس الجولة أظهرت كراش المشغّل عند "بدّل إلى ..." والخروج للشاشة الرئيسية عند "رجوع"، والاتنين هما اللي البناء ده بيغيّرهم.
             - لم يتم التحقق: وصول ماينكرافت 26.4.1 لنافذة اللعبة على هاتف حقيقي، ولا البناء ده على جهاز أصلاً. التحقق ده بييجي بعد الإصدار.
 
