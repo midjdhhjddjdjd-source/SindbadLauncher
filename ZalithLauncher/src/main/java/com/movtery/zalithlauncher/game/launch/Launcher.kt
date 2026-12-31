@@ -128,6 +128,14 @@ abstract class Launcher(
     private fun getJavaHome() = if (runtime.isJDK8) "$runtimeHome/jre" else runtimeHome
 
     abstract suspend fun launch(screenSize: IntSize): Int
+
+    companion object {
+        /**
+         * 启动前就被用户取消（或者被启动前的检查拦下），一个进程都没起来。
+         * 这个值不能和 JVM 的退出码混在一起：-1 会被当成崩溃去展示。
+         */
+        const val RESULT_CANCELLED = -2
+    }
     abstract fun chdir(): String
     abstract fun getLogFile(): File
     abstract fun exit()

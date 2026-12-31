@@ -189,7 +189,7 @@ class GameLauncher(
         preflight.logLines.forEach { appendInfo(it) }
         if (preflight.blocked) {
             showRuntimePreflight(preflight.message.orEmpty())
-            return -1
+            return Launcher.RESULT_CANCELLED
         }
 
         printLauncherInfo(
@@ -217,12 +217,12 @@ class GameLauncher(
             val fatal = problems.firstOrNull { it.level == RendererPreflight.Level.FATAL }
             if (fatal != null) {
                 showFatalPreflight(fatal)
-                return -1
+                return Launcher.RESULT_CANCELLED
             }
             val blocking = problems.firstOrNull { it.level == RendererPreflight.Level.BLOCK }
             if (blocking != null) {
                 val proceed = showPreflightDialog(blocking, problems.size > 1)
-                if (!proceed) return -1
+                if (!proceed) return Launcher.RESULT_CANCELLED
             } else {
                 //不拦的那些也要有说出口的机会：一次就够，同一个版本配同一个渲染器只弹一次
                 val advisory = problems.firstOrNull { problem ->
@@ -232,7 +232,7 @@ class GameLauncher(
                 if (advisory != null && advisoryKey != null) {
                     RendererPreflight.markShownOnce(activity, advisoryKey)
                     val proceed = showPreflightDialog(advisory, problems.size > 1)
-                    if (!proceed) return -1
+                    if (!proceed) return Launcher.RESULT_CANCELLED
                 }
             }
         }
@@ -253,7 +253,7 @@ class GameLauncher(
             problem.onceKey?.let { key -> RendererPreflight.shouldShowOnce(activity, key) } == true
         }?.let { advisory ->
             advisory.onceKey?.let { key -> RendererPreflight.markShownOnce(activity, key) }
-            if (!showPreflightDialog(advisory, assetProblems.size > 1)) return -1
+            if (!showPreflightDialog(advisory, assetProblems.size > 1)) return Launcher.RESULT_CANCELLED
         }
 
         initLwjglComponent(activity, detectLwjglVersion(gameManifest))
@@ -702,7 +702,7 @@ class GameLauncher(
         hasMore: Boolean,
     ): Boolean = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { continuation ->
-            MaterialAlertDialogBuilder(activity)
+            val builder = MaterialAlertDialogBuilder(activity)
                 .setTitle(problem.title)
                 .setMessage(if (hasMore) problem.message + "\n\n" + activity.getString(R.string.preflight_more_warnings) else problem.message)
                 .setPositiveButton(R.string.preflight_continue) { dialog, _ ->
@@ -713,8 +713,25 @@ class GameLauncher(
                     dialog.dismiss()
                     if (continuation.isActive) continuation.resume(false)
                 }
-                .setCancelable(false)
-                .showThemed()
+            //能换渲染器时，中间那个按钮就是把这次死路换成一条路
+            problem.suggestedRenderer?.let { suggestion ->
+                builder.setNeutralButton(
+                    activity.getString(R.string.preflight_switch_renderer, suggestion.getRendererName())
+                ) { dialog, _ ->
+                    dialog.dismiss()
+                    runCatching {
+                        Renderers.setCurrentRenderer(suggestion.getUniqueIdentifier())
+                        appendInfo(
+                            "PREFLIGHT-SWITCH renderer=${suggestion.getRendererId()} " +
+                                    "from=${problem.logLine.substringAfter("renderer=").substringBefore(" ")}"
+                        )
+                    }.onFailure {
+                        Logger.warning(TAG, "Failed to switch to the suggested renderer", it)
+                    }
+                    if (continuation.isActive) continuation.resume(true)
+                }
+            }
+            builder.setCancelable(false).showThemed()
         }
     }
 

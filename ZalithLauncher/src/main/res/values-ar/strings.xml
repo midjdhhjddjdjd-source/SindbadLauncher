@@ -490,6 +490,7 @@
     <string name="preflight_continue">ابدأ على أي حال</string>
     <!-- Button on the pre-launch check dialog that returns to the launcher -->
     <string name="preflight_cancel">رجوع</string>
+    <string name="preflight_switch_renderer">بدّل إلى %1$s</string>
     <!-- Appended to the pre-launch dialog when there are further warnings besides the blocking one -->
     <string name="preflight_more_warnings">هناك تحذيرات أخرى عن هذا التشغيل في السجل.</string>
     <string name="renderer_version_storage_permissions">يمكن ضبط العارض الحالي %s عبر ملف إعدادات. يرجى تفعيل إذن الوصول إلى وحدة التخزين الخارجية للمشغل أولاً، وإلا فلن يتمكن من قراءة وتحميل إعدادات العارض!</string>

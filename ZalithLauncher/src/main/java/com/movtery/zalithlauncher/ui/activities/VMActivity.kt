@@ -280,21 +280,26 @@ class VMViewModel : ViewModel() {
                     activity = activity,
                     config = config,
                     onExit = { code, isSignal ->
-                        if (code == 0) {
-                            val finishedCount = MiscSettings.finishedGame.getValue()
-                            if (finishedCount < Int.MAX_VALUE)  {
-                                MiscSettings.finishedGame.save(finishedCount + 1)
+                        when {
+                            //启动前就取消了，一个进程都没起来：不算失败，也不做渲染器回退
+                            code == Launcher.RESULT_CANCELLED -> Unit
+                            code == 0 -> {
+                                val finishedCount = MiscSettings.finishedGame.getValue()
+                                if (finishedCount < Int.MAX_VALUE)  {
+                                    MiscSettings.finishedGame.save(finishedCount + 1)
+                                }
                             }
-                        } else {
-                            //非正常退出：如果用的是启动器自动挑的渲染器，退回 Krypton
-                            runCatching {
-                                val rendererId = Renderers.getCurrentRenderer().getUniqueIdentifier()
-                                RendererAutoFallback.onLaunchFailed(
-                                    uniqueIdentifier = rendererId,
-                                    elapsedMs = SystemClock.elapsedRealtime() - launchStartedAt
-                                )
-                            }.onFailure {
-                                Logger.warning("VMActivity", "Failed to check the renderer fallback", it)
+                            else -> {
+                                //非正常退出：如果用的是启动器自动挑的渲染器，退回 Krypton
+                                runCatching {
+                                    val rendererId = Renderers.getCurrentRenderer().getUniqueIdentifier()
+                                    RendererAutoFallback.onLaunchFailed(
+                                        uniqueIdentifier = rendererId,
+                                        elapsedMs = SystemClock.elapsedRealtime() - launchStartedAt
+                                    )
+                                }.onFailure {
+                                    Logger.warning("VMActivity", "Failed to check the renderer fallback", it)
+                                }
                             }
                         }
                         exitListener(code, isSignal)
@@ -782,6 +787,11 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         DiscordPresence.stop()
         closeLaunchRecord(exitCode, isSignal)
         stopAllService()
+        if (exitCode == Launcher.RESULT_CANCELLED) {
+            //启动前被取消：没有进程，没有崩溃，直接回到实例列表
+            finish()
+            return
+        }
         if (exitCode != 0) {
             val session = vmViewModel.currentLayout?.session
                 ?: error("LaunchSession not initialized")

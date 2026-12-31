@@ -147,27 +147,27 @@ jobs:
             It is not affiliated with or endorsed by the upstream project. See NOTICE.md
             in the repository for what this fork changes.
 
-            What changed in 10.8.4:
-            - Renderer auto-selection no longer gives you a renderer that says it does not support your Minecraft version. If the renderer the launcher picked declares a maximum version below the one you are launching, the launcher now switches to one that declares support. If nothing supports it, you get told instead of starting a combination that is known to fail.
-            - The buffer-texture check now stops the launch before it starts instead of letting it crash. It names the Minecraft version, the renderer and what the device reports, and keeps a Start anyway button for anyone who wants to try. Versions that do not need buffer textures are not affected.
-            - The launch log now prints the graphics API decision: the setting, whether the version supports the option at all, the value found in options.txt before launch, what was written and what the game will therefore do. A new Auto choice leaves options.txt alone and lets the game decide. The default stays OpenGL, and versions that ignore the option are no longer written to.
-            - Every SDL window creation is logged with its title, size, flags and whether it was treated as a renderer probe window, so a log now shows what the new renderer layer asked for.
+            What changed in 10.8.5:
+            - Backing out of a launch dialog now returns you to your instance list. Before, "Go back" ended as a crash screen saying the JVM exited with code -1, even though no JVM had started. A launch that never started a process can no longer be shown as a crash.
+            - Renderer selection now happens before the capability checks, so the dialog names the renderer that will actually launch. The launcher's own automatic choice no longer counts as your choice, which is what kept it on a renderer that declared it did not support your Minecraft version.
+            - When a launch is stopped because the device cannot offer buffer textures, and another renderer in the build supports that Minecraft version, the dialog names it and offers to switch to it, next to Start anyway. That turns a dead end into one tap.
+            - Everything in 10.8.4 is included: the buffer-texture stop, the renderer compatibility switch, the graphics API log and Auto option, and the per-window SDL log lines.
 
             What was verified, and what was not:
-            - Verified: this release is signed with the same key as 10.8.0 through 10.8.3, and its versionCode is 100804.
-            - Verified on an emulator, not a phone: install, first run, component download, version list, game files, offline account, full launch command, JVM start, LWJGL check, cacio, MioLibPatcher and SDL hooks all completed, and the launch then stopped on that emulator's graphics limits (OpenGL ES 3.0, no buffer textures). Those limits are the emulator's, not a phone's.
-            - Not verified: Minecraft 26.4.1 reaching a game window on a real phone. That is still the thing we do not know.
+            - Verified: this release is signed with the same key as 10.8.0 through 10.8.4, and its versionCode is 100805.
+            - Verified on an emulator, not a phone: on 10.8.4 the buffer-texture stop fired before the JVM started and named the version, the renderer and the device's OpenGL ES version.
+            - Not verified: Minecraft 26.4.1 reaching a game window on a real phone, and the three changes in this build on a device at all. That verification runs after this release.
 
-            ما تغيّر في 10.8.4:
-            - اختيار الريندرر التلقائي بقى ما يديكش ريندرر بيقول إنه ما بيدعمش إصدار ماينكرافت اللي بتشغله. لو الريندرر اللي المشغّل اختاره بيعلن إن أقصى إصدار أقل من اللي بتشغله، المشغّل بيحوّل لواحد بيعلن إنه بيدعمه. ولو مفيش حاجة بتدعمه، بتتقالك بدل ما تبدأ تركيبة معروف إنها بتفشل.
-            - فحص buffer texture بقى بيوقف التشغيل قبل ما يبدأ بدل ما يسيبها تنهار. بيقول إصدار ماينكرافت والريندرر واللي الجهاز بيقوله، وبيسيب زر "ابدأ على أي حال" لأي حد عايز يجرّب. الإصدارات اللي ما بتحتاجش buffer texture ما اتأثرتش.
-            - لوج التشغيل بقى بيطبع قرار الـgraphics API: الإعداد، وهل الإصدار بيدعم الخيار أصلاً، والقيمة اللي كانت في options.txt قبل التشغيل، واللي اتكتب، وبالتالي اللعبة هتعمل إيه. خيار Auto الجديد بيسيب options.txt زي ما هو ويسيب اللعبة تقرر. الافتراضي فضل OpenGL، والإصدارات اللي بتتجاهل الخيار ما بقاش بيتكتب فيها.
-            - كل إنشاء نافذة SDL بقى بيتسجل بعنوانها ومقاسها وأعلامها وهل اتعاملت كنافذة قياس للريندرر، فاللوج بقى بيوضّح طبقة الريندر الجديدة طلبت إيه.
+            ما تغيّر في 10.8.5:
+            - الرجوع من نافذة قبل التشغيل بقى يرجّعك لقائمة الإصدارات. قبل كده "رجوع" كانت بتنتهي بشاشة كراش بتقول إن الـJVM خرج بالكود -1، مع إن مفيش JVM بدأ أصلاً. تشغيل ما بدأش أي عملية ما بقاش ممكن يظهر ككراش.
+            - اختيار الريندرر بقى بيحصل قبل فحوصات القدرات، فالنافذة بتسمّي الريندرر اللي هيتشغّل فعلاً. اختيار المشغّل التلقائي ما بقاش يُحسب اختيارك، وده اللي كان بيخلّيه واقف على ريندرر معلن إنه ما بيدعمش إصدار ماينكرافت بتاعك.
+            - لما التشغيل يتوقف لأن الجهاز ما بيوفرش buffer textures، وفيه ريندرر تاني في البناء بيدعم الإصدار ده، النافذة بتسمّيه وبتقترح التبديل إليه جنب "ابدأ على أي حال". كده الطريق المسدود بقى ضغطة واحدة.
+            - كل اللي في 10.8.4 موجود: وقفة buffer texture، وتبديل الريندرر غير المتوافق، وتقرير graphics API وخيار Auto، وسطوح SDL لكل نافذة.
 
             ما تم التحقق منه وما لم يتم:
-            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 حتى 10.8.3، وversionCode بتاعه 100804.
-            - تم التحقق على محاكي، مش على هاتف: التثبيت وأول تشغيل وتنزيل المكوّنات وقائمة الإصدارات وملفات اللعبة والحساب المحلي وأمر التشغيل الكامل وبدء الـJVM وفحص LWJGL وcacio وMioLibPatcher وخطافات SDL كلها تمّت، وبعدها التشغيل وقف على حدود الجرافيكس بتاعة المحاكي (OpenGL ES 3.0، مفيش buffer textures). الحدود دي بتاعة المحاكي مش بتاعة هاتف.
-            - لم يتم التحقق: وصول ماينكرافت 26.4.1 لنافذة اللعبة على هاتف حقيقي. ده اللي لسه ما نعرفهوش.
+            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 حتى 10.8.4، وversionCode بتاعه 100805.
+            - تم التحقق على محاكي، مش على هاتف: في 10.8.4 وقفة buffer texture اشتغلت قبل ما الـJVM يبدأ وسمّت الإصدار والريندرر وإصدار OpenGL ES اللي الجهاز بيقوله.
+            - لم يتم التحقق: وصول ماينكرافت 26.4.1 لنافذة اللعبة على هاتف حقيقي، ولا التغييرات الثلاثة في البناء ده على جهاز أصلاً. التحقق ده بييجي بعد الإصدار.
 
             Which file do I need?
             - Pick your CPU architecture first; most modern phones are arm64-v8a.

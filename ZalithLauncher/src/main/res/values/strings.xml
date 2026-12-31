@@ -930,6 +930,8 @@
     <string name="preflight_continue">Start anyway</string>
     <!-- Button on the pre-launch check dialog that returns to the launcher -->
     <string name="preflight_cancel">Go back</string>
+    <!-- Third button in the pre-launch dialog: switch to another renderer that supports this version -->
+    <string name="preflight_switch_renderer">Switch to %1$s</string>
     <!-- Appended to the pre-launch dialog when there are further warnings besides the blocking one -->
     <string name="preflight_more_warnings">There are more warnings about this launch in the log.</string>
     <!-- Dialog on game launch asking for storage access so the renderer config can be read; %s is the renderer name -->

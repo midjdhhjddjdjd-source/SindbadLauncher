@@ -68,6 +68,8 @@ object RendererPreflight {
         val logLine: String,
         /** 非 null 表示这条只值得说一次：键相同就不再弹，见 shouldShowOnce */
         val onceKey: String? = null,
+        /** 非 null 表示这次拦截有一个可以立刻换过去的渲染器 */
+        val suggestedRenderer: RendererInterface? = null,
     )
 
     /** 26.x 起这些渲染器要靠 buffer texture */
@@ -169,6 +171,12 @@ object RendererPreflight {
                             "version=${version.getVersionName()} device=ES$deviceLabel",
                     //这一条每次都拦：它下面是注定的崩溃，不是可以忽略的提醒
                     onceKey = null,
+                    //能换一个声明支持这个版本的渲染器时，把名字一起给出来
+                    suggestedRenderer = RendererSelection.findCompatible(
+                        version = version,
+                        mcVersion = version.getVersionInfo()?.minecraftVersion ?: version.getVersionName(),
+                        excludeIdentifier = renderer.getUniqueIdentifier()
+                    ),
                 )
             )
         }
