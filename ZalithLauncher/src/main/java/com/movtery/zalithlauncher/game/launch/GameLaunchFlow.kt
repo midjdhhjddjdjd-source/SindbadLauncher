@@ -421,8 +421,41 @@ class GameLaunchFlow(scope: CoroutineScope) {
         val unsupportedMin = loaded.getMinMCVersion()?.let { !fpeProvided && mcVer.isLowerVer(it) } ?: false
         val unsupportedMax = loaded.getMaxMCVersion()?.let { mcVer.isBiggerVer(it) } ?: false
 
-        if ((unsupportedMin || unsupportedMax) && !onRendererUnsupported(renderer, version)) {
+        if (!unsupportedMin && !unsupportedMax) return
+
+        //自动选中的渲染器自己声明不支持这个版本时，换一个声明支持的：
+        //把已知不兼容的渲染器推给用户，等于让启动注定失败。
+        //用户亲手钉住这个版本的渲染器时不换，只照旧提醒他。
+        val pinnedByUser = version.getVersionConfig().renderer.isNotEmpty()
+        if (!pinnedByUser) {
+            val replacement = findCompatibleRenderer(version, mcVer)
+            if (replacement != null && replacement.getUniqueIdentifier() != renderer.getUniqueIdentifier()) {
+                Renderers.setCurrentRenderer(replacement.getUniqueIdentifier())
+                Logger.warning(
+                    "GameLaunchFlow",
+                    "Renderer ${renderer.getRendererName()} declares no support for $mcVer " +
+                            "(range ${loaded.getMinMCVersion() ?: "any"}..${loaded.getMaxMCVersion() ?: "any"}), " +
+                            "using ${replacement.getRendererName()} instead"
+                )
+                return
+            }
+        }
+
+        if (!onRendererUnsupported(renderer, version)) {
             throw LaunchRendererDeclined()
         }
     }
+
+    /**
+     * 在当前构建的渲染器里找第一个声明支持这个版本的，找不到返回 null。
+     * 和上面用的是同一对边界（getMinMCVersion / getMaxMCVersion），不另立一套规则。
+     */
+    private fun findCompatibleRenderer(version: Version, mcVer: String): RendererInterface? =
+        Renderers.getRenderers().firstOrNull { candidate ->
+            val candidateLoaded = runCatching { loadRenderer(candidate, version) }.getOrNull()
+                ?: return@firstOrNull false
+            val min = candidateLoaded.getMinMCVersion()
+            val max = candidateLoaded.getMaxMCVersion()
+            (min == null || !mcVer.isLowerVer(min)) && (max == null || !mcVer.isBiggerVer(max))
+        }
 }

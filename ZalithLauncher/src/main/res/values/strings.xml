@@ -3496,7 +3496,7 @@
     <!-- Title of the pre-launch check when a renderer needs buffer textures and the device reports less than OpenGL ES 3.2 -->
     <string name="preflight_buffer_textures_title">This version needs buffer textures</string>
     <!-- Body of the same check; %1$s is the Minecraft version, %2$s the renderer name, %3$s the version the device reports -->
-    <string name="preflight_buffer_textures_body">Minecraft %1$s with %2$s needs a driver that offers OpenGL ES 3.2 or the GL_EXT_texture_buffer extension, and this device reports OpenGL ES %3$s. If the game starts and shows nothing, try another Minecraft version or choose another renderer.</string>
+    <string name="preflight_buffer_textures_body">Minecraft %1$s with %2$s needs a driver that offers OpenGL ES 3.2 or the GL_EXT_texture_buffer extension, and this device reports OpenGL ES %3$s. This combination was observed ending with "JVM exited with code -1" before drawing anything, so the launch is stopped here. Pick another renderer, or use Start anyway if you want to try.</string>
     <!-- Title of the launch block shown when the renderer's EGL library is not in this build of the app; %1$s is the renderer name -->
     <string name="preflight_renderer_library_missing_title">%1$s cannot start here</string>
     <!-- Body of the same block; %1$s is the renderer name, %2$s is the missing library file name -->

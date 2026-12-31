@@ -147,33 +147,27 @@ jobs:
             It is not affiliated with or endorsed by the upstream project. See NOTICE.md
             in the repository for what this fork changes.
 
-            What changed in 10.8.3:
-            - Minecraft 26.4's new renderer layer opens small hidden SDL windows to probe GL and Vulkan. The launcher was handing every SDL window the same single window, so a probe and the game window ended up as the same window and the probe failed. A hidden probe window now gets its own real window and its own GL profile, and the game's own window still reuses the primary window as before.
-            - Minecraft 26.x asks the JVM for three options from its own version file: --enable-native-access=ALL-UNNAMED, --add-exports java.base/jdk.internal.misc=ALL-UNNAMED and -XX:StackShadowPages=32. When a version is built on top of another version (Fabric, NeoForge, Quilt), only the base version's game arguments were merged, so those three were dropped. The base version's JVM arguments are merged now, so they reach the JVM.
-            - The oshi patch the launcher loads could not find its own stub class from inside the game, so crash reports came out with empty CPU, memory and operating system sections. That jar is on the launch classpath now.
-            - The launcher no longer asks the JVM to export a package of a module that does not exist, which is where the "Unknown module: net.fabricmc.loader.impl.launch.knot" line in the log came from.
-            - A version file that names an argument the launcher cannot fill (for example --clientId ${clientid}) no longer passes the placeholder through to the game.
-            - Several ways to die before the game starts are gone. A third-party account with a missing field, a missing FFMPEG path, a runtime of unknown architecture, a version with no version info, and an empty renderer list now each produce a message instead of a crash.
-            - The native GL bridge no longer crashes when POJAV_RENDERER is missing, and an unknown window API hint no longer aborts the process.
-            - The buffer-texture warning now appears for every renderer that declares OpenGL ES 3, MobileGlues included, not only for LTW.
+            What changed in 10.8.4:
+            - Renderer auto-selection no longer gives you a renderer that says it does not support your Minecraft version. If the renderer the launcher picked declares a maximum version below the one you are launching, the launcher now switches to one that declares support. If nothing supports it, you get told instead of starting a combination that is known to fail.
+            - The buffer-texture check now stops the launch before it starts instead of letting it crash. It names the Minecraft version, the renderer and what the device reports, and keeps a Start anyway button for anyone who wants to try. Versions that do not need buffer textures are not affected.
+            - The launch log now prints the graphics API decision: the setting, whether the version supports the option at all, the value found in options.txt before launch, what was written and what the game will therefore do. A new Auto choice leaves options.txt alone and lets the game decide. The default stays OpenGL, and versions that ignore the option are no longer written to.
+            - Every SDL window creation is logged with its title, size, flags and whether it was treated as a renderer probe window, so a log now shows what the new renderer layer asked for.
 
             What was verified, and what was not:
-            - Verified: this release is signed with the same key as 10.8.0 through 10.8.2, and its versionCode is 100803.
-            - Not verified: any of this on a phone. There was no device test. Every change here comes from reading the code and from the logs already sent, so 26.4 starting is still the thing we do not know.
+            - Verified: this release is signed with the same key as 10.8.0 through 10.8.3, and its versionCode is 100804.
+            - Verified on an emulator, not a phone: install, first run, component download, version list, game files, offline account, full launch command, JVM start, LWJGL check, cacio, MioLibPatcher and SDL hooks all completed, and the launch then stopped on that emulator's graphics limits (OpenGL ES 3.0, no buffer textures). Those limits are the emulator's, not a phone's.
+            - Not verified: Minecraft 26.4.1 reaching a game window on a real phone. That is still the thing we do not know.
 
-            ما تغيّر في 10.8.3:
-            - طبقة الريندر الجديدة في 26.4 تفتح شبابيك SDL مخفية صغيرة لتقيس GL وVulkan. المشغّل كان يرجّع كل نافذة SDL لنفس النافذة الواحدة، فالنافذة المخفية ونافذة اللعبة كانوا يبقوا نفس النافذة والقياس يفشل. النافذة المخفية دلوقتي بتاخد نافذتها الحقيقية وبروفايل GL الخاص بيها، ونافذة اللعبة نفسها بتفضل تعيد استخدام النافذة الأساسية زي الأول.
-            - ماينكرافت 26.x بتطلب من الـJVM ثلاث خيارات من ملف النسخة بتاعها: --enable-native-access=ALL-UNNAMED و--add-exports java.base/jdk.internal.misc=ALL-UNNAMED و-XX:StackShadowPages=32. لما النسخة تكون مبنية فوق نسخة تانية (Fabric أو NeoForge أو Quilt) كان بيتدمج وسائط اللعبة بس من النسخة الأساسية، فالتلاتة كانوا بيضيعوا. دلوقتي وسائط الـJVM بتاعة النسخة الأساسية بتتدمج كمان، فبتوصل للـJVM.
-            - باتش oshi اللي المشغّل بيحمّله ما كانش بيلاقي كلاس الـstub بتاعه من جوه اللعبة، فتقارير الكراش كانت بتطلع بقسم CPU وذاكرة ونظام تشغيل فاضي. الجار ده بقى على كلاس باث التشغيل.
-            - المشغّل بقى ما بيطلبش من الـJVM يصدّر باكدج لموديول مش موجود، وده كان مصدر سطر "Unknown module: net.fabricmc.loader.impl.launch.knot" في اللوج.
-            - ملف نسخة بيطلب وسيط المشغّل ما يعرفش يملاه (زي --clientId ${clientid}) بقى ما بيمرّرش النص الحرفي للعبة.
-            - كذا طريق للموت قبل ما اللعبة تبدأ اتشال. حساب طرف تالت فيه خانة ناقصة، ومسار FFMPEG ناقص، ورانتايم معمارية غير معروفة، ونسخة بدون معلومات نسخة، وقائمة ريندررات فاضية، كلهم بقوا بيطلّعوا رسالة بدل كراش.
-            - الجسر الأصلي بتاع GL بقى ما بينهارش لو POJAV_RENDERER ناقص، وإشارة API نافذة غير معروفة بقيت ما بتوقفش العملية.
-            - تحذير buffer texture بقى يظهر لكل ريندرر بيعلن OpenGL ES 3، بما فيهم MobileGlues، مش LTW بس.
+            ما تغيّر في 10.8.4:
+            - اختيار الريندرر التلقائي بقى ما يديكش ريندرر بيقول إنه ما بيدعمش إصدار ماينكرافت اللي بتشغله. لو الريندرر اللي المشغّل اختاره بيعلن إن أقصى إصدار أقل من اللي بتشغله، المشغّل بيحوّل لواحد بيعلن إنه بيدعمه. ولو مفيش حاجة بتدعمه، بتتقالك بدل ما تبدأ تركيبة معروف إنها بتفشل.
+            - فحص buffer texture بقى بيوقف التشغيل قبل ما يبدأ بدل ما يسيبها تنهار. بيقول إصدار ماينكرافت والريندرر واللي الجهاز بيقوله، وبيسيب زر "ابدأ على أي حال" لأي حد عايز يجرّب. الإصدارات اللي ما بتحتاجش buffer texture ما اتأثرتش.
+            - لوج التشغيل بقى بيطبع قرار الـgraphics API: الإعداد، وهل الإصدار بيدعم الخيار أصلاً، والقيمة اللي كانت في options.txt قبل التشغيل، واللي اتكتب، وبالتالي اللعبة هتعمل إيه. خيار Auto الجديد بيسيب options.txt زي ما هو ويسيب اللعبة تقرر. الافتراضي فضل OpenGL، والإصدارات اللي بتتجاهل الخيار ما بقاش بيتكتب فيها.
+            - كل إنشاء نافذة SDL بقى بيتسجل بعنوانها ومقاسها وأعلامها وهل اتعاملت كنافذة قياس للريندرر، فاللوج بقى بيوضّح طبقة الريندر الجديدة طلبت إيه.
 
             ما تم التحقق منه وما لم يتم:
-            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 حتى 10.8.2، وversionCode بتاعه 100803.
-            - لم يتم التحقق: أي من ده على هاتف. مفيش اختبار على جهاز. كل تغيير هنا جاي من قراءة الكود ومن اللوجات اللي وصلت، فبدء 26.4 هو اللي لسه ما نعرفهوش.
+            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 حتى 10.8.3، وversionCode بتاعه 100804.
+            - تم التحقق على محاكي، مش على هاتف: التثبيت وأول تشغيل وتنزيل المكوّنات وقائمة الإصدارات وملفات اللعبة والحساب المحلي وأمر التشغيل الكامل وبدء الـJVM وفحص LWJGL وcacio وMioLibPatcher وخطافات SDL كلها تمّت، وبعدها التشغيل وقف على حدود الجرافيكس بتاعة المحاكي (OpenGL ES 3.0، مفيش buffer textures). الحدود دي بتاعة المحاكي مش بتاعة هاتف.
+            - لم يتم التحقق: وصول ماينكرافت 26.4.1 لنافذة اللعبة على هاتف حقيقي. ده اللي لسه ما نعرفهوش.
 
             Which file do I need?
             - Pick your CPU architecture first; most modern phones are arm64-v8a.

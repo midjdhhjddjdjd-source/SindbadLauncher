@@ -146,7 +146,9 @@ object RendererPreflight {
         }
         // 26.x 起所有 ES3 渲染器（LTW、MobileGlues、Zink、VirGL 等）都要靠 buffer texture，
         // 以前这里只认 LTW 的 id，于是用 MobileGlues 跑 26.4 的人拿不到任何提示，
-        // 而 26.4 画不出来的正是这一类设备。仍然只是"说一次"，不拦启动。
+        // 而 26.4 画不出来的正是这一类设备。
+        // 设备实测：这种组合会走到 "JVM exited with code -1"，那是一个注定的崩溃被当成未知错误，
+        // 所以这里改成启动前就拦住，并给出"仍然启动"让想试的人自己试。
         if (required >= 3 &&
             belowBufferTextures &&
             !version.getVersionName().isLowerVer(BUFFER_TEXTURE_VERSION)
@@ -155,7 +157,7 @@ object RendererPreflight {
             val deviceLabel = reportedGlEs.ifBlank { "$detectedGlEs" }
             add(
                 Problem(
-                    level = Level.WARN,
+                    level = Level.BLOCK,
                     title = context.getString(R.string.preflight_buffer_textures_title),
                     message = context.getString(
                         R.string.preflight_buffer_textures_body,
@@ -163,10 +165,10 @@ object RendererPreflight {
                         renderer.getRendererName(),
                         deviceLabel,
                     ),
-                    logLine = "PREFLIGHT-WARN buffer-textures renderer=${renderer.getRendererId()} " +
+                    logLine = "PREFLIGHT-BLOCK buffer-textures renderer=${renderer.getRendererId()} " +
                             "version=${version.getVersionName()} device=ES$deviceLabel",
-                    //同一个版本配同一个渲染器只说一次，别每次启动都拦一下
-                    onceKey = "buffer-textures:${renderer.getRendererId()}:${version.getVersionName()}",
+                    //这一条每次都拦：它下面是注定的崩溃，不是可以忽略的提醒
+                    onceKey = null,
                 )
             )
         }
