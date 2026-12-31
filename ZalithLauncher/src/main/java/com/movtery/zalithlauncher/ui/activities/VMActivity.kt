@@ -788,7 +788,12 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         closeLaunchRecord(exitCode, isSignal)
         stopAllService()
         if (exitCode == Launcher.RESULT_CANCELLED) {
-            //启动前被取消：没有进程，没有崩溃，直接回到实例列表
+            //启动前被取消：没有进程，没有崩溃，回到启动器的实例列表
+            startActivity(
+                Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+            )
             finish()
             return
         }

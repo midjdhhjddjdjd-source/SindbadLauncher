@@ -306,6 +306,12 @@ class GameLaunchFlow(scope: CoroutineScope) {
                             .build()
                     )
                 }
+                //启动前检查：在游戏画面打开之前问清楚，不通过就不开这个画面
+                val preflightProceed = (context as? android.app.Activity)?.let { activity ->
+                    LaunchPreflight.run(activity, version)
+                } ?: true
+                if (!preflightProceed) throw LaunchRendererDeclined()
+
                 runGame(context, version, account)
                 exitActivity()
             }

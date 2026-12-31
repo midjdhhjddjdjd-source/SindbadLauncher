@@ -197,44 +197,13 @@ class GameLauncher(
             javaRuntime = javaRuntime,
         )
 
-        // 启动前把注定画不出来的情况说清楚，别让用户对着黑屏猜
-        if (Renderers.isCurrentRendererValid()) {
-            val problems = RendererPreflight.check(
-                context = activity,
-                renderer = Renderers.getCurrentRenderer(),
-                version = version,
-                detectedGlEs = getDetectedVersion(),
+        // 画不出来的那些情况已经在启动流程里、游戏画面打开之前问过了（LaunchPreflight），
+        // 这里只留一行，方便对照日志
+        Renderers.getCurrentRendererOrNull()?.let { renderer ->
+            appendInfo(
+                "PREFLIGHT-CHECKED renderer=${renderer.getRendererId()} needs=ES${renderer.requiredGlEs} " +
+                        "device=ES${getDetectedVersion()} version=${version.getVersionName()}"
             )
-            problems.forEach { problem -> appendInfo(problem.logLine) }
-            if (problems.isEmpty()) {
-                appendInfo(
-                    "PREFLIGHT-OK renderer=${Renderers.getCurrentRenderer().getRendererId()} " +
-                            "needs=ES${Renderers.getCurrentRenderer().requiredGlEs} " +
-                            "device=ES${getDetectedVersion()} version=${version.getVersionName()}"
-                )
-            }
-            //缺库这一类没有“仍然启动”可给：继续也只会停在渲染器里，说清楚就到此为止
-            val fatal = problems.firstOrNull { it.level == RendererPreflight.Level.FATAL }
-            if (fatal != null) {
-                showFatalPreflight(fatal)
-                return Launcher.RESULT_CANCELLED
-            }
-            val blocking = problems.firstOrNull { it.level == RendererPreflight.Level.BLOCK }
-            if (blocking != null) {
-                val proceed = showPreflightDialog(blocking, problems.size > 1)
-                if (!proceed) return Launcher.RESULT_CANCELLED
-            } else {
-                //不拦的那些也要有说出口的机会：一次就够，同一个版本配同一个渲染器只弹一次
-                val advisory = problems.firstOrNull { problem ->
-                    problem.onceKey?.let { RendererPreflight.shouldShowOnce(activity, it) } == true
-                }
-                val advisoryKey = advisory?.onceKey
-                if (advisory != null && advisoryKey != null) {
-                    RendererPreflight.markShownOnce(activity, advisoryKey)
-                    val proceed = showPreflightDialog(advisory, problems.size > 1)
-                    if (!proceed) return Launcher.RESULT_CANCELLED
-                }
-            }
         }
 
         // 启动前清点这个版本要用的资产。缺文件时游戏自己在运行中下载，失败抛的是
@@ -1028,7 +997,7 @@ private const val EGL_OPENGL_ES_BIT: Int = 0x0001
 private const val EGL_OPENGL_ES2_BIT: Int = 0x0004
 private const val EGL_OPENGL_ES3_BIT_KHR: Int = 0x0040
 
-private fun getDetectedVersion(): Int {
+internal fun getDetectedVersion(): Int {
     val egl = EGLContext.getEGL() as EGL10
     val display = egl.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY)
     val numConfigs = IntArray(1)
