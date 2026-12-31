@@ -524,6 +524,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RunningGameSurfaces.register(this)
         noteWeaverViewModel.attach(this)
 
         //初始化物理鼠标连接检查器
@@ -994,6 +995,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     }
 
     override fun onDestroy() {
+        RunningGameSurfaces.unregister(this)
         ScreenRecorder.stop(this)
         DiscordPresence.stop()
         //没有走正常退出流程也要收尾，否则这一局会被下一次启动当成崩溃
@@ -1382,6 +1384,35 @@ private fun InputMagnifierContent(
             }
         }
     }
+}
+
+/**
+ * 还活着的游戏画面。
+ *
+ * 启动前要用它把上一次留下的界面收掉：崩溃退出的那一次，activity 可能还留在任务栈里，
+ * 等对话框一关就跑到前面来，看起来像"换了渲染器却启动了旧游戏"。
+ */
+object RunningGameSurfaces {
+    private val activities: MutableSet<android.app.Activity> =
+        java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
+    fun register(activity: android.app.Activity) {
+        activities.add(activity)
+    }
+
+    fun unregister(activity: android.app.Activity) {
+        activities.remove(activity)
+    }
+
+    /** 把所有还开着的游戏画面关掉（主线程调用） */
+    fun finishAll() {
+        activities.toList().forEach { activity ->
+            runCatching { activity.finish() }
+        }
+    }
+
+    /** 还有游戏画面开着吗 */
+    fun any(): Boolean = activities.isNotEmpty()
 }
 
 /**

@@ -56,6 +56,7 @@ import com.movtery.zalithlauncher.game.version.installed.utils.isLowerVer
 import com.movtery.zalithlauncher.game.version.mod.AllModReader
 import com.movtery.zalithlauncher.game.version.mod.isEnabled
 import com.movtery.zalithlauncher.game.versioninfo.models.GameManifest
+import com.movtery.zalithlauncher.ui.activities.RunningGameSurfaces
 import com.movtery.zalithlauncher.ui.activities.runGame
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.GSON
@@ -84,6 +85,11 @@ private class LaunchCheckFailed(
 private class LaunchRendererDeclined : RuntimeException("Launch declined at renderer compatibility check")
 
 private class LaunchModsDeclined : RuntimeException("Launch declined at mod compatibility check")
+
+/** 用户在启动前的对话框里换了渲染器：这次尝试作废，整条流程从头再来 */
+private class LaunchPreflightSwitch(
+    val renderer: RendererInterface
+) : RuntimeException("Renderer switched at the pre-launch check: ${renderer.getRendererName()}")
 
 
 /**
@@ -123,6 +129,49 @@ class GameLaunchFlow(scope: CoroutineScope) {
             return
         }
 
+        if (AccountsManager.currentAccountFlow.value == null) return
+
+        startAttempt(
+            attempt = 1,
+            allowSwitch = true,
+            context = context,
+            version = version,
+            skipAccountRefresh = skipAccountRefresh,
+            exitActivity = exitActivity,
+            ensureVulkanSupported = ensureVulkanSupported,
+            onRendererUnsupported = onRendererUnsupported,
+            onModsIncompatible = onModsIncompatible,
+            onRendererDeclined = onRendererDeclined,
+            onReloginRequired = onReloginRequired,
+            onRefreshFailed = onRefreshFailed,
+            onComplete = onComplete,
+            onError = onError,
+        )
+    }
+
+    /**
+     * 走一遍完整的启动流程。
+     *
+     * 用户在启动前的对话框里换了渲染器时，这一次尝试整个作废（[LaunchPreflightSwitch]），
+     * 然后用新渲染器从头再走一遍：新的一次尝试自己重新读渲染器、重新拼参数，
+     * 而不是在已经准备好的流程中间改主意。只重来一次，第二次不再提供"换渲染器"。
+     */
+    private fun startAttempt(
+        attempt: Int,
+        allowSwitch: Boolean,
+        context: Context,
+        version: Version,
+        skipAccountRefresh: Boolean,
+        exitActivity: () -> Unit,
+        ensureVulkanSupported: suspend (String?, VulkanCheckRequest) -> Boolean,
+        onRendererUnsupported: suspend (RendererInterface, Version) -> Boolean,
+        onModsIncompatible: suspend (List<ModCompatibilityCheck.Finding>, Version) -> Boolean,
+        onRendererDeclined: () -> Unit,
+        onReloginRequired: (Account) -> Unit,
+        onRefreshFailed: (Account, Throwable) -> Unit,
+        onComplete: () -> Unit,
+        onError: (ErrorViewModel.ThrowableMessage) -> Unit,
+    ) {
         val account = AccountsManager.currentAccountFlow.value ?: return
         var errorReported = false
         val handleError: (ErrorViewModel.ThrowableMessage) -> Unit = { message ->
@@ -145,6 +194,8 @@ class GameLaunchFlow(scope: CoroutineScope) {
                             ensureVulkanSupported = ensureVulkanSupported,
                             onRendererUnsupported = onRendererUnsupported,
                             onModsIncompatible = onModsIncompatible,
+                            attempt = attempt,
+                            allowSwitch = allowSwitch,
                             onError = handleError
                         )
                     )
@@ -153,6 +204,38 @@ class GameLaunchFlow(scope: CoroutineScope) {
             onComplete = onComplete,
             onError = { th ->
                 when (th) {
+                    is LaunchPreflightSwitch -> {
+                        if (attempt >= 2) {
+                            //第二次还是过不去：不再换渲染器，回到实例列表
+                            Logger.warning(
+                                "GameLaunchFlow",
+                                "The second attempt stopped at the pre-launch check too, giving up"
+                            )
+                            onRendererDeclined()
+                        } else {
+                            Logger.warning(
+                                "GameLaunchFlow",
+                                "Restarting the launch from the top with " +
+                                        "${th.renderer.getRendererName()}"
+                            )
+                            startAttempt(
+                                attempt = attempt + 1,
+                                allowSwitch = false,
+                                context = context,
+                                version = version,
+                                skipAccountRefresh = skipAccountRefresh,
+                                exitActivity = exitActivity,
+                                ensureVulkanSupported = ensureVulkanSupported,
+                                onRendererUnsupported = onRendererUnsupported,
+                                onModsIncompatible = onModsIncompatible,
+                                onRendererDeclined = onRendererDeclined,
+                                onReloginRequired = onReloginRequired,
+                                onRefreshFailed = onRefreshFailed,
+                                onComplete = onComplete,
+                                onError = onError,
+                            )
+                        }
+                    }
                     is LaunchReloginRequired -> onReloginRequired(th.account)
                     is LaunchCheckFailed -> onRefreshFailed(th.account, th.cause ?: th)
                     is LaunchRendererDeclined -> onRendererDeclined()
@@ -184,6 +267,8 @@ class GameLaunchFlow(scope: CoroutineScope) {
         ensureVulkanSupported: suspend (String?, VulkanCheckRequest) -> Boolean,
         onRendererUnsupported: suspend (RendererInterface, Version) -> Boolean,
         onModsIncompatible: suspend (List<ModCompatibilityCheck.Finding>, Version) -> Boolean,
+        attempt: Int,
+        allowSwitch: Boolean,
         onError: (ErrorViewModel.ThrowableMessage) -> Unit
     ): TaskFlowExecutor.TaskPhase {
         //检查是否联网，根据这个条件决定是否校验账号
@@ -195,6 +280,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
 
         return buildPhase {
             var launchManifest: GameManifest? = null
+            var preflightPassed = false
 
             //决策层：在游戏窗口打开之前看一遍这个版本的记录，最多改一个设置。
             //开关默认关着；它自己的任何失败都不该挡住启动，所以整个包在 runCatching 里
@@ -247,6 +333,11 @@ class GameLaunchFlow(scope: CoroutineScope) {
                         Logger.warning("GameLaunchFlow", "The graphics policy skipped this launch", it)
                     }
 
+                //先把这次用哪个渲染器定下来，再拿它去做兼容性检查：
+                //对话框里说的、检查的对象、真正启动用的，必须是同一个渲染器
+                runCatching { LaunchPreflight.resolve(version) }
+                    .onFailure { Logger.warning("GameLaunchFlow", "Renderer resolution failed", it) }
+
                 val patchedManifest = checkMods(version)
                 val modFindings = ModCompatibilityCheck.check(context, version)
                 if (modFindings.isNotEmpty() && !onModsIncompatible(modFindings, version)) {
@@ -274,6 +365,35 @@ class GameLaunchFlow(scope: CoroutineScope) {
                     )
                     libDownloader.schedule(task)
                     libDownloader.download(task)
+                }
+            }
+
+            //启动前检查：渲染器和它的能力检查都在这里过一遍。
+            //在它通过之前，不会有任何进程，也不会有任何游戏界面。
+            addTask(
+                icon = R.drawable.ic_checkroom,
+                title = androidText(R.string.launch_preflight_title),
+                dispatcher = Dispatchers.Main
+            ) {
+                //上一次崩溃留下的游戏界面如果还开着，先收掉：否则对话框一关，
+                //它就会跑到前面来，看起来像"换了渲染器却启动了旧游戏"
+                if (RunningGameSurfaces.any()) {
+                    Logger.warning(
+                        "GameLaunchFlow",
+                        "Closing a game surface left over from an earlier attempt"
+                    )
+                    RunningGameSurfaces.finishAll()
+                }
+                val activity = context as? android.app.Activity
+                if (activity == null) {
+                    //没有界面就没法问用户，只能照旧启动
+                    preflightPassed = true
+                    return@addTask
+                }
+                when (val outcome = LaunchPreflight.run(activity, version, allowSwitch = allowSwitch)) {
+                    is LaunchPreflight.Outcome.Proceed -> preflightPassed = true
+                    is LaunchPreflight.Outcome.Cancelled -> throw LaunchRendererDeclined()
+                    is LaunchPreflight.Outcome.Switch -> throw LaunchPreflightSwitch(outcome.renderer)
                 }
             }
 
@@ -306,11 +426,8 @@ class GameLaunchFlow(scope: CoroutineScope) {
                             .build()
                     )
                 }
-                //启动前检查：在游戏画面打开之前问清楚，不通过就不开这个画面
-                val preflightProceed = (context as? android.app.Activity)?.let { activity ->
-                    LaunchPreflight.run(activity, version)
-                } ?: true
-                if (!preflightProceed) throw LaunchRendererDeclined()
+                //检查没通过就绝不打开游戏画面，也不会有进程
+                if (!preflightPassed) throw LaunchRendererDeclined()
 
                 runGame(context, version, account)
                 exitActivity()
@@ -430,24 +547,8 @@ class GameLaunchFlow(scope: CoroutineScope) {
 
         if (!unsupportedMin && !unsupportedMax) return
 
-        //自动选中的渲染器自己声明不支持这个版本时，换一个声明支持的：
-        //把已知不兼容的渲染器推给用户，等于让启动注定失败。
-        //用户亲手钉住这个版本的渲染器时不换，只照旧提醒他。
-        val pinnedByUser = RendererSelection.isPinnedByUser(version)
-        if (!pinnedByUser) {
-            val replacement = RendererSelection.findCompatible(version, mcVer)
-            if (replacement != null && replacement.getUniqueIdentifier() != renderer.getUniqueIdentifier()) {
-                Renderers.setCurrentRenderer(replacement.getUniqueIdentifier())
-                Logger.warning(
-                    "GameLaunchFlow",
-                    "Renderer ${renderer.getRendererName()} declares no support for $mcVer " +
-                            "(range ${loaded.getMinMCVersion() ?: "any"}..${loaded.getMaxMCVersion() ?: "any"}), " +
-                            "using ${replacement.getRendererName()} instead"
-                )
-                return
-            }
-        }
-
+        //自动换渲染器已经在 LaunchPreflight.resolve 里做过了，这里只处理剩下的情况：
+        //用户亲手钉住的渲染器声明不支持这个版本，提醒他，让他自己决定。
         if (!onRendererUnsupported(renderer, version)) {
             throw LaunchRendererDeclined()
         }

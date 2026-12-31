@@ -52,6 +52,13 @@ object RendererAutoFallback {
     }
 
     /**
+     * 用户自己选过渲染器了，之前自动挑的标记作废
+     */
+    fun forgetAutoPick() {
+        runCatching { launcherMMKV().removeValueForKey(AUTO_PICKED_KEY) }
+    }
+
+    /**
      * 当前在用的渲染器是不是启动器自己挑的那个
      */
     fun isAutoPicked(uniqueIdentifier: String): Boolean {

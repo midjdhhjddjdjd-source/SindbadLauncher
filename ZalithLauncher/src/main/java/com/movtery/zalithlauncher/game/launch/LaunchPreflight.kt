@@ -9,8 +9,8 @@
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- * See the GNU General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
@@ -42,23 +42,51 @@ private const val TAG = "LaunchPreflight"
  * 启动前的检查，跑在游戏画面打开之前。
  *
  * 顺序是固定的：先把渲染器定下来（自动选择不能停在一个声明不支持这个版本的渲染器上），
- * 再拿这个渲染器去做能力检查。这样对话框里说的是真正会启动的那个渲染器，
- * 而"换一个渲染器"也不需要在一个已经准备好参数的启动流程中间改主意。
+ * 再拿这个渲染器去做能力检查，检查全过了才允许打开游戏画面。
  *
- * 返回 true 表示继续启动，false 表示用户放弃：调用方回到实例列表，不打开游戏画面。
+ * 这里只做决定，不动手启动。用户选"换一个渲染器"时，这次尝试整个作废，
+ * 调用方从流程最前面重新来一遍：新的尝试会自己重新读渲染器、重新拼参数。
  */
 object LaunchPreflight {
 
+    /** 一次启动前检查的结果 */
+    sealed interface Outcome {
+        /** 检查过了，可以启动 */
+        data object Proceed : Outcome
+        /** 用户放弃这次启动 */
+        data object Cancelled : Outcome
+        /** 用户选了另一个渲染器：这次尝试作废，从流程最前面重来 */
+        data class Switch(val renderer: RendererInterface) : Outcome
+    }
+
     private enum class Choice { PROCEED, SWITCH, CANCEL }
 
-    suspend fun run(activity: Activity, version: Version): Boolean {
+    /**
+     * @param allowSwitch 还允不允许用户在对话框里换渲染器。第二次尝试不再给这个按钮，
+     *                    免得在两个都不合适的渲染器之间来回跳。
+     */
+    suspend fun run(activity: Activity, version: Version, allowSwitch: Boolean = true): Outcome {
         resolveRenderer(version)
-        return check(activity, version, allowSwitch = true)
+        val renderer = Renderers.getCurrentRendererOrNull() ?: return Outcome.Proceed
+        LoggerBridge.appendInfo(
+            "PREFLIGHT-RESOLVED renderer=${renderer.getRendererId()} (${renderer.getRendererName()}) " +
+                    "version=${version.getVersionName()} " +
+                    "switch=${if (allowSwitch) "offered" else "not offered"}"
+        )
+        return check(activity, version, allowSwitch)
+    }
+
+    /**
+     * 只定渲染器，不弹任何东西。启动流程在环境检查那一步先调它，
+     * 这样后面的兼容性检查、对话框、真正的启动用的是同一个渲染器。
+     */
+    fun resolve(version: Version) {
+        resolveRenderer(version)
     }
 
     /**
      * 自动选择（或者上一次启动器自己写下的选择）声明不支持这个版本时，换一个声明支持的。
-     * 用户亲手钉住的渲染器不动。
+     * 用户亲手钉住的渲染器不动。挑完写回这个版本的配置，下一次不用重新猜。
      */
     private fun resolveRenderer(version: Version) {
         val current = Renderers.getCurrentRendererOrNull() ?: return
@@ -80,6 +108,7 @@ object LaunchPreflight {
 
         runCatching { Renderers.setCurrentRenderer(replacement.getUniqueIdentifier()) }
             .onSuccess {
+                RendererSelection.rememberAutomaticChoice(version, replacement.getUniqueIdentifier())
                 val line = "PREFLIGHT-RENDERER ${current.getRendererName()} declares no support for " +
                         "$mcVersion (${min ?: "any"}..${max ?: "any"}), using ${replacement.getRendererName()}"
                 Logger.warning(TAG, line)
@@ -88,8 +117,8 @@ object LaunchPreflight {
             .onFailure { Logger.warning(TAG, "Failed to switch to a supported renderer", it) }
     }
 
-    private suspend fun check(activity: Activity, version: Version, allowSwitch: Boolean): Boolean {
-        val renderer = Renderers.getCurrentRendererOrNull() ?: return true
+    private suspend fun check(activity: Activity, version: Version, allowSwitch: Boolean): Outcome {
+        val renderer = Renderers.getCurrentRendererOrNull() ?: return Outcome.Proceed
         val detectedGlEs = getDetectedVersion()
         val problems = RendererPreflight.check(
             context = activity,
@@ -102,33 +131,41 @@ object LaunchPreflight {
         val fatal = problems.firstOrNull { it.level == RendererPreflight.Level.FATAL }
         if (fatal != null) {
             showFatal(activity, fatal)
-            return false
+            return Outcome.Cancelled
         }
 
         val blocking = problems.firstOrNull { it.level == RendererPreflight.Level.BLOCK }
         if (blocking != null) {
-            val choice = showBlocking(activity, blocking, problems.size > 1)
+            val suggestion = blocking.suggestedRenderer
+            val offerSwitch = allowSwitch && suggestion != null
+            val choice = showBlocking(
+                activity = activity,
+                problem = blocking,
+                hasMore = problems.size > 1,
+                offerSwitch = offerSwitch
+            )
             return when (choice) {
-                Choice.PROCEED -> true
-                Choice.CANCEL -> false
+                Choice.PROCEED -> Outcome.Proceed
+                Choice.CANCEL -> Outcome.Cancelled
                 Choice.SWITCH -> {
-                    val suggestion = blocking.suggestedRenderer
                     if (suggestion == null || !allowSwitch) {
-                        false
+                        Outcome.Cancelled
                     } else {
                         val switched = runCatching {
                             Renderers.setCurrentRenderer(suggestion.getUniqueIdentifier())
                         }.isSuccess
                         if (!switched) {
                             Logger.warning(TAG, "Failed to switch to the suggested renderer")
-                            false
+                            Outcome.Cancelled
                         } else {
+                            //用户自己选的：写进这个版本的配置，后面的自动选择不会再换掉它
+                            RendererSelection.rememberUserChoice(version, suggestion.getUniqueIdentifier())
+                            //这一行必须在新的一次尝试开始之前落下，日志里才看得出因果
                             LoggerBridge.appendInfo(
                                 "PREFLIGHT-SWITCH renderer=${suggestion.getRendererId()} " +
-                                        "(${suggestion.getRendererName()})"
+                                        "(${suggestion.getRendererName()}), restarting the launch from the top"
                             )
-                            //换过之后按新渲染器重新检查一次，不再给第二次换的机会
-                            check(activity, version, allowSwitch = false)
+                            Outcome.Switch(suggestion)
                         }
                     }
                 }
@@ -141,15 +178,16 @@ object LaunchPreflight {
         val advisoryKey = advisory?.onceKey
         if (advisory != null && advisoryKey != null) {
             RendererPreflight.markShownOnce(activity, advisoryKey)
-            return showAdvisory(activity, advisory, problems.size > 1)
+            return if (showAdvisory(activity, advisory, problems.size > 1)) Outcome.Proceed else Outcome.Cancelled
         }
-        return true
+        return Outcome.Proceed
     }
 
     private suspend fun showBlocking(
         activity: Activity,
         problem: RendererPreflight.Problem,
         hasMore: Boolean,
+        offerSwitch: Boolean,
     ): Choice = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { continuation ->
             val builder = MaterialAlertDialogBuilder(activity)
@@ -163,12 +201,14 @@ object LaunchPreflight {
                     dialog.dismiss()
                     if (continuation.isActive) continuation.resume(Choice.CANCEL)
                 }
-            problem.suggestedRenderer?.let { suggestion ->
-                builder.setNeutralButton(
-                    activity.getString(R.string.preflight_switch_renderer, suggestion.getRendererName())
-                ) { dialog, _ ->
-                    dialog.dismiss()
-                    if (continuation.isActive) continuation.resume(Choice.SWITCH)
+            if (offerSwitch) {
+                problem.suggestedRenderer?.let { suggestion ->
+                    builder.setNeutralButton(
+                        activity.getString(R.string.preflight_switch_renderer, suggestion.getRendererName())
+                    ) { dialog, _ ->
+                        dialog.dismiss()
+                        if (continuation.isActive) continuation.resume(Choice.SWITCH)
+                    }
                 }
             }
             builder.setCancelable(false).showThemed()

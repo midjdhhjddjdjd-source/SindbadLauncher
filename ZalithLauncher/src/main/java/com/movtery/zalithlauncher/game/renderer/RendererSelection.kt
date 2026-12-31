@@ -49,6 +49,39 @@ object RendererSelection {
     }
 
     /**
+     * 把启动器自己挑的渲染器写进这个版本的配置，并记成"自动挑的"。
+     * 写进去是为了下一次启动不用重新猜；记成自动的，是为了不把它当成用户的选择。
+     */
+    fun rememberAutomaticChoice(version: Version, uniqueIdentifier: String) {
+        runCatching {
+            val config = version.getVersionConfig()
+            config.renderer = uniqueIdentifier
+            config.save()
+        }
+        runCatching { launcherMMKV().putString(LAST_AUTOMATIC_RENDERER_KEY, uniqueIdentifier) }
+        RendererAutoFallback.rememberAutoPick(uniqueIdentifier)
+    }
+
+    /**
+     * 用户在启动前的对话框里亲手选了渲染器：写进版本配置，并且从这一刻起算用户的选择，
+     * 后面的自动选择不会再把它换掉。
+     */
+    fun rememberUserChoice(version: Version, uniqueIdentifier: String) {
+        runCatching {
+            val config = version.getVersionConfig()
+            config.renderer = uniqueIdentifier
+            config.save()
+        }
+        runCatching {
+            val mmkv = launcherMMKV()
+            if (mmkv.getString(LAST_AUTOMATIC_RENDERER_KEY, null) == uniqueIdentifier) {
+                mmkv.removeValueForKey(LAST_AUTOMATIC_RENDERER_KEY)
+            }
+        }
+        RendererAutoFallback.forgetAutoPick()
+    }
+
+    /**
      * 当前构建里第一个声明支持这个版本的渲染器，找不到返回 null。
      * @param excludeIdentifier 跳过这个唯一标识（通常是当前选中的那个）
      */
