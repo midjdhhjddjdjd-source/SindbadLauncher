@@ -379,9 +379,10 @@ androidComponents {
                                     val target = File(abiDir, "libspirv-cross.so")
                                     if (target.isFile) return@nativesDirLoop
                                     val entry = "jni/${abiDir.name}/libspirv-cross-c-shared.so"
-                                    val bytes = runCatching {
-                                        java.util.zip.ZipFile(spirvCrossAar).use { zip ->
-                                            zip.getEntry(entry)?.let { zip.getInputStream(it).readBytes() }
+                                    val bytes: ByteArray? = runCatching {
+                                        ZipFile(spirvCrossAar).use { zip ->
+                                            val ze = zip.getEntry(entry)
+                                            if (ze == null) null else zip.getInputStream(ze).use { it.readBytes() }
                                         }
                                     }.getOrNull()
                                     if (bytes == null) {
