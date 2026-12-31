@@ -576,6 +576,12 @@ class GameLauncher(
         renderer?.getRendererSummary()?.let { summary ->
             appendInfo("Renderer Summary: $summary")
         }
+        val graphicsDecision = GraphicsApiChoice.decide(
+            version = version,
+            clientJar = version.getClientJar(),
+            existing = MCOptions.peek(version, GraphicsApiChoice.OPTION_KEY)
+        )
+        GraphicsApiChoice.describe(graphicsDecision).forEach { appendInfo(it) }
         appendInfo("Selected Minecraft version: ${version.getVersionName()}")
         appendInfo("Minecraft Info: $mcInfo")
         appendInfo("Game Path: ${version.getGameDir().absolutePath} (Isolation: ${version.isIsolation()})")

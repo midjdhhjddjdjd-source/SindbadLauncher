@@ -418,7 +418,10 @@ enum class GraphicsApi(
     DEFAULT_OPENGL(OPENGL.displayName, OPENGL.option),
     /** 强制切换到Vulkan，覆盖游戏原有设定 */
     @SerializedName("VULKAN")
-    VULKAN("Vulkan", "\"vulkan\"")
+    VULKAN("Vulkan", "\"vulkan\""),
+    /** 完全不动 options.txt，由游戏自己决定用哪个后端 */
+    @SerializedName("AUTO")
+    AUTO("Auto (game decides)", "")
 }
 
 private fun getSettingStateNotNull(type: SettingState?) = type ?: SettingState.FOLLOW_GLOBAL

@@ -146,6 +146,21 @@ object MCOptions {
 
     private fun getOptionsFile() = File(version.getGameDir(), "options.txt")
 
+    /**
+     * 直接读 options.txt 里的一个键，不依赖 setup。
+     * 启动信息阶段（MCOptions 还没 setup）用它报告启动前的原值。
+     */
+    fun peek(version: Version, key: String): String? = runCatching {
+        File(version.getGameDir(), "options.txt")
+            .takeIf { it.isFile }
+            ?.readLines()
+            ?.firstNotNullOfOrNull { line ->
+                line.indexOf(':').takeIf { it > 0 }?.let { idx ->
+                    if (line.substring(0, idx) == key) line.substring(idx + 1) else null
+                }
+            }
+    }.getOrNull()
+
     private fun setupFileObserver() {
         fileObserver?.stopWatching()
         fileObserver = createPlatformFileObserver().apply {
