@@ -153,6 +153,7 @@ jobs:
             - "Switch to ..." in that dialog now restarts the launch with the new renderer's own configuration, instead of continuing a launch that was prepared for the previous renderer. It ends in a launch or a clear message, never a launcher crash.
             - "Go back" now returns to your instance list inside the launcher, with the instance still there to configure. Before, it dropped you on the home screen.
             - Everything from 10.8.4 and 10.8.5 is included: the buffer-texture stop, the renderer compatibility switch, the graphics API log with the Auto option, the per-window SDL log lines, and the cancelled-launch result.
+            - The LWJGL native set now carries libspirv-cross.so in every ABI. Minecraft 26.4's renderer loads that library by that exact name to validate its shaders, and we only shipped the same library under a different name, so the load would have failed the way the missing libffi symbols did.
 
             What was verified, and what was not:
             - Verified: this release is signed with the same key as 10.8.0 through 10.8.5, and its versionCode is 100806.
@@ -165,6 +166,7 @@ jobs:
             - زر "بدّل إلى ..." بقى يعيد التشغيل بإعدادات الريندرر الجديد نفسه، بدل ما يكمّل تشغيل كان متجهّز للريندرر القديم. بينتهي بتشغيل أو برسالة واضحة، مش بكراش للمشغّل.
             - "رجوع" بقى يرجّعك لقائمة الإصدارات جوه المشغّل، والإصدار موجود تقدر تظبطه. قبل كده كان بيرميك على الشاشة الرئيسية للأندرويد.
             - كل اللي في 10.8.4 و10.8.5 موجود: وقفة buffer texture، وتبديل الريندرر، وتقرير graphics API مع خيار Auto، وسطوح SDL لكل نافذة، ونتيجة الإلغاء.
+            - مجموعة مكتبات LWJGL بقت بتحتوي libspirv-cross.so في كل معمارية. ريندرر ماينكرافت 26.4 بيحمّل المكتبة دي بالاسم ده بالظبط عشان يتحقق من الشيدرز، وإحنا كنا بنشحن نفس المكتبة باسم تاني، فالتحميل كان هيفشل بنفس طريقة رموز libffi الناقصة.
 
             ما تم التحقق منه وما لم يتم:
             - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 حتى 10.8.5، وversionCode بتاعه 100806.

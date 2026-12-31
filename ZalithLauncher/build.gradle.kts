@@ -7,6 +7,35 @@ import java.security.MessageDigest
 import java.util.*
 import java.util.zip.ZipFile
 
+/**
+ * 把 ELF 里的一个字符串（这里用 SONAME）原地改短，用 NUL 补齐。
+ * 长度不能变长：字符串表大小和所有偏移都保持不变，所以这样改是安全的。
+ */
+fun rewriteElfString(input: ByteArray, oldName: String, newName: String): ByteArray {
+    require(newName.length <= oldName.length) { "the new name must not be longer than the old one" }
+    val needle = oldName.toByteArray(Charsets.US_ASCII)
+    val replacement = newName.toByteArray(Charsets.US_ASCII)
+    var i = 0
+    while (i <= input.size - needle.size) {
+        var match = true
+        for (j in needle.indices) {
+            if (input[i + j] != needle[j]) {
+                match = false
+                break
+            }
+        }
+        if (match) {
+            for (j in replacement.indices) input[i + j] = replacement[j]
+            for (j in replacement.size until needle.size) input[i + j] = 0
+            i += needle.size
+        } else {
+            i++
+        }
+    }
+    return input
+}
+
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -337,6 +366,39 @@ androidComponents {
                                 }
                             }
                         }
+                        // LWJGL 的 spvc 模块按名字 "spirv-cross" 加载库，也就是 libspirv-cross.so。
+                        // 我们只装了 libspirv-cross-c-shared.so，LWJGL 永远不会去找这个名字，
+                        // 于是 org.lwjgl.util.spvc.Spvc 一被用到就 "Failed to locate library"。
+                        // 从我们自己的 spirv-cross AAR 取同 ABI 的那份，改名并把 SONAME 一起改成
+                        // libspirv-cross.so，保证 dlopen 的名字和库自己的 soname 是同一个。
+                        val spirvCrossAar = File(projectDir, "libs/spirv-cross-natives.aar")
+                        if (spirvCrossAar.isFile) {
+                            File(assetsDir, "app_runtime/lwjgl").listFiles()?.forEach { lwjglDir ->
+                                File(lwjglDir, "natives").listFiles()?.forEach nativesDirLoop@{ abiDir ->
+                                    if (!abiDir.isDirectory) return@nativesDirLoop
+                                    val target = File(abiDir, "libspirv-cross.so")
+                                    if (target.isFile) return@nativesDirLoop
+                                    val entry = "jni/${abiDir.name}/libspirv-cross-c-shared.so"
+                                    val bytes = runCatching {
+                                        java.util.zip.ZipFile(spirvCrossAar).use { zip ->
+                                            zip.getEntry(entry)?.let { zip.getInputStream(it).readBytes() }
+                                        }
+                                    }.getOrNull()
+                                    if (bytes == null) {
+                                        logger.lifecycle("[$tag] no spirv-cross for ${abiDir.name} in the AAR")
+                                        return@nativesDirLoop
+                                    }
+                                    val patched = rewriteElfString(
+                                        bytes,
+                                        "libspirv-cross-c-shared.so",
+                                        "libspirv-cross.so"
+                                    )
+                                    target.writeBytes(patched)
+                                    logger.lifecycle("[$tag] added ${target.absolutePath} (soname libspirv-cross.so)")
+                                }
+                            }
+                        }
+
                         if (!bundledRuntimes) {
                             //轻量版不带 LWJGL 3.3.3：它按需下载，清单在 assets/lwjgl-packs.txt
                             val lwjgl333 = File(assetsDir, "app_runtime/lwjgl/3.3.3")
