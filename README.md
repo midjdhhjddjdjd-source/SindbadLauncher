@@ -1,5 +1,10 @@
 # Sindbad Launcher
 
+> **This repository is archived.** Sindbad Launcher 10.8.11 is the last release on this line. Development continues in [SindbadLauncher-Next](https://github.com/midjdhhjddjdjd-source/SindbadLauncher-Next), the same project under the same name, rebuilt from scratch with a new interface. Every APK on this releases page still downloads and still works.
+>
+> **هذا المستودع مؤرشف.** الإصدار 10.8.11 هو آخر إصدار على هذا الخط. التطوير مستمر في [SindbadLauncher-Next](https://github.com/midjdhhjddjdjd-source/SindbadLauncher-Next)، نفس المشروع بنفس الاسم، مكتوب من جديد بواجهة جديدة. كل ملفات APK في صفحة الإصدارات ما زالت تُحمَّل وتعمل.
+
+
 **Minecraft: Java Edition on Android** — an open-source launcher, in full Arabic, tuned for 3 GB phones.
 
 [Download the latest release](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases/latest) · [All releases](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/releases) · [Report a bug](https://github.com/midjdhhjddjdjd-source/SindbadLauncher/issues) · [العربية](#العربية)
