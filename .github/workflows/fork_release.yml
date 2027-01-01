@@ -148,6 +148,7 @@ jobs:
             in the repository for what this fork changes.
 
             What changed in 10.8.10:
+            - A launch that stops before the game draws a single frame no longer shows the "JVM exited with code -1" crash screen. It returns to your instance list with a message, because a launch that never drew anything is a failed start, not a game crash.
             - The pre-launch check's own lines now reach the launch log. The launcher and the game run in separate processes, so the lines are written to a small file while the check runs and printed into the launch log after the launch header.
             - LTW is now offered up to Minecraft 26.4.1, the newest version it was built and documented for, and it declares what it actually needs: it translates desktop OpenGL 3.3 and only passes buffer textures on GLES 3.2 hardware, so below ES 3.2 the launcher now stops the launch with the driver message instead of starting a game that never draws a frame.
             - The pre-launch check's own lines now survive in the launch log. They are kept while the check runs and printed again after the launch header, and they also go to logcat, so a log you send shows whether the check ran before the game started.
@@ -172,6 +173,7 @@ jobs:
             - Not verified: Minecraft 26.4.1 reaching a game window on a real phone, and this build on a device at all. That verification runs after this release.
 
             ما تغيّر في 10.8.10:
+            - التشغيل اللي بيقف قبل ما اللعبة ترسم ولا فريم ما بقاش يعرض شاشة "JVM exited with code -1". بيرجّعك لقائمة الإصدارات مع رسالة، لأن تشغيل ما رسمش حاجة هو بداية فاشلة مش كراش للعبة.
             - سطور فحص ما قبل التشغيل بقت توصل للوج التشغيل. المشغّل واللعبة بيشتغلوا في عمليتين مختلفتين، فالسطور بتتكتب في ملف صغير وقت الفحص وبتتطبع في لوج التشغيل بعد الهيدر.
             - LTW بقى بيتعرض لحد ماينكرافت 26.4.1، أحدث إصدار اتبني واتوثّق له، وبيعلن اللي محتاجه فعلاً: هو بيحوّل OpenGL 3.3 المكتبي وبيعدّي buffer textures على أجهزة GLES 3.2 بس، فتحت ES 3.2 المشغّل بقى يوقف التشغيل برسالة الدرايفر بدل ما يبدأ لعبة مش هترسم ولا فريم.
             - سطور فحص ما قبل التشغيل بقت تفضل في لوج التشغيل. بتتحفظ وقت الفحص وبتتطبع تاني بعد هيدر التشغيل، وبتتكتب في logcat كمان، فاللوج اللي تبعته بيوضّح إذا كان الفحص اشتغل قبل ما اللعبة تبدأ.

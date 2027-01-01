@@ -488,6 +488,7 @@
     <string name="renderer_version_unsupported_warning">العارض الحالي %s لا يدعم إصدار هذه اللعبة. الاستمرار في استخدامه قد يؤدي إلى أخطاء في العرض أو توقف مفاجئ! هل أنت متأكد من رغبتك في المتابعة؟</string>
     <!-- Button on the pre-launch check dialog that starts the game anyway -->
     <string name="launch_preflight_title">بنفحص التشغيل ده</string>
+    <string name="launch_stopped_before_first_frame">التشغيل وقف قبل ما اللعبة ترسم أي حاجة، فده مش تقرير كراش. السبب في اللوج؛ جرّب ريندرر تاني.</string>
     <string name="preflight_continue">ابدأ على أي حال</string>
     <!-- Button on the pre-launch check dialog that returns to the launcher -->
     <string name="preflight_cancel">رجوع</string>

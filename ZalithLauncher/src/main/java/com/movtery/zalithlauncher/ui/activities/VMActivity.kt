@@ -104,6 +104,7 @@ import com.movtery.zalithlauncher.game.input.CharacterSenderStrategy
 import com.movtery.zalithlauncher.game.input.LWJGLCharSender
 import com.movtery.zalithlauncher.game.launch.GameLauncher
 import com.movtery.zalithlauncher.game.launch.GameService
+import com.movtery.zalithlauncher.game.launch.LaunchWatch
 import com.movtery.zalithlauncher.game.launch.JvmLaunchInfo
 import com.movtery.zalithlauncher.game.launch.JvmLauncher
 import com.movtery.zalithlauncher.game.launch.LaunchConfig
@@ -801,6 +802,29 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
             return
         }
         if (exitCode != 0) {
+            //一帧都没画出来，就不算"游戏崩了"：那是这次启动根本没起来。
+            //以前这种退出会走到 -1 的崩溃界面，用户看到的是一份没有意义的崩溃报告，
+            //而真正该做的第一件事是回到实例列表、换一个渲染器再试。
+            val drewAFrame = File(LaunchWatch.directory(), LaunchWatch.MARKER_FRAMES).exists()
+            if (!drewAFrame && !isSignal) {
+                Logger.warning(
+                    "VMActivity",
+                    "The launch exited with $exitCode before drawing a frame; " +
+                            "back to the instance list instead of the crash screen"
+                )
+                Toast.makeText(
+                    this,
+                    R.string.launch_stopped_before_first_frame,
+                    Toast.LENGTH_LONG
+                ).show()
+                startActivity(
+                    Intent(this, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    }
+                )
+                finish()
+                return
+            }
             val session = vmViewModel.currentLayout?.session
                 ?: error("LaunchSession not initialized")
             showExitMessage(

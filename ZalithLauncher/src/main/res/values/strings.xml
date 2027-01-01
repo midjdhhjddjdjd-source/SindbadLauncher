@@ -928,6 +928,7 @@
     <string name="renderer_version_unsupported_warning">The current renderer %s does not support this game version. Continuing to use it may cause rendering errors or crashes! Are you sure you want to proceed?</string>
     <!-- Button on the pre-launch check dialog that starts the game anyway -->
     <string name="launch_preflight_title">Checking this launch</string>
+    <string name="launch_stopped_before_first_frame">The launch stopped before the game drew anything, so this is not a crash report. The log has the reason; try another renderer.</string>
     <string name="preflight_continue">Start anyway</string>
     <!-- Button on the pre-launch check dialog that returns to the launcher -->
     <string name="preflight_cancel">Go back</string>
