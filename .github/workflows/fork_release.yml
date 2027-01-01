@@ -149,6 +149,7 @@ jobs:
 
             What changed in 10.8.11:
             - The seasonal effects layer no longer takes touches. It is drawn over the home screen, and on a day with a seasonal effect it could swallow taps meant for the buttons underneath; it now draws and lets every touch through, so the greeting looks the same and the launcher stays tappable.
+            - The keyboard's hide key no longer closes a text dialog. In the offline account dialog and in the dialogs that ask for a name, hiding the keyboard was treated as a tap outside the dialog and threw away what had been typed; now only Cancel, Confirm or Back close them.
             - A tap on a coach mark now counts as a tap. Before, a press that drifted a few pixels was treated as a drag and the guide did nothing; a small drift is now accepted while a real drag or a long press still is not.
             - A launch that stops before the game draws a single frame no longer shows the "JVM exited with code -1" crash screen. It returns to your instance list with a message, because a launch that never drew anything is a failed start, not a game crash.
             - The pre-launch check's own lines now reach the launch log. The launcher and the game run in separate processes, so the lines are written to a small file while the check runs and printed into the launch log after the launch header.
@@ -177,6 +178,7 @@ jobs:
 
             ما تغيّر في 10.8.11:
             - طبقة تأثيرات المناسبات ما بقتش تاخد أي لمس. هي بتترسم فوق الشاشة الرئيسية، وفي يوم فيه مناسبة كانت ممكن تاكل اللمس المتوجّه للأزرار اللي تحتها؛ دلوقتي بترسم وبتعدّي كل لمسة، فالشكل زي ما هو والمشغّل بيفضل يتلمس عادي.
+            - زرار إخفاء الكيبورد ما بقاش يقفل نافذة فيها خانة كتابة. في نافذة الحساب المحلي وفي النوافذ اللي بتطلب اسم، إخفاء الكيبورد كان بيتحسب لمسة برّه النافذة ويرمي اللي اتكتب؛ دلوقتي بس إلغاء أو تأكيد أو الرجوع بيقفلوا.
             - اللمسة على شرح البداية بقت بتتحسب لمسة. قبل كده أي حركة بسيطة كانت بتتحسب سحب والشرح ما يعملش حاجة؛ دلوقتي الحركة البسيطة مقبولة، والسحب الحقيقي والضغط الطويل لسه مش لمسة.
             - التشغيل اللي بيقف قبل ما اللعبة ترسم ولا فريم ما بقاش يعرض شاشة "JVM exited with code -1". بيرجّعك لقائمة الإصدارات مع رسالة، لأن تشغيل ما رسمش حاجة هو بداية فاشلة مش كراش للعبة.
             - سطور فحص ما قبل التشغيل بقت توصل للوج التشغيل. المشغّل واللعبة بيشتغلوا في عمليتين مختلفتين، فالسطور بتتكتب في ملف صغير وقت الفحص وبتتطبع في لوج التشغيل بعد الهيدر.

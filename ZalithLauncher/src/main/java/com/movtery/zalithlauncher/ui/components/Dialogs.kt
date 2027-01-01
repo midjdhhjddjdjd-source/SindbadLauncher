@@ -282,7 +282,12 @@ fun SimpleEditDialog(
 ) {
     AppDialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(decorFitsSystemWindows = false)
+        //输入框在的时候，键盘上的"收起"不能把整个对话框关掉：
+        //收起键盘那一下会被当成点到对话框外面，用户刚打的字就没了。
+        properties = DialogProperties(
+            dismissOnClickOutside = false,
+            decorFitsSystemWindows = false
+        )
     ) {
         ImePanContainer(
             modifier = Modifier

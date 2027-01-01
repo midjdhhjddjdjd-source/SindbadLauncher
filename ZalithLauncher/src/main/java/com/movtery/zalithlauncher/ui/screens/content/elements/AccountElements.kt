@@ -811,7 +811,12 @@ fun LocalLoginDialog(
 
     AppDialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(decorFitsSystemWindows = false)
+        //键盘上的"收起"动作不能把整个登录框关掉：收起键盘那一下会被当成点到外面，
+        //已经打好的名字就丢了。返回键仍然只收键盘。
+        properties = DialogProperties(
+            dismissOnClickOutside = false,
+            decorFitsSystemWindows = false
+        )
     ) {
         ImePanContainer(
             modifier = Modifier
