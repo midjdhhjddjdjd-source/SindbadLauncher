@@ -147,7 +147,9 @@ jobs:
             It is not affiliated with or endorsed by the upstream project. See NOTICE.md
             in the repository for what this fork changes.
 
-            What changed in 10.8.10:
+            What changed in 10.8.11:
+            - The seasonal effects layer no longer takes touches. It is drawn over the home screen, and on a day with a seasonal effect it could swallow taps meant for the buttons underneath; it now draws and lets every touch through, so the greeting looks the same and the launcher stays tappable.
+            - A tap on a coach mark now counts as a tap. Before, a press that drifted a few pixels was treated as a drag and the guide did nothing; a small drift is now accepted while a real drag or a long press still is not.
             - A launch that stops before the game draws a single frame no longer shows the "JVM exited with code -1" crash screen. It returns to your instance list with a message, because a launch that never drew anything is a failed start, not a game crash.
             - The pre-launch check's own lines now reach the launch log. The launcher and the game run in separate processes, so the lines are written to a small file while the check runs and printed into the launch log after the launch header.
             - LTW is now offered up to Minecraft 26.4.1, the newest version it was built and documented for, and it declares what it actually needs: it translates desktop OpenGL 3.3 and only passes buffer textures on GLES 3.2 hardware, so below ES 3.2 the launcher now stops the launch with the driver message instead of starting a game that never draws a frame.
@@ -168,11 +170,14 @@ jobs:
             - That library is now carried once per CPU architecture instead of twice. 10.8.6 put a copy in both bundled LWJGL version folders, but only the 3.4 one has the module that loads it, so the copy in the 3.3.3 folder was weight and nothing else. The offline APK is smaller by one compressed copy of it (about 8 MB); nothing else about this build differs from 10.8.6.
 
             What was verified, and what was not:
-            - Verified: this release is signed with the same key as 10.8.0 through 10.8.9, and its versionCode is 100810.
+            - Verified: this release is signed with the same key as 10.8.0 through 10.8.10, and its versionCode is 100811.
+            - Not verified yet: that the seasonal layer lets taps through on a device. That is checked by tapping the home screen on 1 January right after this release.
             - Verified on an emulator, not a phone: on 10.8.8 a device pass showed "Switch to ..." restarting the launch from the top with the renderer it picked, the instance config following it, and no launcher crash.
             - Not verified: Minecraft 26.4.1 reaching a game window on a real phone, and this build on a device at all. That verification runs after this release.
 
-            ما تغيّر في 10.8.10:
+            ما تغيّر في 10.8.11:
+            - طبقة تأثيرات المناسبات ما بقتش تاخد أي لمس. هي بتترسم فوق الشاشة الرئيسية، وفي يوم فيه مناسبة كانت ممكن تاكل اللمس المتوجّه للأزرار اللي تحتها؛ دلوقتي بترسم وبتعدّي كل لمسة، فالشكل زي ما هو والمشغّل بيفضل يتلمس عادي.
+            - اللمسة على شرح البداية بقت بتتحسب لمسة. قبل كده أي حركة بسيطة كانت بتتحسب سحب والشرح ما يعملش حاجة؛ دلوقتي الحركة البسيطة مقبولة، والسحب الحقيقي والضغط الطويل لسه مش لمسة.
             - التشغيل اللي بيقف قبل ما اللعبة ترسم ولا فريم ما بقاش يعرض شاشة "JVM exited with code -1". بيرجّعك لقائمة الإصدارات مع رسالة، لأن تشغيل ما رسمش حاجة هو بداية فاشلة مش كراش للعبة.
             - سطور فحص ما قبل التشغيل بقت توصل للوج التشغيل. المشغّل واللعبة بيشتغلوا في عمليتين مختلفتين، فالسطور بتتكتب في ملف صغير وقت الفحص وبتتطبع في لوج التشغيل بعد الهيدر.
             - LTW بقى بيتعرض لحد ماينكرافت 26.4.1، أحدث إصدار اتبني واتوثّق له، وبيعلن اللي محتاجه فعلاً: هو بيحوّل OpenGL 3.3 المكتبي وبيعدّي buffer textures على أجهزة GLES 3.2 بس، فتحت ES 3.2 المشغّل بقى يوقف التشغيل برسالة الدرايفر بدل ما يبدأ لعبة مش هترسم ولا فريم.
@@ -193,7 +198,8 @@ jobs:
             - المكتبة دي بقت متشحونة مرة واحدة لكل معمارية بدل مرتين. 10.8.6 حطتها في مجلدين LWJGL، والوحيد اللي فيه الموديول اللي بيحمّلها هو 3.4، فنسخة مجلد 3.3.3 كانت وزن زيادة ومش أكتر. الـAPK الأوفلاين بقى أصغر بنسخة مضغوطة واحدة منها (حوالي 8 ميجا)؛ مفيش أي حاجة تانية مختلفة عن 10.8.6.
 
             ما تم التحقق منه وما لم يتم:
-            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 حتى 10.8.9، وversionCode بتاعه 100810.
+            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 حتى 10.8.10، وversionCode بتاعه 100811.
+            - لم يتم التحقق بعد: إن طبقة المناسبات بتعدّي اللمس على جهاز. ده بيتأكد بلمسة على الشاشة الرئيسية يوم 1 يناير بعد الإصدار.
             - تم التحقق على محاكي، مش على هاتف: في 10.8.8 جولة جهاز أظهرت إن "بدّل إلى ..." بيعيد التشغيل من الأول بالريندرر اللي اخترته، وإن كونفيج الإصدار بيتبع الاختيار، ومفيش كراش للمشغّل.
             - لم يتم التحقق: وصول ماينكرافت 26.4.1 لنافذة اللعبة على هاتف حقيقي، ولا البناء ده على جهاز أصلاً. التحقق ده بييجي بعد الإصدار.
 

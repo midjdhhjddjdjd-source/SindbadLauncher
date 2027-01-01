@@ -27,6 +27,9 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Display
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
 import android.view.TextureView
 import android.view.Window
 import androidx.compose.runtime.Composable
@@ -81,9 +84,30 @@ fun FestivalEffects(
     AndroidView(
         modifier = modifier,
         factory = { context ->
-            TextureView(context).apply {
-                isOpaque = false
-                engine.attach(this)
+            //这一层只负责画，绝不碰输入。它盖在首页内容上面，
+            //一个会吃掉事件的 View 会让下面所有按钮都点不动——
+            //所以容器和里面的 TextureView 都对触摸明确说"不关我事"。
+            object : FrameLayout(context) {
+                override fun dispatchTouchEvent(ev: MotionEvent): Boolean = false
+                override fun onTouchEvent(ev: MotionEvent): Boolean = false
+                override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = false
+            }.apply {
+                isClickable = false
+                isFocusable = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                val texture = TextureView(context).apply {
+                    isOpaque = false
+                    isClickable = false
+                    isFocusable = false
+                    engine.attach(this)
+                }
+                addView(
+                    texture,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
             }
         }
     )

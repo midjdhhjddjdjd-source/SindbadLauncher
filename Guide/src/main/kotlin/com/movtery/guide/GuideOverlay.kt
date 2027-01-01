@@ -348,7 +348,12 @@ private fun Scrim(
 
                     var pressed = true
                     var isTap = true
-                    val slop = viewConfiguration.touchSlop
+                    var upTime = down.uptimeMillis
+                    //一次正常点击里手指抖几像素是常事，以前超过 touchSlop 就直接不算点击，
+                    //用户点了没反应。这里放宽到四倍 touchSlop，再用按下时长不超过长按时长兜住，
+                    //拖动和长按仍然不会被当成点击。
+                    val maxDrift = viewConfiguration.touchSlop * 4f
+                    val maxTapDuration = viewConfiguration.longPressTimeoutMillis
 
                     while (pressed) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -357,8 +362,9 @@ private fun Scrim(
                             if (change.id == down.id) {
                                 if (!change.pressed && change.previousPressed) {
                                     up = true
-                                } else if (abs(change.position.x - startPos.x) > slop ||
-                                    abs(change.position.y - startPos.y) > slop
+                                    upTime = change.uptimeMillis
+                                } else if (abs(change.position.x - startPos.x) > maxDrift ||
+                                    abs(change.position.y - startPos.y) > maxDrift
                                 ) {
                                     isTap = false
                                 }
@@ -368,7 +374,7 @@ private fun Scrim(
                         if (up) pressed = false
                     }
 
-                    if (isTap) {
+                    if (isTap && upTime - down.uptimeMillis <= maxTapDuration) {
                         when (currentArbiter.resolveTap(currentController, currentContentRect, startPos)) {
                             TapAction.Advance -> currentOnAdvance()
                             TapAction.GateArm -> currentOnGateArm()
