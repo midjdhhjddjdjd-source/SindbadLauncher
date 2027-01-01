@@ -149,7 +149,7 @@ jobs:
 
             What changed in 10.8.10:
             - The pre-launch check's own lines now reach the launch log. The launcher and the game run in separate processes, so the lines are written to a small file while the check runs and printed into the launch log after the launch header.
-            - LTW now declares what it actually needs. It translates desktop OpenGL 3.3 and only passes buffer textures on GLES 3.2 hardware, so on a device below that the check now stops the launch with a message instead of starting a game that never draws a frame. It is also no longer offered for Minecraft versions past 26.4.1, the newest one it was built and documented for.
+            - LTW is now offered up to Minecraft 26.4.1, the newest version it was built and documented for, and it declares what it actually needs: it translates desktop OpenGL 3.3 and only passes buffer textures on GLES 3.2 hardware, so below ES 3.2 the launcher now stops the launch with the driver message instead of starting a game that never draws a frame.
             - The pre-launch check's own lines now survive in the launch log. They are kept while the check runs and printed again after the launch header, and they also go to logcat, so a log you send shows whether the check ran before the game started.
             - A pre-launch dialog can no longer hang or crash the launch if the launcher screen is closed or recreated while the dialog is up: the launch stops cleanly instead of waiting forever or failing on a dead window.
             - Pressing play twice in quick succession no longer starts the same instance twice.
@@ -173,7 +173,7 @@ jobs:
 
             ما تغيّر في 10.8.10:
             - سطور فحص ما قبل التشغيل بقت توصل للوج التشغيل. المشغّل واللعبة بيشتغلوا في عمليتين مختلفتين، فالسطور بتتكتب في ملف صغير وقت الفحص وبتتطبع في لوج التشغيل بعد الهيدر.
-            - LTW بقى يعلن اللي محتاجه فعلاً. هو بيحوّل OpenGL 3.3 المكتبي وبيعدّي buffer textures على أجهزة GLES 3.2 بس، فعلى جهاز أقل من كده الفحص بقى بيوقف التشغيل برسالة بدل ما يبدأ لعبة مش هترسم ولا فريم. وكمان ما بقاش بيتعرض لإصدارات ماينكرافت بعد 26.4.1، أحدث إصدار اتبني واتوثّق له.
+            - LTW بقى بيتعرض لحد ماينكرافت 26.4.1، أحدث إصدار اتبني واتوثّق له، وبيعلن اللي محتاجه فعلاً: هو بيحوّل OpenGL 3.3 المكتبي وبيعدّي buffer textures على أجهزة GLES 3.2 بس، فتحت ES 3.2 المشغّل بقى يوقف التشغيل برسالة الدرايفر بدل ما يبدأ لعبة مش هترسم ولا فريم.
             - سطور فحص ما قبل التشغيل بقت تفضل في لوج التشغيل. بتتحفظ وقت الفحص وبتتطبع تاني بعد هيدر التشغيل، وبتتكتب في logcat كمان، فاللوج اللي تبعته بيوضّح إذا كان الفحص اشتغل قبل ما اللعبة تبدأ.
             - نافذة الفحص ما بقتش تقدر تعلّق التشغيل أو تكسّره لو شاشة المشغّل اتقفلت أو اتعملت من جديد وهي مفتوحة: التشغيل بيقف بشكل نضيف بدل ما يستنى للأبد أو يفشل على نافذة ميتة.
             - الضغط على زر التشغيل مرتين بسرعة ما بقاش يشغّل نفس الإصدار مرتين.
