@@ -199,7 +199,7 @@ class GameLauncher(
 
         //检查阶段的记录补打在这里：日志文件在会话建立时被 LoggerBridge.start 重置过，
         //那些行原本只留在 logcat 里，用户发回来的日志里看不到顺序
-        val preflightLines = LaunchPreflight.takeRecorded()
+        val preflightLines = LaunchPreflight.readPersistedRecorded(activity)
         if (preflightLines.isNotEmpty()) {
             appendTitle("Pre-launch check (this attempt)")
             preflightLines.forEach { appendInfo(it) }

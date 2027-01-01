@@ -39,6 +39,19 @@ object LTWRenderer : RendererInterface {
 
     override fun getRendererSummary(): String = "OpenGL 3.3"
 
+    /**
+     * LTW 要把桌面 GL 3.3 翻成 GLES，缓冲区纹理那一路只有 GLES 3.2（或
+     * GL_EXT_texture_buffer）才走得通，否则它自己打一行 "Buffer textures aren't supported"
+     * 就不画了。所以它要求的是 3.2 级别的硬件，不是默认的 ES2：
+     * 声明成 ES2 的话，检查会在 ES3.0 的设备上放行，然后整局没有一帧，最后 JVM exited -1。
+     */
+    override val requiredGlEs: Int get() = 3
+
+    /**
+     * 只声明到我们和上游都覆盖到的版本为止。再往后的版本没有任何证据，不该自动推给用户。
+     */
+    override fun getMaxMCVersion(): String = "26.4.1"
+
 
 
     override fun getRendererEnv(): Lazy<Map<String, String>> = lazy {
