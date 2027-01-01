@@ -64,43 +64,43 @@ class LaunchGameViewModel : ViewModel() {
         skipAccountRefresh: Boolean,
         ensureVulkanSupported: suspend (String?, VulkanCheckRequest) -> Boolean = { _, _ -> true }
     ) {
-        _launchFlow.update {
-            GameLaunchFlow(viewModelScope).also {
-                it.launch(
-                    context = activity,
-                    version = version,
-                    exitActivity = exitActivity,
-                    ensureVulkanSupported = ensureVulkanSupported,
-                    onRendererUnsupported = ::waitForRendererConfirmation,
-                    onModsIncompatible = ::waitForModsConfirmation,
-                    onRendererDeclined = ::cancel,
-                    onError = { message ->
-                        submitError(message)
-                        cancel()
-                    },
-                    onReloginRequired = { account ->
-                        activity.runOnUiThread {
-                            updateOperation(
-                                LaunchGameOperation.AccountRelogin(account, version, quickPlay)
-                            )
-                        }
-                        cancel()
-                    },
-                    onRefreshFailed = { account, th ->
-                        activity.runOnUiThread {
-                            updateOperation(
-                                LaunchGameOperation.AccountRefreshFailed(account, th, version, quickPlay)
-                            )
-                        }
-                        cancel()
-                    },
-                    onComplete = {
-                        _launchFlow.update { null }
-                    },
-                    skipAccountRefresh = skipAccountRefresh
-                )
-            }
-        }
+        //不能放进 update {} 里：update 的 lambda 在竞争时会重跑，
+        //重跑就等于把同一个实例启动两次
+        val flow = GameLaunchFlow(viewModelScope)
+        _launchFlow.value = flow
+        flow.launch(
+            context = activity,
+            version = version,
+            exitActivity = exitActivity,
+            ensureVulkanSupported = ensureVulkanSupported,
+            onRendererUnsupported = ::waitForRendererConfirmation,
+            onModsIncompatible = ::waitForModsConfirmation,
+            onRendererDeclined = ::cancel,
+            onError = { message ->
+                submitError(message)
+                cancel()
+            },
+            onReloginRequired = { account ->
+                activity.runOnUiThread {
+                    updateOperation(
+                        LaunchGameOperation.AccountRelogin(account, version, quickPlay)
+                    )
+                }
+                cancel()
+            },
+            onRefreshFailed = { account, th ->
+                activity.runOnUiThread {
+                    updateOperation(
+                        LaunchGameOperation.AccountRefreshFailed(account, th, version, quickPlay)
+                    )
+                }
+                cancel()
+            },
+            onComplete = {
+                _launchFlow.update { null }
+            },
+            skipAccountRefresh = skipAccountRefresh
+        )
     }
 
     fun cancel() {

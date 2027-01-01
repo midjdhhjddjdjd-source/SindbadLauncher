@@ -373,16 +373,17 @@ class GameLaunchFlow(scope: CoroutineScope) {
             addTask(
                 icon = R.drawable.ic_checkroom,
                 title = androidText(R.string.launch_preflight_title),
-                dispatcher = Dispatchers.Main
+                dispatcher = Dispatchers.Default
             ) {
                 //上一次崩溃留下的游戏界面如果还开着，先收掉：否则对话框一关，
-                //它就会跑到前面来，看起来像"换了渲染器却启动了旧游戏"
-                if (RunningGameSurfaces.any()) {
+                //它就会跑到前面来，看起来像"换了渲染器却启动了旧游戏"。
+                //正在跑的那一局不动，只收没有会话的残留界面
+                if (RunningGameSurfaces.hasStale()) {
                     Logger.warning(
                         "GameLaunchFlow",
                         "Closing a game surface left over from an earlier attempt"
                     )
-                    RunningGameSurfaces.finishAll()
+                    withContext(Dispatchers.Main) { RunningGameSurfaces.finishStale() }
                 }
                 val activity = context as? android.app.Activity
                 if (activity == null) {

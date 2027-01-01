@@ -49,6 +49,30 @@ private const val TAG = "LaunchPreflight"
  */
 object LaunchPreflight {
 
+    /**
+     * 这次尝试写下的检查记录。
+     *
+     * 启动日志文件在游戏会话建立时会被 [LoggerBridge.start] 整个重置，所以检查阶段写的行
+     * 到用户手里就没了。这里留一份，等日志文件重开之后再补打一遍；同时每行也进 logcat，
+     * 这样就算只抓 logcat 也还在。
+     */
+    private val recorded: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+
+    private fun record(line: String) {
+        recorded.add(line)
+        runCatching { LoggerBridge.appendInfo(line) }
+        Logger.info(TAG, line)
+    }
+
+    /** 取走这次尝试的记录，调用方负责把它们补打进新的日志文件 */
+    fun takeRecorded(): List<String> {
+        synchronized(recorded) {
+            val copy = recorded.toList()
+            recorded.clear()
+            return copy
+        }
+    }
+
     /** 一次启动前检查的结果 */
     sealed interface Outcome {
         /** 检查过了，可以启动 */
@@ -66,15 +90,24 @@ object LaunchPreflight {
      *                    免得在两个都不合适的渲染器之间来回跳。
      */
     suspend fun run(activity: Activity, version: Version, allowSwitch: Boolean = true): Outcome {
+        recorded.clear()
+        if (!activity.isAliveForDialogs()) {
+            //界面已经没了（被销毁、被转屏换掉）：既不能弹窗，也不能假装检查过了
+            Logger.warning(TAG, "The launcher screen is gone, the pre-launch check stops here")
+            return Outcome.Cancelled
+        }
         resolveRenderer(version)
         val renderer = Renderers.getCurrentRendererOrNull() ?: return Outcome.Proceed
-        LoggerBridge.appendInfo(
+        record(
             "PREFLIGHT-RESOLVED renderer=${renderer.getRendererId()} (${renderer.getRendererName()}) " +
                     "version=${version.getVersionName()} " +
                     "switch=${if (allowSwitch) "offered" else "not offered"}"
         )
         return check(activity, version, allowSwitch)
     }
+
+    /** 这个界面还能不能弹窗：已经 finish 或者已经销毁的界面弹窗会抛 BadTokenException */
+    private fun Activity.isAliveForDialogs(): Boolean = !isFinishing && !isDestroyed
 
     /**
      * 只定渲染器，不弹任何东西。启动流程在环境检查那一步先调它，
@@ -112,7 +145,7 @@ object LaunchPreflight {
                 val line = "PREFLIGHT-RENDERER ${current.getRendererName()} declares no support for " +
                         "$mcVersion (${min ?: "any"}..${max ?: "any"}), using ${replacement.getRendererName()}"
                 Logger.warning(TAG, line)
-                LoggerBridge.appendInfo(line)
+                record(line)
             }
             .onFailure { Logger.warning(TAG, "Failed to switch to a supported renderer", it) }
     }
@@ -126,7 +159,7 @@ object LaunchPreflight {
             version = version,
             detectedGlEs = detectedGlEs,
         )
-        problems.forEach { problem -> LoggerBridge.appendInfo(problem.logLine) }
+        problems.forEach { problem -> record(problem.logLine) }
 
         val fatal = problems.firstOrNull { it.level == RendererPreflight.Level.FATAL }
         if (fatal != null) {
@@ -161,7 +194,7 @@ object LaunchPreflight {
                             //用户自己选的：写进这个版本的配置，后面的自动选择不会再换掉它
                             RendererSelection.rememberUserChoice(version, suggestion.getUniqueIdentifier())
                             //这一行必须在新的一次尝试开始之前落下，日志里才看得出因果
-                            LoggerBridge.appendInfo(
+                            record(
                                 "PREFLIGHT-SWITCH renderer=${suggestion.getRendererId()} " +
                                         "(${suggestion.getRendererName()}), restarting the launch from the top"
                             )
@@ -189,6 +222,7 @@ object LaunchPreflight {
         hasMore: Boolean,
         offerSwitch: Boolean,
     ): Choice = withContext(Dispatchers.Main) {
+        if (!activity.isAliveForDialogs()) return@withContext Choice.CANCEL
         suspendCancellableCoroutine { continuation ->
             val builder = MaterialAlertDialogBuilder(activity)
                 .setTitle(problem.title)
@@ -211,7 +245,18 @@ object LaunchPreflight {
                     }
                 }
             }
-            builder.setCancelable(false).showThemed()
+            builder.setCancelable(false)
+            val dialog = runCatching { builder.showThemed() }.getOrNull()
+            if (dialog == null) {
+                Logger.warning(TAG, "The pre-launch dialog could not be shown")
+                if (continuation.isActive) continuation.resume(Choice.CANCEL)
+            } else {
+                //界面被销毁时系统会替我们关掉对话框，这里必须自己收尾，
+                //否则整个启动流程会一直挂在这一步
+                dialog.setOnDismissListener {
+                    if (continuation.isActive) continuation.resume(Choice.CANCEL)
+                }
+            }
         }
     }
 
@@ -220,8 +265,9 @@ object LaunchPreflight {
         problem: RendererPreflight.Problem,
         hasMore: Boolean,
     ): Boolean = withContext(Dispatchers.Main) {
+        if (!activity.isAliveForDialogs()) return@withContext false
         suspendCancellableCoroutine { continuation ->
-            MaterialAlertDialogBuilder(activity)
+            val builder = MaterialAlertDialogBuilder(activity)
                 .setTitle(problem.title)
                 .setMessage(withMore(activity, problem.message, hasMore))
                 .setPositiveButton(R.string.preflight_continue) { dialog, _ ->
@@ -233,14 +279,22 @@ object LaunchPreflight {
                     if (continuation.isActive) continuation.resume(false)
                 }
                 .setCancelable(false)
-                .showThemed()
+            val dialog = runCatching { builder.showThemed() }.getOrNull()
+            if (dialog == null) {
+                if (continuation.isActive) continuation.resume(false)
+            } else {
+                dialog.setOnDismissListener {
+                    if (continuation.isActive) continuation.resume(false)
+                }
+            }
         }
     }
 
     private suspend fun showFatal(activity: Activity, problem: RendererPreflight.Problem) =
         withContext(Dispatchers.Main) {
+            if (!activity.isAliveForDialogs()) return@withContext
             suspendCancellableCoroutine<Unit> { continuation ->
-                MaterialAlertDialogBuilder(activity)
+                val builder = MaterialAlertDialogBuilder(activity)
                     .setTitle(problem.title)
                     .setMessage(problem.message)
                     .setPositiveButton(R.string.preflight_cancel) { dialog, _ ->
@@ -248,7 +302,14 @@ object LaunchPreflight {
                         if (continuation.isActive) continuation.resume(Unit)
                     }
                     .setCancelable(false)
-                    .showThemed()
+                val dialog = runCatching { builder.showThemed() }.getOrNull()
+                if (dialog == null) {
+                    if (continuation.isActive) continuation.resume(Unit)
+                } else {
+                    dialog.setOnDismissListener {
+                        if (continuation.isActive) continuation.resume(Unit)
+                    }
+                }
             }
         }
 

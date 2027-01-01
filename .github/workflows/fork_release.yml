@@ -147,7 +147,11 @@ jobs:
             It is not affiliated with or endorsed by the upstream project. See NOTICE.md
             in the repository for what this fork changes.
 
-            What changed in 10.8.8:
+            What changed in 10.8.9:
+            - The pre-launch check's own lines now survive in the launch log. They are kept while the check runs and printed again after the launch header, and they also go to logcat, so a log you send shows whether the check ran before the game started.
+            - A pre-launch dialog can no longer hang or crash the launch if the launcher screen is closed or recreated while the dialog is up: the launch stops cleanly instead of waiting forever or failing on a dead window.
+            - Pressing play twice in quick succession no longer starts the same instance twice.
+            - Only a game screen left over from a crashed attempt is closed before the check; a game that is actually running is left alone.
             - The pre-launch check now runs as its own step, and nothing starts the Java process until it has passed. On 10.8.7 the launch could already be under way when the dialog appeared, so "Switch to ..." handed you a game that was already running with the old renderer.
             - "Switch to ..." now throws that attempt away completely and runs the whole launch again from the top with the renderer you picked, so the new attempt builds its own arguments and its own renderer configuration. The pick is saved for that instance, so the automatic selection cannot quietly undo it on the next attempt.
             - A game screen left over from an earlier crashed attempt is closed before the dialog appears, so nothing from that attempt can come back to the front after you answer it.
@@ -161,11 +165,15 @@ jobs:
             - That library is now carried once per CPU architecture instead of twice. 10.8.6 put a copy in both bundled LWJGL version folders, but only the 3.4 one has the module that loads it, so the copy in the 3.3.3 folder was weight and nothing else. The offline APK is smaller by one compressed copy of it (about 8 MB); nothing else about this build differs from 10.8.6.
 
             What was verified, and what was not:
-            - Verified: this release is signed with the same key as 10.8.0 through 10.8.7, and its versionCode is 100808.
-            - Verified on an emulator, not a phone: on 10.8.5 a device pass showed the launcher crash on "Switch to ..." and the home-screen exit on "Go back". On 10.8.7 the same pass showed the dialog naming the renderer it would launch, "Go back" landing on the instance list, and no game surface behind the dialog; what it also showed is that the launch was already running when the dialog appeared, which is what this build changes.
+            - Verified: this release is signed with the same key as 10.8.0 through 10.8.8, and its versionCode is 100809.
+            - Verified on an emulator, not a phone: on 10.8.8 a device pass showed "Switch to ..." restarting the launch from the top with the renderer it picked, the instance config following it, and no launcher crash.
             - Not verified: Minecraft 26.4.1 reaching a game window on a real phone, and this build on a device at all. That verification runs after this release.
 
-            ما تغيّر في 10.8.8:
+            ما تغيّر في 10.8.9:
+            - سطور فحص ما قبل التشغيل بقت تفضل في لوج التشغيل. بتتحفظ وقت الفحص وبتتطبع تاني بعد هيدر التشغيل، وبتتكتب في logcat كمان، فاللوج اللي تبعته بيوضّح إذا كان الفحص اشتغل قبل ما اللعبة تبدأ.
+            - نافذة الفحص ما بقتش تقدر تعلّق التشغيل أو تكسّره لو شاشة المشغّل اتقفلت أو اتعملت من جديد وهي مفتوحة: التشغيل بيقف بشكل نضيف بدل ما يستنى للأبد أو يفشل على نافذة ميتة.
+            - الضغط على زر التشغيل مرتين بسرعة ما بقاش يشغّل نفس الإصدار مرتين.
+            - اللي بيتقفل قبل الفحص هو بس شاشة لعبة سايبة من محاولة اتكسرت؛ اللعبة اللي شغالة فعلاً مبتلمسهاش.
             - فحص ما قبل التشغيل بقى خطوة لوحده، ومفيش أي حاجة بتبدأ عملية الجافا قبل ما يعدّي. في 10.8.7 كان التشغيل ممكن يكون بدأ خلاص وقت ما النافذة ظهرت، فزر "بدّل إلى ..." كان بيسلّمك لعبة شغالة بالريندرر القديم.
             - زر "بدّل إلى ..." بقى يلغي المحاولة دي بالكامل ويعيد التشغيل من الأول بالريندرر اللي اخترته، فالمحاولة الجديدة بتبني وسائطها وإعدادات الريندرر بتاعتها بنفسها. والاختيار بيتحفظ للإصدار ده، فالاختيار التلقائي ما يقدرش يلغيه في المحاولة اللي بعدها.
             - أي شاشة لعبة سايبة من محاولة سابقة اتقفلت، بتتقفل قبل ما النافذة تظهر، فمفيش حاجة من المحاولة دي ترجع تطلع في المقدمة بعد ما ترد.
@@ -179,8 +187,8 @@ jobs:
             - المكتبة دي بقت متشحونة مرة واحدة لكل معمارية بدل مرتين. 10.8.6 حطتها في مجلدين LWJGL، والوحيد اللي فيه الموديول اللي بيحمّلها هو 3.4، فنسخة مجلد 3.3.3 كانت وزن زيادة ومش أكتر. الـAPK الأوفلاين بقى أصغر بنسخة مضغوطة واحدة منها (حوالي 8 ميجا)؛ مفيش أي حاجة تانية مختلفة عن 10.8.6.
 
             ما تم التحقق منه وما لم يتم:
-            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 حتى 10.8.7، وversionCode بتاعه 100808.
-            - تم التحقق على محاكي، مش على هاتف: في 10.8.5 جولة جهاز أظهرت كراش المشغّل عند "بدّل إلى ..." والخروج للشاشة الرئيسية عند "رجوع". وفي 10.8.7 نفس الجولة أظهرت إن النافذة بتسمّي الريندرر اللي هيتشغّل، و"رجوع" بيرجّعك لقائمة الإصدارات، ومفيش شاشة لعبة ورا النافذة؛ وأظهرت كمان إن التشغيل كان بدأ خلاص وقت ما النافذة ظهرت، وده اللي البناء ده بيغيّره.
+            - تم التحقق: هذا الإصدار موقّع بنفس المفتاح الذي وُقّعت به 10.8.0 حتى 10.8.8، وversionCode بتاعه 100809.
+            - تم التحقق على محاكي، مش على هاتف: في 10.8.8 جولة جهاز أظهرت إن "بدّل إلى ..." بيعيد التشغيل من الأول بالريندرر اللي اخترته، وإن كونفيج الإصدار بيتبع الاختيار، ومفيش كراش للمشغّل.
             - لم يتم التحقق: وصول ماينكرافت 26.4.1 لنافذة اللعبة على هاتف حقيقي، ولا البناء ده على جهاز أصلاً. التحقق ده بييجي بعد الإصدار.
 
             Which file do I need?

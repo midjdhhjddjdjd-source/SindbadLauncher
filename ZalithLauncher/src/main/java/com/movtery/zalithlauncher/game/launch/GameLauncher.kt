@@ -197,6 +197,14 @@ class GameLauncher(
             javaRuntime = javaRuntime,
         )
 
+        //检查阶段的记录补打在这里：日志文件在会话建立时被 LoggerBridge.start 重置过，
+        //那些行原本只留在 logcat 里，用户发回来的日志里看不到顺序
+        val preflightLines = LaunchPreflight.takeRecorded()
+        if (preflightLines.isNotEmpty()) {
+            appendTitle("Pre-launch check (this attempt)")
+            preflightLines.forEach { appendInfo(it) }
+        }
+
         // 画不出来的那些情况已经在启动流程里、游戏画面打开之前问过了（LaunchPreflight），
         // 这里只留一行，方便对照日志
         Renderers.getCurrentRendererOrNull()?.let { renderer ->

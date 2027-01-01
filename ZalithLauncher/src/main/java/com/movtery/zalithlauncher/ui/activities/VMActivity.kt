@@ -714,6 +714,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
             }
 
             val layout = vmViewModel.publishSession(session)
+            RunningGameSurfaces.markLive(this@VMActivity, true)
             onSessionReady(layout)
         }
     }
@@ -783,6 +784,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     }
 
     private fun onLauncherExit(exitCode: Int, isSignal: Boolean) {
+        RunningGameSurfaces.markLive(this, false)
         //游戏都退了就别再录了
         ScreenRecorder.stop(this)
         DiscordPresence.stop()
@@ -1395,6 +1397,8 @@ private fun InputMagnifierContent(
 object RunningGameSurfaces {
     private val activities: MutableSet<android.app.Activity> =
         java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+    private val live: MutableSet<android.app.Activity> =
+        java.util.Collections.newSetFromMap(java.util.WeakHashMap())
 
     fun register(activity: android.app.Activity) {
         activities.add(activity)
@@ -1402,17 +1406,28 @@ object RunningGameSurfaces {
 
     fun unregister(activity: android.app.Activity) {
         activities.remove(activity)
+        live.remove(activity)
     }
 
-    /** 把所有还开着的游戏画面关掉（主线程调用） */
-    fun finishAll() {
+    /** 这个画面上已经有一局在跑了 */
+    fun markLive(activity: android.app.Activity, isLive: Boolean) {
+        if (isLive) live.add(activity) else live.remove(activity)
+    }
+
+    /**
+     * 把上次崩溃留下的游戏画面关掉（主线程调用）。
+     * 正在跑的那一局不动：只收那些没有会话的残留界面。
+     */
+    fun finishStale() {
         activities.toList().forEach { activity ->
-            runCatching { activity.finish() }
+            if (!live.contains(activity)) {
+                runCatching { activity.finish() }
+            }
         }
     }
 
-    /** 还有游戏画面开着吗 */
-    fun any(): Boolean = activities.isNotEmpty()
+    /** 还有没有残留（没有会话）的游戏画面 */
+    fun hasStale(): Boolean = activities.any { !live.contains(it) }
 }
 
 /**
